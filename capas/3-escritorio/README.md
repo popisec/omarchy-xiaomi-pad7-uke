@@ -37,7 +37,7 @@ their README and the current state.**
 
 | Folder | Phase | What it did |
 |---|---|---|
-| `tablet-t1/` | T1 + T6a | Sizes for the finger (`shell.toml`, `looknfeel.lua`) and a cheap diary; `apply` with a prior copy in `/root/backup-t1-*` |
+| `tablet-t1/` | T1 + T6a | Sizes for the finger (`shell.toml`, `looknfeel.lua`) and a cheap log; `apply` with a prior copy in `/root/backup-t1-*` |
 | `tablet-t2-rotacion/` | T2 | Manual rotation (`uke-rotate`) and volume key (`uke-vol-key`) |
 | `tablet-t3-osk/` | T3 | On-screen keyboard squeekboard (`uke-osk-toggle`, `es_wide`); later disabled by `touch-mode` |
 | `tablet-t4-gestos/` | T4 | Edge gestures (`uke-gestures.py` v1); replaced by the v2 daemon of `touch-mode` |

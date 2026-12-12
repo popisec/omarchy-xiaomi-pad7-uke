@@ -13,7 +13,7 @@ en `deploy/`.
 | `2-sistema/` | Servicios y drivers de usuario: energía, red, entrada (táctil, lápiz), audio y cámaras, ajustes base | `deploy.sh` de cada componente, turno `sistema` | [2-sistema](2-sistema/README.md) |
 | `3-escritorio/` | Lo que se ve y se toca: Omarchy, parches `uke-omarchy` + actualizador, omamobile, serpbar, teclado y gestos | `deploy.sh` / paquete pacman, turno `pantalla` | [3-escritorio](3-escritorio/README.md) |
 | `4-apps/` | Apps propias y de terceros (Nextcloud, Grayjay, Steam/Claude, notas…) | `deploy.sh` o a mano según su README | [4-apps](4-apps/README.md) |
-| `5-servidores/` | Otras máquinas que dan servicio a la tablet (PC-PORTATIL: Navidrome, SoulSync) | SSH a esa máquina | [5-servidores](5-servidores/README.md) |
+| `5-servidores/` | Otras máquinas que dan servicio a la tablet (PC-PORTATIL: Navidrome, SoulSync) | SSH a esa máquina | (no se publica) |
 
 Fuera de las capas:
 

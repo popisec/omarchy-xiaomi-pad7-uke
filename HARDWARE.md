@@ -64,7 +64,7 @@ The project's reference image is the **HyperOS fastboot ROM** for the
 - `vendor`, `odm` and `/vendor/firmware_mnt` → audio ACDB, `.fsm` files for the FS19xx amplifiers, camera configs, sensor calibration.
 
 **None of that is versioned in this repo.** The scripts cite each file by its
-sha256 and its origin; see the "What is NOT in this repo" section of [`BUILD.md`](BUILD.md).
+sha256 and its origin; see the "What is NOT in the repo" section of [`BUILD.md`](BUILD.md).
 
 ## Kernel
 

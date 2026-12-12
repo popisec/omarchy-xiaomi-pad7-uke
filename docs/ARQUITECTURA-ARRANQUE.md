@@ -23,7 +23,7 @@ flowchart TD
     H --> N["uke-touch.service<br/>NT36532 touch"]
     H --> O["uke-desktop.service<br/>starts the Hyprland + Quickshell session"]
     H --> P["uke-bootguard.service<br/>skips what failed on 2 consecutive boots"]
-    O --> Q["sddm -> autologin omarchy -> Hyprland 0.56 + Quickshell"]
+    O --> Q["greetd -> autologin -> Hyprland 0.57 + Quickshell"]
 ```
 
 ## The links, in detail
@@ -102,8 +102,8 @@ It protects the boot, not a late hang: a power cut in the middle of boot does
 
 ### 7. The session
 
-`uke-desktop.service` → `uke-desktop-start` → sddm with autologin for the user
-`omarchy` → Hyprland 0.56 (Lua configuration) + the Quickshell shell.
+`uke-desktop.service` → `uke-desktop-start` → greetd with autologin for the tablet user (since 5 Dec 2026;
+sddm until Omarchy 4.6.0, now installed but disabled) → Hyprland 0.57.2 (Lua configuration) + the Quickshell shell.
 
 ## What is not in this diagram
 

@@ -34,8 +34,9 @@ A practical consequence, and a nuance not to skip: some files are
 **GPL-2.0-only** (those derived from the kernel: `uke-abl.c`, `arm-smmu-qcom.c`,
 `qcom-rpmh-regulator-uke.c`…) and others are **GPL-3.0-or-later** (the Megapixels
 patches). GPL-2.0-only **cannot** be relicensed to v3, so anyone redistributing **the whole set** must do so under GPL-2.0 (v3 does not cover
-GPL-2.0-only files) and treat the GPL-3.0-or-later files as a separate aggregation, each under its own licence. The correct way to comply
-is to publish **the whole set** under GPL-2.0-or-later and **declare file by file** the exceptions, which is what this table does.
+GPL-2.0-only files) and treat the GPL-3.0-or-later files as a separate aggregation, each under its own licence. In practice the whole set is
+therefore distributed under GPL-2.0: the project's own files are GPL-2.0-or-later (compatible with that), and the exceptions are
+**declared file by file**, which is what this table does.
 
 ## What is NOT here
 

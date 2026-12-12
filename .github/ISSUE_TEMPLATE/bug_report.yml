@@ -1,14 +1,14 @@
 name: Bug report
 description: Something in the port does not work (boot, display, touch, audio, wifi, battery...)
 title: "[bug] "
-labels: ["necesita-diagnostico"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
         Thanks for reporting. This repo is the log of an experimental port:
         the device may be left unable to boot. **Do not delete or flash anything** until you
-        have read `REGLAS.md` (rule 1: back up the `boot`+`dtbo` pair with a pre-registered
+        have read `docs/proyecto/REGLAS.md` (rule 1: back up the `boot`+`dtbo` pair with a pre-registered
         sha256 before any change).
 
   - type: textarea
@@ -39,9 +39,9 @@ body:
   - type: input
     id: estado-vivo
     attributes:
-      label: ESTADO-VIVO.md commit
-      description: The "Estado al dia" line of `ESTADO-VIVO.md` that you had when you reproduced the failure.
-      placeholder: "ESTADO-VIVO.md @ <commit> - <date>"
+      label: Device status date
+      description: The first line (with its date) of `docs/proyecto/ESTADO-VIVO.md`, or the repo commit, when you reproduced the failure.
+      placeholder: "ESTADO VIVO — 6-dic-2026 (commit <hash>)"
 
   - type: dropdown
     id: slot
@@ -68,7 +68,7 @@ body:
     attributes:
       label: Notice
       options:
-        - label: I have read `REGLAS.md` and `README.md` ("What is NOT here") before touching the device.
+        - label: I have read `docs/proyecto/REGLAS.md` and the "What is NOT in the repo" section of `BUILD.md` before touching the device.
           required: true
         - label: I have backed up the `boot`+`dtbo` pair and recorded its sha256.
         - label: I have overclocked/rebooted the kernel, I have not flashed anything.

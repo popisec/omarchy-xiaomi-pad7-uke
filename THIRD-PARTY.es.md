@@ -38,9 +38,10 @@ Una consecuencia práctica, y un matiz que conviene no saltarse: hay ficheros
 Megapixels). La GPL-2.0-only **no** puede relicenciarse a la v3, así que quien
 redistribuya **el conjunto** debe hacerlo bajo la GPL-2.0 (la v3 no cubre lo
 GPL-2.0-only) y tratar los ficheros GPL-3.0-or-later como una agregación
-separada, cada uno con su licencia. La forma correcta de cumplirlo es publicar
-**el conjunto** bajo GPL-2.0-or-later y **declarar fichero por fichero** las
-excepciones, que es lo que hace esta tabla.
+separada, cada uno con su licencia. En la práctica, el conjunto se
+distribuye por tanto bajo la GPL-2.0: los ficheros propios son GPL-2.0-or-later
+(compatibles con eso) y las excepciones se **declaran fichero por fichero**, que es
+lo que hace esta tabla.
 
 ## Qué NO está aquí
 

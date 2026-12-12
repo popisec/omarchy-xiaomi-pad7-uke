@@ -55,6 +55,7 @@ author's machine and **is not published**):
 > published (it is GBs of compilable tree, and `.gitignore` excludes it). What **can** be
 > verified by a third party is what the table below shows: that the reproduction applies
 > 78 clean patches and produces a `config` that `olddefconfig` does not change.
+
 | `arch/arm64/kernel/uke-abl.c` | **identical** (with `patches/0001-uke-abl-verdict-panic.patch`) |
 |---|---|
 | `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **identical** (with the audio patches 0002+0004) |

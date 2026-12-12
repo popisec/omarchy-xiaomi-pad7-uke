@@ -55,6 +55,7 @@ máquina del autor y **no se publica**):
 > publicó (son GB de árbol compilable, y el `.gitignore` lo excluye). Lo que **sí** es
 > verificable por un tercero es lo de la tabla siguiente: que la reproducción aplica 78
 > parches limpios y produce un `config` que `olddefconfig` no toca.
+
 | `arch/arm64/kernel/uke-abl.c` | **idéntico** (con `patches/0001-uke-abl-verdict-panic.patch`) |
 | `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **idéntico** (con los parches de audio 0002+0004) |
 | `drivers/regulator/qcom-rpmh-regulator-uke.c` | **idéntico** (con el parche de cámaras 0045) |

@@ -43,7 +43,7 @@ reports.
 
 ## Style
 
-- Markdown in Spanish, like the rest of the repo.
+- Markdown: the main docs (README, ESTADO, BUILD, HARDWARE, layer READMEs) in English with a Spanish `.es.md` copy; reports and the lab notebook under `docs/` in Spanish.
 - Scripts in `bash`/`sh` with `set -euo pipefail` where possible.
 - Dated file names: `INFORME-<TEMA>-AAAAMMDD.md`.
 - License: **GPL-2.0-or-later** (GPL-2.0-only files, such as those from the kernel, keep their own; see `THIRD-PARTY.md`). Files that come from other

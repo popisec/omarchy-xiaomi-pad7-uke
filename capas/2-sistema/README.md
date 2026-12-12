@@ -59,6 +59,6 @@ Gestures and the on-screen keyboard (what is seen) are in `3-escritorio/teclado-
 | `limites/` | Memory and CPU cap for `user-0.slice` (root SSH sessions) | copy `root/` | active (ESTADO-VIVO, 28-oct) |
 | `optimizacion/` | journald, coredump, THP, zram, earlyoom, energy A/B of kernels | `./deploy.sh check\|apply\|revert\|status` | active (zram/earlyoom in ESTADO-VIVO) |
 | `pulido-sistema/` | UI polish of 27-oct (dock, localsearch, font, icons) | steps in the README, with copies on the tablet | installed |
-| `rendimiento/` | Hot game mode (`uke-juego`) and performance probe | loose files (no `deploy.sh`, on purpose) | installed (ESTADO-VIVO, 10-nov) |
+| `rendimiento/` | Live game mode (applied without reboot) (`uke-juego`) and performance probe | loose files (no `deploy.sh`, on purpose) | installed (ESTADO-VIVO, 10-nov) |
 | `syu-qt612/` | Preparation of the `-Syu` to Qt 6.12 (phase 0) | `fase0.sh` | historical: Qt 6.12 is already there (ESTADO-VIVO) |
 | `llavero/` | gnome-keyring as a user service (used by Nextcloud and other apps) | `./deploy.sh` | see README |

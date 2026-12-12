@@ -23,7 +23,7 @@ flowchart TD
     H --> N["uke-touch.service<br/>táctil NT36532"]
     H --> O["uke-desktop.service<br/>lanza la sesión Hyprland + Quickshell"]
     H --> P["uke-bootguard.service<br/>omite lo que falló 2 arranques seguidos"]
-    O --> Q["sddm -> autologin omarchy -> Hyprland 0.56 + Quickshell"]
+    O --> Q["greetd -> autologin -> Hyprland 0.57 + Quickshell"]
 ```
 
 ## Los eslabones, en detalle
@@ -99,8 +99,8 @@ arranque **no** desactiva nada (hacen falta 2 seguidos).
 
 ### 7. La sesión
 
-`uke-desktop.service` → `uke-desktop-start` → sddm con autologin del usuario
-`omarchy` → Hyprland 0.56 (configuración Lua) + la shell de Quickshell.
+`uke-desktop.service` → `uke-desktop-start` → greetd con autologin del usuario de la tablet (desde el 5-dic-2026;
+sddm hasta Omarchy 4.6.0, ahora instalado y desactivado) → Hyprland 0.57.2 (configuración Lua) + la shell de Quickshell.
 
 ## Lo que no está en este diagrama
 

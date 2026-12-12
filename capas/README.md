@@ -13,7 +13,7 @@ Everything that is **developed or deployed** on the Xiaomi Pad 7 "uke" tablet, o
 | `2-sistema/` | User-space services and drivers: power, network, input (touch, pen), audio and cameras, base settings | `deploy.sh` of each component, `sistema` turn | [2-sistema](2-sistema/README.md) |
 | `3-escritorio/` | What is seen and touched: Omarchy, `uke-omarchy` patches + updater, omamobile, serpbar, keyboard and gestures | `deploy.sh` / pacman package, `pantalla` turn | [3-escritorio](3-escritorio/README.md) |
 | `4-apps/` | Own and third-party apps (Nextcloud, Grayjay, Steam/Claude, notes…) | `deploy.sh` or by hand according to their README | [4-apps](4-apps/README.md) |
-| `5-servidores/` | Other machines that serve the tablet (PC-PORTATIL: Navidrome, SoulSync) | SSH to that machine | [5-servidores](5-servidores/README.md) |
+| `5-servidores/` | Other machines that serve the tablet (PC-PORTATIL: Navidrome, SoulSync) | SSH to that machine | (not published) |
 
 Outside the layers:
 

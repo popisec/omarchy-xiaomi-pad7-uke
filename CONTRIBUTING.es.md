@@ -43,7 +43,7 @@ informes nuevos.
 
 ## Estilo
 
-- Markdown en español, como el resto del repo.
+- Markdown: los documentos principales (README, ESTADO, BUILD, HARDWARE, README de las capas) en inglés con su copia `.es.md` en español; los informes y la bitácora de `docs/`, en español.
 - Scripts en `bash`/`sh` con `set -euo pipefail` cuando puedan.
 - Nombres de fichero con fecha: `INFORME-<TEMA>-AAAAMMDD.md`.
 - Licencia: **GPL-2.0-or-later** (los ficheros GPL-2.0-only, como los del kernel, conservan la suya;
