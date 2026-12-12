@@ -36,7 +36,7 @@ tablet, no solo planeada.
 - **12-oct** — Revisión del panel: DSI con DSC, doble enlace y comandos de IOPHY.
 - **14-oct** — **Hito de luz**: backlight del panel (KTZ8866) y el escritorio de
   Omarchy en pie, pero **la imagen seguía en negro**. Informe en
-  `docs/informes/PIPELINE-PANEL-20261014/`.
+  `docs/informes/pantalla-gpu/PIPELINE-PANEL-20261014/`.
 - **17-oct** — **Cambio de linaje de kernel y primera imagen del panel**: el
   port pasa del árbol «palawan» (propio) al de terceros
   [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline)

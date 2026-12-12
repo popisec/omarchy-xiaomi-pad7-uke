@@ -52,7 +52,7 @@ guarded updater.
 | Wi-Fi | ✅ | WCN6750 (ath11k) |
 | Bluetooth | ✅ | A2DP, headphones and the pen |
 | Audio | ✅ | Speakers (FS19xx) and microphone. Maximum speaker volume is low (fix not yet tested) |
-| Battery and charging | ✅ | Fast charging; Saving / Balanced / Performance profiles |
+| Battery and charging | ✅ | Fast charging; Power saver / Balanced / Performance profiles |
 | Suspend | ⚠️ | s2idle via the power button and the cover; the SoC **does not reach its deepest state**, so it uses more power than it should |
 | Cameras | ⚠️ | Rear and front cameras in Megapixels with software autofocus; **no video** |
 | Rotation and cover | ✅ | Automatic rotation, lid sensor |

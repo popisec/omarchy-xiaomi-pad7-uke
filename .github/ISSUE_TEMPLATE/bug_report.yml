@@ -32,7 +32,7 @@ body:
     attributes:
       label: Kernel version
       description: The one printed by `uname -a` on the tablet.
-      placeholder: "Linux ... 7.2.0-rc2-palawan+ #83 SMP PREEMPT ..."
+      placeholder: "Linux ... 7.2.9-senemos.1.4054.3-ouke10 #... SMP PREEMPT ..."
     validations:
       required: true
 
@@ -71,4 +71,4 @@ body:
         - label: I have read `docs/proyecto/REGLAS.md` and the "What is NOT in the repo" section of `BUILD.md` before touching the device.
           required: true
         - label: I have backed up the `boot`+`dtbo` pair and recorded its sha256.
-        - label: I have overclocked/rebooted the kernel, I have not flashed anything.
+        - label: I have only rebooted; I have not flashed anything.

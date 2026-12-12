@@ -29,7 +29,7 @@ Format: dates as `YYYY-MM-DD`. «Closure» = the phase is verified on the tablet
 - **08 Oct** — GPU routes; the DPU, the DSI and the GMU are attacked.
 - **12 Oct** — Panel review: DSI with DSC, dual link and IOPHY commands.
 - **14 Oct** — **First light**: panel backlight (KTZ8866) and the Omarchy desktop up, but **the image was still black**. Report in
-  `docs/informes/PIPELINE-PANEL-20261014/`.
+  `docs/informes/pantalla-gpu/PIPELINE-PANEL-20261014/`.
 - **17 Oct** — **Change of kernel lineage and first panel image**: the port moves from the own «palawan» tree to the third-party
   [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) tree
   (Linux 7.2.9 + 78 patches, native DPU/DSI display), with the project's own patches on top. With that tree the panel **shows an image** (#658) and USB/SSH works

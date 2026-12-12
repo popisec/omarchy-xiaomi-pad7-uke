@@ -99,7 +99,7 @@ sin la tablet. Ahora está versionado y aplica limpio sobre el árbol reproducid
   el `mkcpio-k51` sí lo están, pero el `k52b2` no).
 - La **imagen base del rootfs** (4 GB): **no se publica**. Lleva dentro el firmware del
   fabricante, el hash de la contraseña de root, las claves SSH de host y rutas del entorno
-  de quien la construyó. Se publica la receta (`../../BUILD.md` §2.4).
+  de quien la construyó. Se publica la receta (`../../../BUILD.md` §2.4).
 
 ## El `boot.img` base: cómo se saca, y por qué no está aquí
 

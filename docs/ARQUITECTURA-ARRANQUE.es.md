@@ -73,6 +73,7 @@ sobre una imagen base externa, y encima se aplica la capa de Omarchy
 | `uke-bt.service` | `hci_uart` parcheado → `hci0` | `*senemos*` |
 | `uke-audio.service` / `uke-audio-amps.service` | Altavoces FS19xx (TDM) + micrófono (WCD9395) | `*senemos*` |
 | `uke-tapa.service` | Sensor de tapa | `*senemos*` |
+| `uke-usb-gadget-late.service` | Vuelve a levantar el gadget USB al final del arranque | `*senemos*` |
 | `uke-touch.service` | Táctil NT36532 y lápiz BLE | — |
 | `uke-desktop.service` | **Lanza la sesión de Omarchy** | — |
 | `uke-bootguard.service` | Omite lo que falló 2 arranques seguidos | — |
@@ -108,6 +109,6 @@ sddm hasta Omarchy 4.6.0, ahora instalado y desactivado) → Hyprland 0.57.2 (co
   aparte y se cargan como `.ko` desde `extra/`; cada `deploy.sh` lleva su gate de
   vermagic.
 - El **`dtbo`**: overlays de device tree que se reempaquetan con `fdtoverlay`
-  antes de cada flasheo (regla 1 de `docs/proyecto/REGLAS.md`).
+  antes de cada flasheo (`docs/proyecto/REGLAS.md`, §1 «Método», punto 1).
 - La **capa tablet**: rotación, gestos, teclado en pantalla y escritorio táctil,
   que viven en `capas/3-escritorio/teclado-y-gestos/touch-mode/` y `escritorio-tactil/`.

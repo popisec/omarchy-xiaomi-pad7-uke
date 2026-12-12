@@ -76,6 +76,7 @@ packages of `edge/aarch64` (Hyprland 0.56 with Lua configuration, Quickshell, th
 | `uke-bt.service` | Patched `hci_uart` → `hci0` | `*senemos*` |
 | `uke-audio.service` / `uke-audio-amps.service` | FS19xx speakers (TDM) + microphone (WCD9395) | `*senemos*` |
 | `uke-tapa.service` | Cover sensor | `*senemos*` |
+| `uke-usb-gadget-late.service` | Brings the USB gadget back up late in boot | `*senemos*` |
 | `uke-touch.service` | NT36532 touch and BLE stylus | — |
 | `uke-desktop.service` | **Starts the Omarchy session** | — |
 | `uke-bootguard.service` | Skips what failed on 2 consecutive boots | — |
@@ -111,6 +112,6 @@ sddm until Omarchy 4.6.0, now installed but disabled) → Hyprland 0.57.2 (Lua c
   are built separately and loaded as `.ko` from `extra/`; each `deploy.sh` carries
   its vermagic gate.
 - The **`dtbo`**: device tree overlays that are repacked with `fdtoverlay` before
-  each flash (rule 1 of `docs/proyecto/REGLAS.md`).
+  each flash (`docs/proyecto/REGLAS.md`, §1 «Método», point 1).
 - The **tablet layer**: rotation, gestures, the on-screen keyboard and the touch
   desktop, which live in `capas/3-escritorio/teclado-y-gestos/touch-mode/` and `escritorio-tactil/`.

@@ -56,8 +56,9 @@ author's machine and **is not published**):
 > verified by a third party is what the table below shows: that the reproduction applies
 > 78 clean patches and produces a `config` that `olddefconfig` does not change.
 
-| `arch/arm64/kernel/uke-abl.c` | **identical** (with `patches/0001-uke-abl-verdict-panic.patch`) |
+| File | Result |
 |---|---|
+| `arch/arm64/kernel/uke-abl.c` | **identical** (with `patches/0001-uke-abl-verdict-panic.patch`) |
 | `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **identical** (with the audio patches 0002+0004) |
 | `drivers/regulator/qcom-rpmh-regulator-uke.c` | **identical** (with the camera patch 0045) |
 | `panel-xiaomi-o82.c`, `o82-data.h`, `dpu_10_1_sm7675.h`, `uke-display-smmu.c`, `cliffs-display-icc.h`, `qcom-uke-display.h`, `uke-abl-native.h`, `uke-native-display.h` | **identical** |
@@ -100,7 +101,7 @@ without the tablet. It is now versioned and applies cleanly on the reproduced tr
   `mkcpio-k51` are, but `k52b2` is not).
 - The **base rootfs image** (4 GB): **not published**. It contains the vendor
   firmware, the root password hash, the SSH host keys and paths from the environment
-  of whoever built it. The recipe is published instead (`../../BUILD.md` §2.4).
+  of whoever built it. The recipe is published instead (`../../../BUILD.md` §2.4).
 
 ## The base `boot.img`: how to extract it, and why it is not here
 
