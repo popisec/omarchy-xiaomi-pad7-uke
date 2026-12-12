@@ -87,7 +87,7 @@ añadía `scripts/setlocalversion` porque el árbol era un repo git **sucio**. E
 1. ✅ **Hecho**: el árbol de fuentes del kernel se reproduce con
    [`build/gates/senemos/reproducir-arbol.sh`](build/gates/senemos/reproducir-arbol.sh)
    (tarball oficial de kernel.org + upstream público + parches propios), y el `.config`
-   está versionado. Verificado: 11 diferencias de ~80.000 ficheros.
+   está versionado. Verificado: 11 diferencias de 94.889 ficheros.
 2. La **imagen base del rootfs**: se *construye*, no se publica. Publicar la imagen lleva dentro
    el firmware del fabricante, el hash de la contraseña de root, las claves SSH de host y rutas
    del entorno de quien la hizo. Lo que se publica es la receta (`build/rootfs/mk-rootfs-l76.sh` y

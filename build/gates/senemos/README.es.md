@@ -56,6 +56,8 @@ máquina del autor y **no se publica**):
 > verificable por un tercero es lo de la tabla siguiente: que la reproducción aplica 78
 > parches limpios y produce un `config` que `olddefconfig` no toca.
 
+| Fichero | Resultado |
+|---|---|
 | `arch/arm64/kernel/uke-abl.c` | **idéntico** (con `patches/0001-uke-abl-verdict-panic.patch`) |
 | `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **idéntico** (con los parches de audio 0002+0004) |
 | `drivers/regulator/qcom-rpmh-regulator-uke.c` | **idéntico** (con el parche de cámaras 0045) |
@@ -103,8 +105,8 @@ sin la tablet. Ahora está versionado y aplica limpio sobre el árbol reproducid
 
 ## El `boot.img` base: cómo se saca, y por qué no está aquí
 
-El `boot.img` es **material del fabricante**: la política del proyecto (README,
-«Qué NO hay») es no redistribuirlo, y la CI lo bloquea. Lo que sí se publica es
+El `boot.img` es **material del fabricante**: la política del proyecto ([`BUILD.md`](../../../BUILD.es.md),
+«Qué NO hay en el repo») es no redistribuirlo, y la CI lo bloquea. Lo que sí se publica es
 **cómo sacarlo** y con qué sha comprobarlo:
 
 ```sh

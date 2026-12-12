@@ -85,7 +85,7 @@ files). The `7.2.0-rc2-palawan+` banner was not a configuration difference eithe
 1. ✅ **Done**: the kernel source tree is reproduced with
    [`build/gates/senemos/reproducir-arbol.sh`](build/gates/senemos/reproducir-arbol.sh)
    (official kernel.org tarball + public upstream + own patches), and the `.config`
-   is versioned. Verified: 11 differences across ~80,000 files.
+   is versioned. Verified: 11 differences out of 94,889 files.
 2. The **base rootfs image**: it is *built*, not published. Publishing the image would include
    the manufacturer's firmware, the root password hash, the SSH host keys and paths from the environment of whoever made it. What is published is the recipe (`build/rootfs/mk-rootfs-l76.sh` and
    `build/gates/prepara/install-omarchy-uke.sh`).

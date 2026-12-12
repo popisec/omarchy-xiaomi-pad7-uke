@@ -105,8 +105,8 @@ without the tablet. It is now versioned and applies cleanly on the reproduced tr
 
 ## The base `boot.img`: how to extract it, and why it is not here
 
-The `boot.img` is **vendor material**: the project's policy (README, "What is NOT
-here") is not to redistribute it, and CI blocks it. What is published is **how to
+The `boot.img` is **vendor material**: the project's policy ([`BUILD.md`](../../../BUILD.md), "What is NOT
+in the repo") is not to redistribute it, and CI blocks it. What is published is **how to
 extract it** and which sha to check it against:
 
 ```sh

@@ -11,14 +11,14 @@
 A working port of [Omarchy](https://omarchy.org) (Arch Linux ARM + Hyprland + Quickshell) to the **Xiaomi Pad 7**
 (codename `uke`, Snapdragon 7+ Gen 3 / SM7675). It runs a custom mainline-based kernel (`7.2.9-senemos`) booted from
 Android's A/B `boot.img` (no UEFI, no U-Boot). It has been the author's daily tablet since October 2026, and display,
-GPU, touch, pen, Wi-Fi, Bluetooth, speakers, microphone, battery, suspend and cameras (stills) all work. On top sits a
+GPU, touch, pen, Wi-Fi, Bluetooth, speakers, microphone, battery, suspend and cameras (stills) work, some with limits (see the table below). On top sits a
 touch layer with a mobile-style home screen, quick settings, gestures, an on-screen keyboard, notifications and a
 guarded updater.
 
 > ⚠️ **This is a lab notebook, not an installer.** It is experimental and personal. No vendor firmware or images are
 > shipped, and reproducing it requires an unlocked tablet and firmware extracted from your own device. Following the
 > steps without understanding them can leave the tablet unable to boot. The main docs are in English; the lab notebook
-> (`docs/notas/`, `docs/informes/`, `docs/proyecto/`) stays in Spanish.
+> (`docs/base/`, `docs/notas/`, `docs/informes/`, `docs/proyecto/`) stays in Spanish.
 
 > **Snapshot of 12-Dec-2026** (private notebook `d69f8dc9`). The device status was verified on the tablet between
 > 5 and 10 December. The public repo is updated in jumps. No affiliation with Xiaomi or Omarchy (trademarks of their
