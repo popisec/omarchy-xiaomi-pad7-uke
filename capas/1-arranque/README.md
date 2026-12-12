@@ -1,17 +1,19 @@
-# Capa 1 — arranque
+# Layer 1 — boot (`1-arranque/`)
 
-Del kernel recién arrancado al escritorio: que el arranque no entre en bucle, que el slot A/B quede marcado como bueno, que
-un cuelgue se recupere solo y que el escritorio se levante aunque el cmdline del boot.img diga `multi-user.target`.
+**English** · [Español](README.es.md)
 
-El boot.img, el initramfs y los gates de flash viven en el taller: `build/bootimg/`, `build/init/` (`ukeinit-arch`,
-initramfs), `build/slot/` (qbootctl aarch64), `build/gates/` (`flash-*-gated.sh`, `bcb-clean-8192.py`, pre-registros).
-Teoría: `docs/base/B-arranque-arch-uke.md`; informes en `docs/informes/arranque-flash/`.
+From the freshly booted kernel to the desktop: the boot must not loop, the A/B slot must be marked as good, a hang must recover
+on its own, and the desktop must come up even if the boot.img cmdline says `multi-user.target`.
 
-| Carpeta | Qué es | Cómo se despliega | Estado (fuente) |
+The boot.img, the initramfs and the flash gates live in the workshop: `build/bootimg/`, `build/init/` (`ukeinit-arch`,
+initramfs), `build/slot/` (qbootctl aarch64), `build/gates/` (`flash-*-gated.sh`, `bcb-clean-8192.py`, pre-registrations).
+Theory: `docs/base/B-arranque-arch-uke.md`; reports in `docs/informes/arranque-flash/`.
+
+| Folder | What it is | How it is deployed | Status (source) |
 |---|---|---|---|
-| `arranque/` | `uke-bootguard` (guarda anti-bucle), `uke-desktop.service` + `uke-desktop-start` (levanta greetd), interruptores `/etc/uke/no-*` (`LEEME`) | `./deploy.sh check\|status\|verify\|apply\|revert\|safe-mode` (`check`/`verify` sin tablet); `test-bootguard.sh` | activo: el escritorio lo arranca `uke-desktop.service` → greetd (ESTADO-VIVO, 5-dic) |
-| `arranque-slot/` | `uke-boot-ok.service`: `qbootctl -m` 90 s después de un arranque sano (si no, el ABL gasta `slot-retry-count` y a los 7 salta a Android) | copiar `root/` y `systemctl enable` | activo (ESTADO-VIVO: slot `_a`, `Successful 1`) |
-| `watchdog/` | `50-uke-watchdog.conf`: systemd acaricia el watchdog de Gunyah (32 s); un cuelgue reinicia la tablet en ~45 s | copiar y `systemctl daemon-reexec` | activo desde 28-oct (ESTADO-VIVO) |
+| `arranque/` | `uke-bootguard` (anti-loop guard), `uke-desktop.service` + `uke-desktop-start` (starts greetd), switches `/etc/uke/no-*` (`LEEME`) | `./deploy.sh check\|status\|verify\|apply\|revert\|safe-mode` (`check`/`verify` without the tablet); `test-bootguard.sh` | active: the desktop is started by `uke-desktop.service` → greetd (ESTADO-VIVO, 5-dic) |
+| `arranque-slot/` | `uke-boot-ok.service`: `qbootctl -m` 90 s after a healthy boot (otherwise the ABL burns `slot-retry-count` and at 7 falls back to Android) | copy `root/` and `systemctl enable` | active (ESTADO-VIVO: slot `_a`, `Successful 1`) |
+| `watchdog/` | `50-uke-watchdog.conf`: systemd pets the Gunyah watchdog (32 s); a hang reboots the tablet in ~45 s | copy and `systemctl daemon-reexec` | active since 28-oct (ESTADO-VIVO) |
 
-Ojo: un cambio aquí puede dejar la tablet sin escritorio o sin SSH. Antes, `safe-mode` y consola armada; ver
-`docs/ledger/LECCIONES.md` (bucle por autoload: ronda 39).
+Warning: a change here can leave the tablet without a desktop or without SSH. Beforehand, use `safe-mode` and an armed console; see
+`docs/ledger/LECCIONES.md` (boot loop from autoload: round 39).

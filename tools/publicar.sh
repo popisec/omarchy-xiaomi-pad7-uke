@@ -37,7 +37,10 @@ say() { printf '\n[publicar] %s\n' "$*"; }
 TMP="$(mktemp -d)"
 PROPIOS=(README.md LICENSE THIRD-PARTY.md SECURITY.md CONTRIBUTING.md CHANGELOG.md HARDWARE.md BUILD.md
 	ESTADO.md .github .gitleaks.toml .gitattributes Makefile tools docs/img build/gates/senemos
-	docs/ARQUITECTURA-ARRANQUE.md)
+	docs/ARQUITECTURA-ARRANQUE.md docs/ARQUITECTURA-ARRANQUE.es.md
+	# documentacion traducida al ingles (se mantiene a mano: comparar con el cuaderno al publicar)
+	capas/README.md capas/README.es.md herramientas/README.md herramientas/README.es.md
+	deploy/README.md deploy/README.es.md build/gates/senemos/README.es.md)
 
 say "1/5 lista blanca desde $PRIVADO ($(git -C "$PRIVADO" rev-parse --short HEAD))"
 mkdir -p "$TMP/stage" "$TMP/propios"
@@ -46,6 +49,8 @@ python3 -I "$R/tools/seleccionar.py" "$PRIVADO" "$TMP/stage"
 say "2/5 rama $RAMA con lo propio del repo publico"
 cd "$R"
 for f in "${PROPIOS[@]}"; do [ -e "$f" ] && cp -a --parents "$f" "$TMP/propios/"; done
+# las versiones de cada capa (README.md en ingles + README.es.md) y los .es.md de la raiz
+for f in capas/*/README.md capas/*/README.es.md *.es.md; do [ -e "$f" ] && cp -a --parents "$f" "$TMP/propios/"; done
 git switch -c "$RAMA"
 git rm -r -q .
 find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf -- {} +

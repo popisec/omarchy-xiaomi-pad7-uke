@@ -1,116 +1,119 @@
-# `build/gates/senemos/` — reproducir el kernel del port
+# `build/gates/senemos/` — reproducing the port's kernel
 
-El kernel que usa la tablet **no es un blob**: se reconstruye desde fuentes
-públicas y verificadas. Aquí está la receta, y está **probada**: se ejecutó de
-cero y el árbol resultante coincide con el que se usó para compilar.
+**English** · [Español](README.es.md)
 
-## De dónde sale cada cosa
+The kernel the tablet runs **is not a blob**: it is rebuilt from public, verified
+sources. Here is the recipe, and it is **tested**: it was run from scratch and the
+resulting tree matches the one used to compile.
 
-| Pieza | Origen | Verificación |
+## Where each piece comes from
+
+| Piece | Source | Verification |
 |---|---|---|
-| Código base del kernel | `https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.2.9.tar.xz` | sha256 `b4c5dfbe51a364a6c7f03869200f88c8e1f77403539005f14b7fc6bc91b8d8ba`, **idéntico al oficial y firmado de kernel.org**, y el mismo que declara el manifiesto del upstream |
-| Parches y fuentes del display | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) (MIT), commit `43e4036e` | El script comprueba el sha256 de los **44 parches de la serie y 3 configs** contra `manifests/linux-7.2.9.json` del propio upstream. Los **34 parches de boot/display** que el upstream aplica después se aplican con `git apply --check` previo, pero **sin comprobación de sha** |
-| Config del kernel | [`../../kernel-config/senemos-ouke5.config`](../../kernel-config/senemos-ouke5.config) | Su sha **cambia con cada edición** (la ruta del initramfs es relativa al repo); compruébalo con `sha256sum`. El `instalar-config.sh` lo dice al instalarlo |
-| Parches propios del proyecto | este directorio y `deploy/*/kernel/` | ver abajo |
+| Kernel base code | `https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.2.9.tar.xz` | sha256 `b4c5dfbe51a364a6c7f03869200f88c8e1f77403539005f14b7fc6bc91b8d8ba`, **identical to the official, signed kernel.org release**, and the same one declared by the upstream manifest |
+| Project display patches and sources | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) (MIT), commit `43e4036e` | The script checks the sha256 of the **44 patches in the series and 3 configs** against the upstream's own `manifests/linux-7.2.9.json`. The **34 boot/display patches** that the upstream applies afterwards are checked with `git apply --check` first, but **without sha check** |
+| Kernel config | [`../../kernel-config/senemos-ouke5.config`](../../kernel-config/senemos-ouke5.config) | Its sha **changes with every edit** (the initramfs path is relative to the repo); check it with `sha256sum`. `instalar-config.sh` says so when it installs it |
+| The project's own patches | this directory and `deploy/*/kernel/` | see below |
 
-## Cómo se reproduce
+## How to reproduce it
 
 ```sh
-# 1) el árbol fuente (descarga el tarball oficial y clona el upstream)
+# 1) the source tree (downloads the official tarball and clones the upstream)
 bash build/gates/senemos/reproducir-arbol.sh --dest build/kernel-pokes/senemos-7.2.9
 
-# 2) los parches PROPIOS del proyecto
+# 2) the project's OWN patches
 bash build/gates/senemos/deltas-senemos.sh
 
-# 3) poner la config publicada en el directorio de build
+# 3) put the published config in the build directory
 bash build/gates/senemos/instalar-config.sh build/kernel-pokes/senemos-build
 
-# 4) compilar (ver capas/2-sistema/multimedia/audio/kernel/build-senemos-v4.sh)
+# 4) compile (see capas/2-sistema/multimedia/audio/kernel/build-senemos-v4.sh)
 ```
 
-La config versionada lleva el initramfs con ruta **relativa** al repo
-(`build/init/uke-k34-fw-k52b2-initramfs.cpio.gz`) para que el fichero sea el
-mismo en cualquier máquina y no lleve la ruta de quien lo compiló;
-`instalar-config.sh` la copia al directorio de build y la convierte en
-absoluta, que es como la resuelve kbuild.
+The versioned config has the initramfs path **relative** to the repo
+(`build/init/uke-k34-fw-k52b2-initramfs.cpio.gz`) so that the file is the same on
+any machine and does not carry the path of whoever compiled it;
+`instalar-config.sh` copies it into the build directory and turns it into an
+absolute path, which is how kbuild resolves it.
 
-`reproducir-arbol.sh` **no ejecuta ningún script del upstream**: replica a mano
-sus pasos de preparación (los del `%prep` del spec y los tres `prepare-*.sh`),
-comprobando el sha de cada fichero contra el manifiesto del upstream. Es la
-misma precaución que se tomó al inspeccionar el clon por primera vez.
+`reproducir-arbol.sh` **does not run any upstream script**: it manually replicates
+its preparation steps (those of the spec's `%prep` and the three `prepare-*.sh`),
+checking the sha of each file against the upstream manifest. It is the same
+precaution taken when the clone was first inspected.
 
-## Estado de la reproducción (verificado el 23-oct-2026)
+## Reproduction status (verified on 23-oct-2026)
 
-Ejecutado de cero sobre este repo, el árbol resultante se comparó con el árbol
-local del port (`build/kernel-pokes/senemos-ouke5/linux-7.2.9`, que está en la
-máquina del autor y **no se publica**):
+Run from scratch on this repo, the resulting tree was compared with the port's
+local tree (`build/kernel-pokes/senemos-ouke5/linux-7.2.9`, which is on the
+author's machine and **is not published**):
 
 | | |
 |---|---|
-| Ficheros del árbol que difieren | **11 de 94.889** |
+| Files in the tree that differ | **11 of 94,889** |
 
-> ⚠️ **Esta comparación no es verificable desde el repo**: el árbol de referencia nunca se
-> publicó (son GB de árbol compilable, y el `.gitignore` lo excluye). Lo que **sí** es
-> verificable por un tercero es lo de la tabla siguiente: que la reproducción aplica 78
-> parches limpios y produce un `config` que `olddefconfig` no toca.
-| `arch/arm64/kernel/uke-abl.c` | **idéntico** (con `patches/0001-uke-abl-verdict-panic.patch`) |
-| `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **idéntico** (con los parches de audio 0002+0004) |
-| `drivers/regulator/qcom-rpmh-regulator-uke.c` | **idéntico** (con el parche de cámaras 0045) |
-| `panel-xiaomi-o82.c`, `o82-data.h`, `dpu_10_1_sm7675.h`, `uke-display-smmu.c`, `cliffs-display-icc.h`, `qcom-uke-display.h`, `uke-abl-native.h`, `uke-native-display.h` | **idénticos** |
-| Los 4 `.dts` generados | Difieren **solo en la ruta del clon** que aparece en sus comentarios |
+> ⚠️ **This comparison cannot be verified from the repo**: the reference tree was never
+> published (it is GBs of compilable tree, and `.gitignore` excludes it). What **can** be
+> verified by a third party is what the table below shows: that the reproduction applies
+> 78 clean patches and produces a `config` that `olddefconfig` does not change.
+| `arch/arm64/kernel/uke-abl.c` | **identical** (with `patches/0001-uke-abl-verdict-panic.patch`) |
+|---|---|
+| `drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c` | **identical** (with the audio patches 0002+0004) |
+| `drivers/regulator/qcom-rpmh-regulator-uke.c` | **identical** (with the camera patch 0045) |
+| `panel-xiaomi-o82.c`, `o82-data.h`, `dpu_10_1_sm7675.h`, `uke-display-smmu.c`, `cliffs-display-icc.h`, `qcom-uke-display.h`, `uke-abl-native.h`, `uke-native-display.h` | **identical** |
+| The 4 generated `.dts` files | Differ **only in the clone path** that appears in their `cpp` comments |
 
-Las 11 diferencias que quedan, y por qué:
+The 11 remaining differences, and why:
 
-1. `uke-abl-overlays.h` — 45 bytes del overlay **USB** (el `dtc` del autor era
-   otra versión). El blob **UFS** coincide byte a byte.
-2. `native-generated/display*.dts`, `ufs.dts`, `usb.dts` — solo la ruta del clon
-   en los comentarios de `cpp`.
-3. `native-generated/reproducir-SHA256SUMS` — las sumas, lógicamente.
-4. `native-generated/ouke1/`, `native-generated-v2/` — iteraciones del autor que
-   no se reconstruyen (historia).
-5. `senemos-adaptation/patches/series` — el autor añadió el 0045 a la serie.
-6. `senemos-adaptation/patches/0045-uke-rpmh-camera-rails.patch` — el parche de
-   cámaras, que **ya está versionado** en
-   `capas/2-sistema/multimedia/camaras/patches/`; aquí solo se copia al árbol.
+1. `uke-abl-overlays.h` — 45 bytes of the **USB** overlay (the author's `dtc` was
+   a different version). The **UFS** blob matches byte for byte.
+2. `native-generated/display*.dts`, `ufs.dts`, `usb.dts` — only the clone path
+   in the `cpp` comments.
+3. `native-generated/reproducir-SHA256SUMS` — the sums, logically.
+4. `native-generated/ouke1/`, `native-generated-v2/` — the author's iterations
+   that are not rebuilt (history).
+5. `senemos-adaptation/patches/series` — the author added 0045 to the series.
+6. `senemos-adaptation/patches/0045-uke-rpmh-camera-rails.patch` — the camera patch,
+   which is **already versioned** in `capas/2-sistema/multimedia/camaras/patches/`;
+   here it is only copied into the tree.
 
-⚠️ **Un matiz sobre el 0046** (SMMU de la IFE de las cámaras): el árbol local
-`senemos-ouke5` es **del 17-oct** y **no lo lleva** — el parche es del 20-oct y
-se aplicó a un árbol posterior. Por eso el árbol reproducido, con el 0046
-aplicado, tiene *más* código de cámara que el del autor. No es una discrepancia.
+⚠️ **A caveat about 0046** (camera IFE SMMU): the local tree `senemos-ouke5` is
+**from 17-oct** and **does not include it** — the patch is from 20-oct and was
+applied to a later tree. That is why the reproduced tree, with 0046 applied, has
+*more* camera code than the author's. It is not a discrepancy.
 
-## Los parches propios del proyecto
+## The project's own patches
 
-| Parche | Qué es | Dónde |
+| Patch | What it is | Where |
 |---|---|---|
-| `0001-uke-abl-verdict-panic.patch` | **El cuelgue mudo del ABL**: si el bootloader entrega un device tree ajeno, el upstream se queda en `cpu_relax()` infinito antes de que exista consola (cuelgue mudo, solo sale con reset físico). Este parche registra el veredicto y hace `panic()` desde un `early_initcall`, con lo que la tablet reinicia y el contador del slot registra el fallo | `build/gates/senemos/patches/` |
-| `0002` + `0004` | SIDs de LPASS y de los compute-cb de FastRPC del ADSP | `capas/2-sistema/multimedia/audio/kernel/` |
-| `0045` + `0046` | Rails de cámara y SMMU de la IFE | `capas/2-sistema/multimedia/camaras/patches/` |
+| `0001-uke-abl-verdict-panic.patch` | **The ABL's silent hang**: if the bootloader hands over a foreign device tree, upstream spins forever in `cpu_relax()` before any console exists (a silent hang that only ends with a physical reset). This patch records the verdict and calls `panic()` from an `early_initcall`, so the tablet reboots and the slot counter records the failure | `build/gates/senemos/patches/` |
+| `0002` + `0004` | SIDs for LPASS and for the ADSP's FastRPC compute-cb | `capas/2-sistema/multimedia/audio/kernel/` |
+| `0045` + `0046` | Camera rails and the IFE SMMU | `capas/2-sistema/multimedia/camaras/patches/` |
 
-El `0001` estaba **solo en el árbol local** del port: nadie más podía reproducirlo
-sin la tablet. Ahora está versionado y aplica limpio sobre el árbol reproducido.
+`0001` was **only in the port's local tree**: nobody else could reproduce it
+without the tablet. It is now versioned and applies cleanly on the reproduced tree.
 
-## Lo que sigue fuera del repo
+## What stays outside the repo
 
-- El **`initramfs`** (`build/init/uke-*-initramfs.cpio.gz`): lo genera
-  `build/gates/mkcpio-*.py`, que hoy **no** están versionados (el `mkcpio-k50` y
-  el `mkcpio-k51` sí lo están, pero el `k52b2` no).
-- La **imagen base del rootfs** (4 GB): **no se publica**. Lleva dentro el firmware del
-  fabricante, el hash de la contraseña de root, las claves SSH de host y rutas del entorno
-  de quien la construyó. Se publica la receta (`../../BUILD.md` §2.4).
+- The **`initramfs`** (`build/init/uke-*-initramfs.cpio.gz`): it is generated by
+  `build/gates/mkcpio-*.py`, which are **not** versioned today (`mkcpio-k50` and
+  `mkcpio-k51` are, but `k52b2` is not).
+- The **base rootfs image** (4 GB): **not published**. It contains the vendor
+  firmware, the root password hash, the SSH host keys and paths from the environment
+  of whoever built it. The recipe is published instead (`../../BUILD.md` §2.4).
 
-## El `boot.img` base: cómo se saca, y por qué no está aquí
+## The base `boot.img`: how to extract it, and why it is not here
 
-El `boot.img` es **material del fabricante**: la política del proyecto (README,
-«Qué NO hay») es no redistribuirlo, y la CI lo bloquea. Lo que sí se publica es
-**cómo sacarlo** y con qué sha comprobarlo:
+The `boot.img` is **vendor material**: the project's policy (README, "What is NOT
+here") is not to redistribute it, and CI blocks it. What is published is **how to
+extract it** and which sha to check it against:
 
 ```sh
-# con la tablet en fastboot
+# with the tablet in fastboot
 bash build/gates/senemos/extraer-boot-base.sh --out build/bootimg/boot-base.img
 ```
 
-El sha256 esperado (el de la base que usa el repack del port) es
-`e3c60969269c0b36f23a37db5b1772128891232517c8d7979bd967b88acab206`, y el script
-lo comprueba. Ojo: lo que sale de la tablet es el `boot` **original** de
-Android; el intermedio del port (`boot-s240-mem2g.img`, con el kernel de
-memoria ajustada) se genera con los scripts de repack.
+The expected sha256 (the one for the base used by the port's repack) is
+`e3c60969269c0b36f23a37db5b1772128891232517c8d7979bd967b88acab206`, and the script
+checks it. Note: what comes off the tablet is the **original** Android `boot`; the
+port's intermediate (`boot-s240-mem2g.img`, with the reduced-memory kernel) is
+generated with the repack scripts.

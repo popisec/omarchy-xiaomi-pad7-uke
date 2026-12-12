@@ -1,57 +1,58 @@
-# Seguridad
+# Security
 
-## Qué se considera una vulnerabilidad aquí
+**English** · [Español](SECURITY.es.md)
 
-Este repo publica volcados del aparato de un port experimental. Un informe que
-incluya datos que **no** deberían ser públicos es un problema de seguridad:
+## What counts as a vulnerability here
 
-- Tokens, claves de API, contraseñas o claves privadas de sesión.
-- Contraseñas o PSKs de WiFi.
-- Claves de nodo de Tailscale, claves SSH del host o `/etc/shadow`.
-- Números de serie, IMEI o identificadores únicos del aparato.
-- IPs privadas de una red doméstica o de una tailnet que no sea de ejemplo.
+This repo publishes dumps from the device of an experimental port. A report that
+includes data that should **not** be public is a security problem:
 
-La CI ejecuta `gitleaks` sobre cada push y falla si aparece un secreto; el
-comprobador de binarios también bloquea los blobs del fabricante.
+- Tokens, API keys, passwords or private session keys.
+- WiFi passwords or PSKs.
+- Tailscale node keys, host SSH keys or `/etc/shadow`.
+- Serial numbers, IMEIs or unique identifiers of the device.
+- Private IPs from a home network or from a tailnet that is not an example range.
 
-## Cómo reportarlo
+CI runs `gitleaks` on every push and fails if a secret appears; the binary checker
+also blocks vendor blobs.
 
-Abre un issue privado (**Security advisory**) en este repo, o escribe a
-`popisec@tutamail.com` desde la página del repo. **No abras un issue público**
-con el dato dentro: en cuanto hay issue, hay notificación.
+## How to report it
 
-Incluye:
+Open a private issue (**Security advisory**) in this repo, or write to
+`popisec@tutamail.com` from the repo page. **Do not open a public issue**
+with the data inside: as soon as there is an issue, there is a notification.
 
-- Qué fichero y qué línea (o el commit).
-- Qué clase de dato es.
-- Si el dato está en el historial o solo en la última instantánea.
+Include:
 
-## Qué pasa después
+- Which file and which line (or the commit).
+- What kind of data it is.
+- Whether the data is in the history or only in the latest snapshot.
 
-- Se revisa en cuanto llega.
-- Se retira el dato y se reescribe el historial si hace falta (este repo se
-  publica **sin historial**, así que normalmente basta con un commit nuevo).
-- Si el dato es una credencial viva, se revoca en origen y se avisa a quien
-  corresponda.
+## What happens next
 
-## Alcance
+- It is reviewed as soon as it arrives.
+- The data is removed and the history is rewritten if needed (this repo is
+  published **without history**, so a new commit is usually enough).
+- If the data is a live credential, it is revoked at the source and the relevant party is notified.
 
-Este repo es documentación y scripts, no software que se ejecute en un servidor
-con datos de terceros. Las incidencias que importan son las **fugas de datos**,
-no los fallos de los scripts de despliegue.
+## Scope
 
-## Lo que ya está anonimizado
+This repo is documentation and scripts, not software that runs on a server
+with third-party data. The issues that matter are **data leaks**,
+not bugs in the deployment scripts.
 
-La instantánea pública ya viene con datos de red y del aparato sustituidos:
-IPs → `192.0.2.x` / `100.64.0.x`, MAC → `02:00:5e:00:00:xx`, serie →
-`SERIE0001`, SSID → `RED-EJEMPLO-n`, contraseñas → `<CONTRASEÑA…>`, nombres
-de host → `PC-PORTATIL` / `SERVIDOR-01`, rutas del entorno original →
-`/home/USUARIO` (`/home/usuario` en el código) y `~/proyectos/otro-proyecto`;
-huellas y claves SSH → `SHA256:<huella>` / `<clave publica>`. El enlace USB `192.168.42.x` sí es
-el real, pero es el rango estándar de RNDIS en Android.
+## What is already anonymized
 
-La CI lo vigila: `gitleaks` para los secretos, `tools/check-privacidad.py` para
-las rutas, IPs, correos y MACs, `tools/check-manifests.py` para que los
-manifiestos de despliegue cuadren, y `tools/check-assets.sh` para los ficheros
-publicados como release (un asset comprimido es invisible para el resto de
-comprobaciones).
+The public snapshot already comes with network and device data replaced:
+IPs → `192.0.2.x` / `100.64.0.x`, MAC → `02:00:5e:00:00:xx`, serial →
+`SERIE0001`, SSID → `RED-EJEMPLO-n`, passwords → `<CONTRASEÑA…>`, host names →
+`PC-PORTATIL` / `SERVIDOR-01`, paths from the original environment →
+`/home/USUARIO` (`/home/usuario` in the code) and `~/proyectos/otro-proyecto`;
+fingerprints and SSH keys → `SHA256:<huella>` / `<clave publica>`. The USB link `192.168.42.x` is
+the real one, but it is the standard RNDIS range on Android.
+
+CI watches for this: `gitleaks` for secrets, `tools/check-privacidad.py` for
+paths, IPs, emails and MACs, `tools/check-manifests.py` to make sure the
+deployment manifests match, and `tools/check-assets.sh` for the files
+published as a release (a compressed asset is invisible to the other
+checks).

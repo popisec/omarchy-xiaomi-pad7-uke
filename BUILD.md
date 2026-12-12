@@ -1,176 +1,168 @@
 # Build
 
-Qué se puede reconstruir desde este repo, qué no, y qué hace falta.
+**English** · [Español](BUILD.es.md)
 
-> El repo contiene el **código** y los **informes**, no los
-> artefactos. Lo que se reproduce aquí es el **árbol de fuentes del kernel** (con
-> su config y sus parches); lo que **no** se reproduce es el `boot.img`, la
-> imagen base del rootfs, el initramfs y los paquetes de Omarchy, porque son
-> material del fabricante o material que pesa demasiado y lleva datos que no
-> deben publicarse (ver §2).
+What can be rebuilt from this repo, what cannot, and what is needed.
 
-## 1. Lo que sí es reproducible
+> The repo contains the **code** and the **reports**, not the artifacts. What is reproduced here is the
+> **kernel source tree** (with its config and its patches); what is **not** reproduced is the `boot.img`, the
+> base image of the rootfs, the initramfs and the Omarchy packages, because they are manufacturer material or
+> material that is too heavy and contains data that must not be published (see §2).
 
-| Qué | Cómo | Notas |
+## 1. What is reproducible
+
+| What | How | Notes |
 |---|---|---|
-| Rootfs de Arch ARM + Omarchy | `build/rootfs/mk-rootfs-l76.sh`, `capas/3-escritorio/shell/omarchy/deploy.sh` | Necesita el rootfs base y los blobs del fabricante (ver §4) |
-| Módulos propios (táctil, lápiz, tapa, BT, audio, cámaras) | `build/gates/compilar-panel-o82.sh` y hermanos | Compilan contra el árbol de kernel; salen `.ko` fuera de git |
-| Overlays DT (`dtbo`) | `capas/0-kernel/carga-adsp/mkdtbo-s28*.py` | La **base** del overlay (un `dtbo` de Android) no se publica: ver §2 |
-| `boot.img` | `build/gates/repack-*.py` | Parte de un `boot.img` **externo** (ver §2), no del repo |
-| Plugin de la shell (teclado en pantalla, barra, cargador) | `capas/3-escritorio/shell/plugins-tablet/deploy.sh`, `.../touch-mode/deploy.sh` | QML + Python, sin dependencias del fabricante |
+| Arch ARM rootfs + Omarchy | `build/rootfs/mk-rootfs-l76.sh`, `capas/3-escritorio/shell/omarchy/deploy.sh` | Needs the base rootfs and the manufacturer blobs (see §4) |
+| Own modules (touch, stylus, lid, BT, audio, cameras) | `build/gates/compilar-panel-o82.sh` and siblings | They build against the kernel tree; the `.ko` files are produced outside git |
+| DT overlays (`dtbo`) | `capas/0-kernel/carga-adsp/mkdtbo-s28*.py` | The **base** of the overlay (an Android `dtbo`) is not published: see §2 |
+| `boot.img` | `build/gates/repack-*.py` | Starts from an **external** `boot.img` (see §2), not from the repo |
+| Shell plugin (on-screen keyboard, bar, charger) | `capas/3-escritorio/shell/plugins-tablet/deploy.sh`, `.../touch-mode/deploy.sh` | QML + Python, no manufacturer dependencies |
 
-## 2. Lo que NO es reproducible (y por qué)
+## 2. What is NOT reproducible (and why)
 
-> **Resumen, para el que solo quiere saber si puede arrancar su tablet: casi, pero no.**
-> El **árbol de fuentes del kernel ya es reproducible** (tarball oficial + upstream público +
-> parches propios; 78 parches aplicados limpios, config válida con `olddefconfig`). Faltan
-> **cuatro** cosas para llegar al escritorio, y el kernel que se reconstruye es el `-ouke5` de octubre:
+> **Summary, for anyone who only wants to know whether they can boot their tablet: almost, but not quite.**
+> The **kernel source tree is already reproducible** (official tarball + public upstream + own patches; 78 patches
+> applied cleanly, config valid with `olddefconfig`). **Four** things are still missing to reach the desktop, and the
+> kernel that is rebuilt is the `-ouke5` from October:
 >
-> 1. el **`initramfs`** de la variante viva (su generador no está versionado; `build-ouke5.sh` compila con `--sin-initramfs`),
-> 2. la **base del `boot.img`**, que es material del fabricante (se publica cómo sacarla: `extraer-boot-base.sh`),
-> 3. los **.pkg de la capa Omarchy** (342), que no se publican,
-> 4. el **firmware de carga** (56 blobs), que es del fabricante y no se redistribuye.
+> 1. the **`initramfs`** of the live variant (its generator is not versioned; `build-ouke5.sh` builds with `--sin-initramfs`),
+> 2. the **base of the `boot.img`**, which is manufacturer material (how to extract it is published: `extraer-boot-base.sh`),
+> 3. the **.pkg files of the Omarchy layer** (342), which are not published,
+> 4. the **loading firmware** (56 blobs), which is manufacturer material and is not redistributed.
 >
-> Los kernels de diciembre (v8e `-ouke10`, v8g `-ouke11`) salen de un árbol reconstruido a mano que **no** se
-> reproduce entero con lo publicado: [`build/gates/RECONSTRUCCION-V8E-NO-VALE-20261111.md`](build/gates/RECONSTRUCCION-V8E-NO-VALE-20261111.md).
+> The December kernels (v8e `-ouke10`, v8g `-ouke11`) come from a tree rebuilt by hand that is **not** reproduced in full
+> from what is published: [`build/gates/RECONSTRUCCION-V8E-NO-VALE-20261111.md`](build/gates/RECONSTRUCCION-V8E-NO-VALE-20261111.md).
 
-### 2.1 El kernel: dos linajes
+### 2.1 The kernel: two lineages
 
-| Linaje | Qué es | Estado |
+| Lineage | What it is | Status |
 |---|---|---|
-| **palawan** (26-sep → 17-oct) | Rama `palawan/v7.2-rc2` de [palawan-mainline](https://codeberg.org/palawan-mainline/linux) + los parches de `build/gates/patches/`. Sus scripts de build son los `build/gates/build-k*.sh` y su receta forense, `BUILD-RECIPE-DORADA.md` | **Histórico** |
-| **senemos** (17-oct → hoy) | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) (MIT) @ `43e4036e`: Linux 7.2.9 + 78 parches, con **display DPU/DSI nativo** para el panel o82. Los scripts son los `build/gates/flash-senemos-v*.sh` | **Vigente** |
+| **palawan** (26 Sep → 17 Oct) | Branch `palawan/v7.2-rc2` of [palawan-mainline](https://codeberg.org/palawan-mainline/linux) + the patches in `build/gates/patches/`. Its build scripts are `build/gates/build-k*.sh` and its forensic recipe is `BUILD-RECIPE-DORADA.md` | **Historical** |
+| **senemos** (17 Oct → today) | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) (MIT) @ `43e4036e`: Linux 7.2.9 + 78 patches, with **native DPU/DSI display** for the o82 panel. The scripts are `build/gates/flash-senemos-v*.sh` | **Current** |
 
-El kernel que arrancaba el 22-oct-2026 era `7.2.9-senemos.1.4054.3-ouke5` (v6), en el slot `_a` (en dic-2026 corre `-ouke10`, v8e, que no se reproduce entero con lo publicado: ver [`ESTADO.md`](ESTADO.md)).
+The kernel that was booting on 22 Oct 2026 was `7.2.9-senemos.1.4054.3-ouke5` (v6), in slot `_a` (in Dec 2026 it runs `-ouke10`, v8e, which is not reproduced in full from what is published: see [`ESTADO.md`](ESTADO.md)).
 
-**Del linaje vigente sí se publica**: su `.config` (`capas/0-kernel/config/senemos-ouke5.config`),
-sus **parches propios** sobre ese árbol (`build/gates/senemos/patches/0001-*`,
-`capas/2-sistema/multimedia/camaras/patches/0045-*`, `0046-*`, y los de audio en
-`capas/2-sistema/multimedia/audio/kernel/`) y la **receta para reconstruir el árbol**:
+**What is published from the current lineage**: its `.config` (`capas/0-kernel/config/senemos-ouke5.config`),
+its **own patches** on top of that tree (`build/gates/senemos/patches/0001-*`,
+`capas/2-sistema/multimedia/camaras/patches/0045-*`, `0046-*`, and the audio ones in
+`capas/2-sistema/multimedia/audio/kernel/`) and the **recipe to rebuild the tree**:
 [`build/gates/senemos/reproducir-arbol.sh`](build/gates/senemos/reproducir-arbol.sh).
 
-⚠️ **Lo que NO llega hasta el final**: el árbol se reconstruye y `build/gates/senemos/build-ouke5.sh`
-lo compila, pero **empaquetarlo** en un `boot.img` arrancable necesita el `initramfs` de la variante viva
-(no publicado) y la base del `boot.img` del fabricante. Ver §2.4.
+⚠️ **What does NOT get all the way through**: the tree is rebuilt and `build/gates/senemos/build-ouke5.sh`
+compiles it, but **packaging** it into a bootable `boot.img` needs the `initramfs` of the live variant
+(not published) and the base of the manufacturer's `boot.img`. See §2.4.
 
-**El linaje palawan tampoco era reproducible desde el repo**, y su análisis forense lo explica:
-la build «dorada» salía de `build/kernel-pokes/k18-tree/`, un árbol **gitignored** sin `.git` propio
-con el acumulado de pokes K18→K49, y `palawan-mainline` **no** es el mismo código (diff de 23
-ficheros). El banner `7.2.0-rc2-palawan+` tampoco era una diferencia de configuración: el `+` lo
-añadía `scripts/setlocalversion` porque el árbol era un repo git **sucio**. Está en
-[`build/gates/BUILD-RECIPE-DORADA.md`](build/gates/BUILD-RECIPE-DORADA.md) y en
+**The palawan lineage was not reproducible from the repo either**, and its forensic analysis explains why:
+the «golden» build came from `build/kernel-pokes/k18-tree/`, a **gitignored** tree with no `.git` of its own
+holding the accumulated K18→K49 pokes, and `palawan-mainline` is **not** the same code (a diff of 23
+files). The `7.2.0-rc2-palawan+` banner was not a configuration difference either: the `+` was added by
+`scripts/setlocalversion` because the tree was a **dirty** git repo. This is documented in
+[`build/gates/BUILD-RECIPE-DORADA.md`](build/gates/BUILD-RECIPE-DORADA.md) and in
 `docs/informes/kernel/FORENSE-BUILD-20261006.md`.
 
-### 2.2 Las otras tres entradas que faltan
+### 2.2 The other three missing items
 
-| Falta | De dónde sale hoy | Por qué no está en el repo |
+| Missing | Where it comes from today | Why it is not in the repo |
 |---|---|---|
-| Árbol de fuentes del kernel | ✅ **ya es reproducible**: `build/gates/senemos/reproducir-arbol.sh` (tarball oficial de kernel.org + upstream público + parches propios) | — |
-| `.config` del kernel vigente | ✅ **ya está versionado**: `capas/0-kernel/config/senemos-ouke5.config` (pasa `olddefconfig` sin cambiar una línea) | — |
-| **Compilar el kernel** | ✅ `build/gates/senemos/build-ouke5.sh` produce un `Image.gz` con el vermagic `7.2.9-senemos.1.4054.3-ouke5` | hace falta el initramfs, o compilar con `--sin-initramfs` |
-| Imagen base del rootfs | ❌ **no se publica**: lleva dentro el firmware del fabricante (adsp, cdsp, wpss), el hash de la contraseña de root, las claves SSH de host y rutas del entorno de quien la construyó — justo lo que la política de este repo declara no redistribuir. Se publica **la receta** (§2.4) | — |
-| Base del `boot.img` | ❌ **no se publica**: se saca de la propia tablet con `build/gates/senemos/extraer-boot-base.sh` (`fastboot fetch boot`) | Material del fabricante |
+| Kernel source tree | ✅ **already reproducible**: `build/gates/senemos/reproducir-arbol.sh` (official kernel.org tarball + public upstream + own patches) | — |
+| Current kernel `.config` | ✅ **already versioned**: `capas/0-kernel/config/senemos-ouke5.config` (passes `olddefconfig` without changing a line) | — |
+| **Compiling the kernel** | ✅ `build/gates/senemos/build-ouke5.sh` produces an `Image.gz` with the vermagic `7.2.9-senemos.1.4054.3-ouke5` | needs the initramfs, or build with `--sin-initramfs` |
+| Base rootfs image | ❌ **not published**: it contains the manufacturer's firmware (adsp, cdsp, wpss), the root password hash, the SSH host keys and paths from the environment of whoever built it — exactly what this repo's policy says not to redistribute. The **recipe** is published (§2.4) | — |
+| Base of the `boot.img` | ❌ **not published**: it is extracted from the tablet itself with `build/gates/senemos/extraer-boot-base.sh` (`fastboot fetch boot`) | Manufacturer material |
 
-### 2.3 Lo que sí está y sí funciona
+### 2.3 What is there and does work
 
-- Los **parches** del kernel, con su contexto y su historia.
-- Los **overlays DT** (`capas/0-kernel/carga-adsp/mkdtbo-*.py`), salvo la imagen base.
-- Todos los **despliegues** sobre la tablet (audio, bt, táctil, lápiz, cámaras, batería, carga,
-  suspensión, tapa, wifi, omarchy, plugins), con sus `deploy.sh` y sus manifiestos de sha256.
-- Los **servicios** y el `bootguard`, que son lo que hace que la sesión Omarchy levante sola.
-- La **documentación** de cada ciclo, con la evidencia.
+- The kernel **patches**, with their context and history.
+- The **DT overlays** (`capas/0-kernel/carga-adsp/mkdtbo-*.py`), except the base image.
+- All the **deployments** to the tablet (audio, bt, touch, stylus, cameras, battery, charging,
+  suspend, lid, wifi, omarchy, plugins), with their `deploy.sh` and their sha256 manifests.
+- The **services** and the `bootguard`, which is what makes the Omarchy session start on its own.
+- The **documentation** of each cycle, with the evidence.
 
-### 2.4 Qué haría falta para que un tercero lo reprodujera
+### 2.4 What a third party would need in order to reproduce it
 
-1. ✅ **Hecho**: el árbol de fuentes del kernel se reproduce con
+1. ✅ **Done**: the kernel source tree is reproduced with
    [`build/gates/senemos/reproducir-arbol.sh`](build/gates/senemos/reproducir-arbol.sh)
-   (tarball oficial de kernel.org + upstream público + parches propios), y el `.config`
-   está versionado. Verificado: 11 diferencias de ~80.000 ficheros.
-2. La **imagen base del rootfs**: se *construye*, no se publica. Publicar la imagen lleva dentro
-   el firmware del fabricante, el hash de la contraseña de root, las claves SSH de host y rutas
-   del entorno de quien la hizo. Lo que se publica es la receta (`build/rootfs/mk-rootfs-l76.sh` y
+   (official kernel.org tarball + public upstream + own patches), and the `.config`
+   is versioned. Verified: 11 differences across ~80,000 files.
+2. The **base rootfs image**: it is *built*, not published. Publishing the image would include
+   the manufacturer's firmware, the root password hash, the SSH host keys and paths from the environment of whoever made it. What is published is the recipe (`build/rootfs/mk-rootfs-l76.sh` and
    `build/gates/prepara/install-omarchy-uke.sh`).
-3. El `boot.img` base **tampoco se publica** (material del fabricante; la CI lo bloquea). Se publica
-   `build/gates/senemos/extraer-boot-base.sh`, que lo saca de la tablet con `fastboot fetch boot`.
-4. Fijar la toolchain (ver §3) con su procedencia. ⚠️ La config del kernel lleva
-   `CONFIG_CC_VERSION_TEXT="clang version 23.1.3"`, pero la build de referencia se hizo con
-   **23.1.1**: el banner (y con él los sha que comparan los gates de flasheo) cambia.
-5. Versionar el generador del initramfs de la variante viva (`mkcpio-k52b2`). El script de build de la
-   ouke5 ya está (`build/gates/senemos/build-ouke5.sh`).
+3. The base `boot.img` is **also not published** (manufacturer material; the CI blocks it). What is published is
+   `build/gates/senemos/extraer-boot-base.sh`, which extracts it from the tablet with `fastboot fetch boot`.
+4. Pin the toolchain (see §3) with its provenance. ⚠️ The kernel config contains `CONFIG_CC_VERSION_TEXT="clang version 23.1.3"`, but the reference build was made with
+   **23.1.1**: the banner (and with it the sha values that the flashing gates compare) changes.
+5. Version the initramfs generator of the live variant (`mkcpio-k52b2`). The build script for ouke5
+   is already there (`build/gates/senemos/build-ouke5.sh`).
 
-## 3. Requisitos del host
+## 3. Host requirements
 
-Para los builds de kernel (el host de referencia es un x86_64 con Arch):
+For kernel builds (the reference host is an x86_64 machine running Arch):
 
-| Herramienta | Versión | Para qué |
+| Tool | Version | Purpose |
 |---|---|---|
-| `clang` + `lld` | **23.1.1** (la de referencia) | Compilar el kernel. ⚠️ La versión **cambia el banner** (`CONFIG_CC_VERSION_TEXT`) y con ella los gates que comparan sha. En Arch actual ya viene 23.1.3: o se instala 23.1.1 aparte, o se ajustan los gates |
+| `clang` + `lld` | **23.1.1** (the reference one) | Compiling the kernel. ⚠️ The version **changes the banner** (`CONFIG_CC_VERSION_TEXT`) and with it the gates that compare sha values. Current Arch already ships 23.1.3: either install 23.1.1 separately, or adjust the gates |
 | `make`, `bc`, `flex`, `bison`, `libelf`, `openssl` | — | Kbuild |
-| `dtc`, `fdtoverlay` | — | Device trees y overlays |
-| `abootimg`, `mkbootimg` | — | Empaquetar `boot.img` |
-| `e2fsprogs` (`debugfs`, `e2fsck`) | — | Montar y reparar el rootfs |
-| `python3` | 3.11+ | Los scripts de análisis y de despliegue |
-| `qemu-user-static` (aarch64) | — | Ejecutar herramientas ARM en el host |
+| `dtc`, `fdtoverlay` | — | Device trees and overlays |
+| `abootimg`, `mkbootimg` | — | Packaging `boot.img` |
+| `e2fsprogs` (`debugfs`, `e2fsck`) | — | Mounting and repairing the rootfs |
+| `python3` | 3.11+ | Analysis and deployment scripts |
+| `qemu-user-static` (aarch64) | — | Running ARM tools on the host |
 
-Regla del proyecto: **los builds se lanzan siempre desprendidos**
-(`setsid nohup … &`) con `MAKE=/usr/bin/make` y `ARCH=` explícitos, porque en
-primer plano el `make` puede ser un no-op silencioso y un «build OK» vacío es
-indistinguible de uno bueno.
+Project rule: **builds are always launched detached**
+(`setsid nohup … &`) with `MAKE=/usr/bin/make` and `ARCH=` set explicitly, because in
+the foreground `make` can be a silent no-op, and an «OK» build that is empty is
+indistinguishable from a good one.
 
-## 4. Los blobs que hay que traer de fuera
+## 4. The blobs to bring in from outside
 
-Ninguno se versiona. Cada script que los necesita cita **sha256 y origen**:
+None of them are versioned. Each script that needs them cites the **sha256 and origin**:
 
-| Qué | De dónde |
+| What | Where it comes from |
 |---|---|
-| Firmware WPSS / ADSP / CDSP | `NON-HLOS.bin` de la fastboot ROM HyperOS `OS3.0.303.0.WOZEUXM` (partición `modem`, FAT16, se abre con `7z`) |
-| ACDB de audio, `.fsm` de los FS19xx, configs de cámara, calibración de sensores | `vendor`, `odm` y `/vendor/firmware_mnt` de la tablet |
-| `qca/msbtfw11.mbn`, `ath11k/WCN6750/hw1.0/board-2.bin` | `linux-firmware` de Arch (ya es libre) |
-| `boot.img`, `dtbo.img`, `vendor_boot` | La propia tablet o su ROM |
+| WPSS / ADSP / CDSP firmware | `NON-HLOS.bin` from the HyperOS fastboot ROM `OS3.0.303.0.WOZEUXM` (`modem` partition, FAT16, opened with `7z`) |
+| Audio ACDB, FS19xx `.fsm`, camera configs, sensor calibration | `vendor`, `odm` and `/vendor/firmware_mnt` of the tablet |
+| `qca/msbtfw11.mbn`, `ath11k/WCN6750/hw1.0/board-2.bin` | Arch `linux-firmware` (already free software) |
+| `boot.img`, `dtbo.img`, `vendor_boot` | The tablet itself or its ROM |
 
-Y los `PKGBUILD` de `build/pkg/`, que llevan el sha256 de cada blob.
+And the `PKGBUILD` files in `build/pkg/`, which carry the sha256 of each blob.
 
-### Qué NO hay en el repo (y de dónde sacarlo)
+### What is NOT in the repo (and where to get it)
 
-Ni firmware (`.mdt/.bNN/.mbn/.bin`), ni ACDB de audio, ni el `.fsm` de los amplificadores, ni módulos `.ko`, ni
-`boot.img`/`dtbo.img`/`vendor_boot`, ni volcados de Android. Para reproducirlo:
+No firmware (`.mdt/.bNN/.mbn/.bin`), no audio ACDB, no amplifier `.fsm`, no `.ko` modules, no
+`boot.img`/`dtbo.img`/`vendor_boot`, no Android dumps. To reproduce it:
 
-1. **ROM oficial de Xiaomi** para la Pad 7 (fastboot ROM HyperOS de la variante `uke`; la usada aquí es
-   `OS3.0.303.0.WOZEUXM`). De `NON-HLOS.bin` (partición `modem`, FAT16, se abre con `7z`) salen WPSS (Wi-Fi), ADSP y
-   CDSP. Ver la cabecera de `build/pkg/uke-fw-radio/PKGBUILD` y `build/pkg/uke-gpu-firmware/PKGBUILD`.
-2. **Tu propia tablet en Android** (con `adb` y, para algunas rutas, root): `vendor`, `odm` y `/vendor/firmware_mnt`
-   dan el resto (ACDB, `.fsm` de FS19xx, configs de cámara, calibración de sensores). Los README de
-   `capas/2-sistema/multimedia/audio/` y `camaras/` dicen qué fichero exacto y con qué sha256.
-3. **linux-firmware** de Arch para lo que ya es libre (`qca/msbtfw11.mbn`, `ath11k/WCN6750/hw1.0/board-2.bin`).
-4. **Omarchy para aarch64**: el repo de `pkgs.omarchy.org` (ver `docs/base/A-port-omarchy-aarch64.md` y
+1. **Official Xiaomi ROM** for the Pad 7 (HyperOS fastboot ROM for the `uke` variant; the one used here is
+   `OS3.0.303.0.WOZEUXM`). From `NON-HLOS.bin` (`modem` partition, FAT16, opened with `7z`) come WPSS (Wi-Fi), ADSP and
+   CDSP. See the header of `build/pkg/uke-fw-radio/PKGBUILD` and `build/pkg/uke-gpu-firmware/PKGBUILD`.
+2. **Your own tablet running Android** (with `adb` and, for some paths, root): `vendor`, `odm` and `/vendor/firmware_mnt`
+   provide the rest (ACDB, FS19xx `.fsm`, camera configs, sensor calibration). The READMEs in `capas/2-sistema/multimedia/audio/` and `camaras/`
+   state which exact file and with which sha256.
+3. **Arch `linux-firmware`** for what is already free (`qca/msbtfw11.mbn`, `ath11k/WCN6750/hw1.0/board-2.bin`).
+4. **Omarchy for aarch64**: the `pkgs.omarchy.org` repo (see `docs/base/A-port-omarchy-aarch64.md` and
    `docs/base/G-auditoria-documental.md` §3.1).
 
-## 5. Verificar el clon sin la tablet
+## 5. Verifying the clone without the tablet
 
 ```sh
-make check        # referencias a ficheros, duplicados y sintaxis de los scripts
-make help         # todos los atajos
+make check        # file references, duplicates and script syntax
+make help         # all the shortcuts
 ```
 
-Y la CI (`.github/workflows/ci.yml`) comprueba en cada push que no entren secretos, que no se
-versionen blobs del fabricante, que el árbol respete el `.gitignore`, que ninguna referencia a un
-fichero del repo se rompa y que no haya ficheros duplicados.
+And the CI (`.github/workflows/ci.yml`) checks on every push that no secrets get in, that no manufacturer blobs are versioned, that the tree respects `.gitignore`, that no reference to a repo file breaks, and that there are no duplicate files.
 
-## 5-bis. Lo que un tercero SÍ puede hacer hoy
+## 5-bis. What a third party CAN do today
 
-- **Leer y entender el port**: los 7 informes de partida, el plan por fases, la bitácora y los
-  informes por ciclo.
-- **Auditar los parches** del kernel y los overlays DT.
-- **Revisar y reejecutar los despliegues** sobre una tablet que ya tenga Arch instalado: los
-  `deploy.sh` llevan sus gates (sha256 de lo que instalan, vermagic del módulo, firmware presente).
-- **Reconstruir y compilar el kernel `-ouke5`** con `build/gates/senemos/` y los módulos propios contra él.
+- **Read and understand the port**: the 7 starting reports, the phased plan, the working log and the reports per cycle.
+- **Audit the kernel patches** and the DT overlays.
+- **Review and re-run the deployments** on a tablet that already has Arch installed: the `deploy.sh` files carry their gates (sha256 of what they install, module vermagic, firmware present).
+- **Rebuild and compile the `-ouke5` kernel** with `build/gates/senemos/` and the own modules built against it.
 
-Lo que **no** puede es arrancar la tablet desde cero con lo que hay aquí: faltan el `initramfs` de
-la variante viva, la base del `boot.img`, los 342 `.pkg` de la capa de Omarchy y los 56 blobs de
-firmware de carga (§2), y el kernel de diciembre no se reproduce entero.
+What it **cannot** do is boot the tablet from scratch with what is here: the initramfs of the live variant, the base of the `boot.img`, the 342 `.pkg` files of the Omarchy layer and the 56 loading-firmware blobs (§2) are missing, and the December kernel is not reproduced in full.
 
-## 6. Fases del port
+## 6. Phases of the port
 
-El plan ejecutable, con el orden y los criterios de «hecho» medibles, está en
-[`docs/base/F-plan-por-fases.md`](docs/base/F-plan-por-fases.md) (F0–F8, 32 riesgos, 20 decisiones (D1–D20)
-del dueño) y su índice en [`docs/base/G-auditoria-documental.md`](docs/base/G-auditoria-documental.md).
+The executable plan, with the order and the measurable «done» criteria, is in
+[`docs/base/F-plan-por-fases.md`](docs/base/F-plan-por-fases.md) (F0–F8, 32 risks, 20 owner decisions (D1–D20)),
+and its index is in [`docs/base/G-auditoria-documental.md`](docs/base/G-auditoria-documental.md).

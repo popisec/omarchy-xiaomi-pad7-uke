@@ -1,9 +1,11 @@
-# deploy/ — solo compatibilidad (desde el 6-dic-2026)
+# deploy/ — compatibility only (since 6-Dec-2026)
 
-Cada `deploy/<x>` es ahora un **symlink** a su sitio en `capas/` o `herramientas/` (tabla completa en `capas/README.md`).
-Existen para que no se rompa lo que cita las rutas viejas: las NOTAS y los informes antiguos, `build/rootfs/deploy`,
-`$R/deploy/…` en scripts de `build/gates/`, sesiones con la ruta vieja en la cabeza y la unidad `uke-sonda.service` del PC.
+**English** · [Español](README.es.md)
 
-**No crees nada nuevo aquí.** Lo nuevo va en su capa. Se podrán retirar cuando
-`git grep -nE '(\$R|toplevel\))/deploy/|deploy/turno/'` no encuentre nada vivo fuera de `docs/notas`, `docs/ledger`,
-`docs/informes` y `build/`.
+Each `deploy/<x>` is now a **symlink** to its place in `capas/` or `herramientas/` (full table in `capas/README.md`).
+They exist so that nothing breaks that cites the old paths: the old NOTES and reports, `build/rootfs/deploy`,
+`$R/deploy/…` in scripts of `build/gates/`, sessions with the old path in their head, and the `uke-sonda.service` unit of the PC.
+
+**Do not create anything new here.** New things go in their layer. They may be removed when
+`git grep -nE '(\$R|toplevel\))/deploy/|deploy/turno/'` finds nothing live outside `docs/notas`, `docs/ledger`,
+`docs/informes` and `build/`.

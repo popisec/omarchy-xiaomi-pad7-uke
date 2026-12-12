@@ -1,56 +1,50 @@
-# Trabajos de terceros
+# Third-party works
 
-Este repo es mayoritariamente trabajo propio, pero incluye ficheros que vienen de
-otros proyectos. Esos **conservan su licencia original** y no se re-licencian con la
-del proyecto. Esta tabla es la referencia; si un fichero no aparece aquí y lleva
-cabecera `SPDX-License-Identifier`, esa cabecera manda.
+**English** · [Español](THIRD-PARTY.es.md)
 
-| Qué | De dónde | Licencia | Dónde está |
+This repo is mostly the project's own work, but it includes files that come from other projects. Those
+**keep their original licence** and are not re-licensed under the project's licence. This table is the reference; if a
+file does not appear here and carries an `SPDX-License-Identifier` header, that header governs.
+
+| What | From where | Licence | Where it is |
 |---|---|---|---|
-| **Kernel en uso: árbol «senemos»** | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) @ `43e4036e` (Linux 7.2.9 + 78 parches, display DPU/DSI nativo para el panel o82) | **MIT** (empaquetado y scripts) / **GPL-2.0-only** (los ficheros C derivados del kernel, que llevan su propio SPDX) | Base del kernel desde el 17-oct. Sus fuentes **no** se versionan aquí; los parches propios del proyecto, sí (`build/gates/senemos/patches/`, `capas/2-sistema/multimedia/camaras/patches/`, `capas/2-sistema/multimedia/audio/kernel/`) |
-| Linux kernel del linaje **histórico** «palawan» (fuentes y parches) | [palawan-mainline/linux](https://codeberg.org/palawan-mainline/linux), rama `palawan/v7.2-rc2` | **GPL-2.0-only** | `build/gates/patches/`, `build/gates/patches/k47-fuentes/`, `build/gates/patches/k52L33-fuentes/`, `build/gates/patches/k52L39-fuentes/`, `capas/2-sistema/multimedia/audio/kernel/`, `capas/2-sistema/red/bt/`, `capas/2-sistema/multimedia/camaras/patches/`, `capas/2-sistema/energia/tapa/` |
-| Configuraciones de kernel (`.config`) | cada build del proyecto | GPL-2.0-only (siguen al kernel) | `capas/0-kernel/config/` |
-| Topologías de audio AudioReach | [linux-msm/audioreach-topology](https://github.com/linux-msm/audioreach-topology), commit `35e482d` | **BSD-3-Clause** (© 2021-2024 Linaro Ltd) | `capas/2-sistema/multimedia/audio/topology/src/` (texto de `UPSTREAM.txt`, sha256 en `UPSTREAM.sha256`, licencia en `LICENSE.BSD-3-Clause`) |
-| Módulos de topología derivados de AudioReach | ídem, modificados | **BSD-3-Clause** (conservan el aviso de Linaro) | `capas/2-sistema/multimedia/audio/topology/uke/` |
-| Megapixels 1.8.3 (parches) | [megapixels-org/Megapixels](https://gitlab.com/megapixels-org/Megapixels), tag `1.8.3` | **GPL-3.0-or-later** | `capas/2-sistema/multimedia/camaras/megapixels/000{1..7}-*.patch` (cabecera SPDX en cada parche) |
-| Plugin de teclado en pantalla | [alertxsto/omarchy-touch-mode](https://github.com/alertxsto/omarchy-touch-mode) (id `omarkyy.tablet` 1.0.0) | **MIT** | `capas/3-escritorio/teclado-y-gestos/touch-mode/fork/`, `capas/3-escritorio/teclado-y-gestos/touch-mode/upstream/` |
-| Lista de frecuencias del español | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), OpenSubtitles 2018 | **CC-BY-SA-4.0** (© Hermit Dave) | `capas/3-escritorio/teclado-y-gestos/touch-mode/fork/dict/es.txt` (atribución en `dict/README`, texto legal en `dict/LICENSE-CC-BY-SA-4.0.txt`) |
-| Parches propios sobre el árbol «senemos» (`0045`, `0046`, `0001` del ABL) | de este proyecto, sobre ficheros GPL-2.0-only del upstream | **GPL-2.0-only** | `build/gates/senemos/patches/`, `capas/2-sistema/multimedia/camaras/patches/` |
-| Derivados de Omarchy (ficheros de shell, QML de la barra y el lanzador) | [omarchy](https://omarchy.org) (`edge/aarch64`) | **MIT** | `capas/3-escritorio/shell/omarchy/files/`, `capas/3-escritorio/teclado-y-gestos/escritorio-tactil/uke.launcher/`, `capas/3-escritorio/fases-t/tablet-t5/` |
-| Paquetes de Arch Linux ARM del rootfs | Arch Linux ARM | **variada** (GPL-2.0/3.0, LGPL, MIT…) | no se publican; sus textos de licencia van en `/usr/share/licenses` de la imagen |
-| Plugin Navidrome para la barra | [backmeupplz/omarchy-navidrome](https://github.com/backmeupplz/omarchy-navidrome) 0.2.1 | **MIT** | `capas/4-apps/resto-apps/uke.navidrome/` |
-| XML de protocolos Wayland | upstream de Wayland / wlroots | **MIT** | `capas/3-escritorio/teclado-y-gestos/touch-mode/*/virtual-keyboard-unstable-v1.xml`, `input-method-unstable-v2.xml` |
-| Shell móvil **omamobile** (barra, ajustes rápidos, inicio, conmutador) | [derekross/omamobile](https://github.com/derekross/omamobile) @ `c6d21721` (paquete) y `b5baaea7` (plugins copiados, ver su `SOURCE.md`) | **MIT** (© 2026 Derek Ross) | `capas/3-escritorio/shell/omamobile-tablet/paquete/`, `.../paquete/vendor/omdroid/omamobile/` |
-| Paquete `uke-omarchy` (parches sobre Omarchy, `uke-update`, actualizador) | trabajo propio sobre ficheros de Omarchy y omamobile | **MIT** (lleva el `LICENSE` de omamobile; los parches siguen la licencia de Omarchy) | `capas/3-escritorio/shell/uke-omarchy/` |
-| Driver del táctil Novatek NT36xxx | reimplementación propia sobre el driver *in-tree* del kernel | **GPL-2.0-or-later** | `build/gates/prepara/novatek/`, `capas/2-sistema/entrada/lapiz/` |
+| **Kernel in use: «senemos» tree** | [MCC45TR/senemos-uke-kernel-mainline](https://github.com/MCC45TR/senemos-uke-kernel-mainline) @ `43e4036e` (Linux 7.2.9 + 78 patches, native DPU/DSI display for the o82 panel) | **MIT** (packaging and scripts) / **GPL-2.0-only** (the C files derived from the kernel, which carry their own SPDX) | Kernel base since 17 Oct. Its sources are **not** versioned here; the project's own patches are (`build/gates/senemos/patches/`, `capas/2-sistema/multimedia/camaras/patches/`, `capas/2-sistema/multimedia/audio/kernel/`) |
+| Linux kernel of the **historical** «palawan» lineage (sources and patches) | [palawan-mainline/linux](https://codeberg.org/palawan-mainline/linux), branch `palawan/v7.2-rc2` | **GPL-2.0-only** | `build/gates/patches/`, `build/gates/patches/k47-fuentes/`, `build/gates/patches/k52L33-fuentes/`, `build/gates/patches/k52L39-fuentes/`, `capas/2-sistema/multimedia/audio/kernel/`, `capas/2-sistema/red/bt/`, `capas/2-sistema/multimedia/camaras/patches/`, `capas/2-sistema/energia/tapa/` |
+| Kernel configurations (`.config`) | each build of the project | GPL-2.0-only (they follow the kernel) | `capas/0-kernel/config/` |
+| AudioReach topologies | [linux-msm/audioreach-topology](https://github.com/linux-msm/audioreach-topology), commit `35e482d` | **BSD-3-Clause** (© 2021-2024 Linaro Ltd) | `capas/2-sistema/multimedia/audio/topology/src/` (text of `UPSTREAM.txt`, sha256 in `UPSTREAM.sha256`, licence in `LICENSE.BSD-3-Clause`) |
+| Topology modules derived from AudioReach | same, modified | **BSD-3-Clause** (they keep the Linaro notice) | `capas/2-sistema/multimedia/audio/topology/uke/` |
+| Megapixels 1.8.3 (patches) | [megapixels-org/Megapixels](https://gitlab.com/megapixels-org/Megapixels), tag `1.8.3` | **GPL-3.0-or-later** | `capas/2-sistema/multimedia/camaras/megapixels/000{1..7}-*.patch` (SPDX header in each patch) |
+| On-screen keyboard plugin | [alertxsto/omarchy-touch-mode](https://github.com/alertxsto/omarchy-touch-mode) (id `omarkyy.tablet` 1.0.0) | **MIT** | `capas/3-escritorio/teclado-y-gestos/touch-mode/fork/`, `capas/3-escritorio/teclado-y-gestos/touch-mode/upstream/` |
+| Spanish word-frequency list | [hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), OpenSubtitles 2018 | **CC-BY-SA-4.0** (© Hermit Dave) | `capas/3-escritorio/teclado-y-gestos/touch-mode/fork/dict/es.txt` (attribution in `dict/README`, legal text in `dict/LICENSE-CC-BY-SA-4.0.txt`) |
+| Own patches on the «senemos» tree (`0045`, `0046`, `0001` of the ABL) | this project, on GPL-2.0-only files from upstream | **GPL-2.0-only** | `build/gates/senemos/patches/`, `capas/2-sistema/multimedia/camaras/patches/` |
+| Derivatives of Omarchy (shell files, bar QML and launcher) | [omarchy](https://omarchy.org) (`edge/aarch64`) | **MIT** | `capas/3-escritorio/shell/omarchy/files/`, `capas/3-escritorio/teclado-y-gestos/escritorio-tactil/uke.launcher/`, `capas/3-escritorio/fases-t/tablet-t5/` |
+| Arch Linux ARM rootfs packages | Arch Linux ARM | **varied** (GPL-2.0/3.0, LGPL, MIT…) | not published; their licence texts go in `/usr/share/licenses` of the image |
+| Navidrome plugin for the bar | [backmeupplz/omarchy-navidrome](https://github.com/backmeupplz/omarchy-navidrome) 0.2.1 | **MIT** | `capas/4-apps/resto-apps/uke.navidrome/` |
+| Wayland protocol XML | upstream Wayland / wlroots | **MIT** | `capas/3-escritorio/teclado-y-gestos/touch-mode/*/virtual-keyboard-unstable-v1.xml`, `input-method-unstable-v2.xml` |
+| **omamobile** mobile shell (bar, quick settings, home, switcher) | [derekross/omamobile](https://github.com/derekross/omamobile) @ `c6d21721` (package) and `b5baaea7` (plugins copied, see its `SOURCE.md`) | **MIT** (© 2026 Derek Ross) | `capas/3-escritorio/shell/omamobile-tablet/paquete/`, `.../paquete/vendor/omdroid/omamobile/` |
+| `uke-omarchy` package (patches on Omarchy, `uke-update`, updater) | own work on Omarchy and omamobile files | **MIT** (carries omamobile's `LICENSE`; the patches follow Omarchy's licence) | `capas/3-escritorio/shell/uke-omarchy/` |
+| Novatek NT36xxx touch driver | own reimplementation on top of the kernel's *in-tree* driver | **GPL-2.0-or-later** | `build/gates/prepara/novatek/`, `capas/2-sistema/entrada/lapiz/` |
 
-## Licencia de este repo
+## This repo's licence
 
-El trabajo propio del proyecto está bajo **GPL-2.0-or-later** (`LICENSE`), por
-compatibilidad con el kernel, del que derivan buena parte de los parches. Los
-ficheros de la tabla de arriba conservan su licencia y **no** se re-licencian.
+The project's own work is under **GPL-2.0-or-later** (`LICENSE`), for
+compatibility with the kernel, from which much of the patches derive. The files in the table above keep their licence and are **not** re-licensed.
 
-Una consecuencia práctica, y un matiz que conviene no saltarse: hay ficheros
-**GPL-2.0-only** (los derivados del kernel: `uke-abl.c`, `arm-smmu-qcom.c`,
-`qcom-rpmh-regulator-uke.c`…) y otros **GPL-3.0-or-later** (los parches de
-Megapixels). La GPL-2.0-only **no** puede relicenciarse a la v3, así que quien
-redistribuya **el conjunto** debe hacerlo bajo la GPL-2.0 (la v3 no cubre lo
-GPL-2.0-only) y tratar los ficheros GPL-3.0-or-later como una agregación
-separada, cada uno con su licencia. La forma correcta de cumplirlo es publicar
-**el conjunto** bajo GPL-2.0-or-later y **declarar fichero por fichero** las
-excepciones, que es lo que hace esta tabla.
+A practical consequence, and a nuance not to skip: some files are
+**GPL-2.0-only** (those derived from the kernel: `uke-abl.c`, `arm-smmu-qcom.c`,
+`qcom-rpmh-regulator-uke.c`…) and others are **GPL-3.0-or-later** (the Megapixels
+patches). GPL-2.0-only **cannot** be relicensed to v3, so anyone redistributing **the whole set** must do so under GPL-2.0 (v3 does not cover
+GPL-2.0-only files) and treat the GPL-3.0-or-later files as a separate aggregation, each under its own licence. The correct way to comply
+is to publish **the whole set** under GPL-2.0-or-later and **declare file by file** the exceptions, which is what this table does.
 
-## Qué NO está aquí
+## What is NOT here
 
-Ni firmware, ni ACDB, ni `.fsm`, ni módulos `.ko`, ni imágenes de partición, ni
-volcados de `vendor`/`odm` de Android. Son material del fabricante y no se
-redistribuyen: los scripts los citan por **sha256** y su origen. Ver la sección
-«Qué NO hay en el repo» de [`BUILD.md`](BUILD.md).
+No firmware, no ACDB, no `.fsm`, no `.ko` modules, no partition images, and no
+dumps of Android `vendor`/`odm`. They are manufacturer material and are not redistributed: the scripts cite them by **sha256** and their origin. See the
+«What is NOT in the repo» section of [`BUILD.md`](BUILD.md).
 
-## Procedencia de lo que es dato y no código
+## Provenance of data that is not code
 
-Algunos valores del aparato (secuencias de registro, timings, calibraciones) se
-transcribieron del driver del fabricante o de volcados de Android. Son **datos
-funcionales**, no código del fabricante, y el código que los usa es propio: está
-documentado en las cabeceras de cada fichero. Los ficheros de origen no se
-versionan.
+Some device values (register sequences, timings, calibrations) were transcribed from the manufacturer's driver or from Android dumps. They are **functional data**,
+not manufacturer code, and the code that uses them is the project's own: it is documented in
+the header of each file. The source files are not versioned.

@@ -1,37 +1,37 @@
-name: Reporte de fallo
-description: Algo del port no funciona (arranque, pantalla, tactil, audio, wifi, bateria...)
-title: "[fallo] "
+name: Bug report
+description: Something in the port does not work (boot, display, touch, audio, wifi, battery...)
+title: "[bug] "
 labels: ["necesita-diagnostico"]
 body:
   - type: markdown
     attributes:
       value: |
-        Gracias por reportar. Este repo es el registro de un port experimental:
-        el aparato puede quedar sin arrancar. **No borres ni flashees nada** hasta
-        leer `REGLAS.md` (regla 1: backup del par `boot`+`dtbo` con sha256
-        pre-registrado antes de cualquier cambio).
+        Thanks for reporting. This repo is the log of an experimental port:
+        the device may be left unable to boot. **Do not delete or flash anything** until you
+        have read `REGLAS.md` (rule 1: back up the `boot`+`dtbo` pair with a pre-registered
+        sha256 before any change).
 
   - type: textarea
     id: que-pasa
     attributes:
-      label: Que falla
-      description: Que se espera y que ocurre en realidad.
+      label: What fails
+      description: What you expected and what actually happens.
     validations:
       required: true
 
   - type: textarea
     id: como-reproducir
     attributes:
-      label: Como reproducirlo
-      description: Pasos minimos para llegar al fallo.
+      label: How to reproduce it
+      description: Minimal steps to reach the failure.
     validations:
       required: true
 
   - type: input
     id: version-kernel
     attributes:
-      label: Version de kernel
-      description: La que sale de `uname -a` en la tablet.
+      label: Kernel version
+      description: The one printed by `uname -a` on the tablet.
       placeholder: "Linux ... 7.2.0-rc2-palawan+ #83 SMP PREEMPT ..."
     validations:
       required: true
@@ -39,18 +39,18 @@ body:
   - type: input
     id: estado-vivo
     attributes:
-      label: Commit de ESTADO-VIVO.md
-      description: La linea de "Estado al dia" de `ESTADO-VIVO.md` que tenias al reproducirlo.
-      placeholder: "ESTADO-VIVO.md @ <commit> - <fecha>"
+      label: ESTADO-VIVO.md commit
+      description: The "Estado al dia" line of `ESTADO-VIVO.md` that you had when you reproduced the failure.
+      placeholder: "ESTADO-VIVO.md @ <commit> - <date>"
 
   - type: dropdown
     id: slot
     attributes:
-      label: Slot arrancado
+      label: Booted slot
       options:
         - a
         - b
-        - "no lo se"
+        - "not sure"
     validations:
       required: true
 
@@ -59,16 +59,16 @@ body:
     attributes:
       label: Logs
       description: |
-        Salida de `dmesg` (lo que toque) o del comando relevante. **Copia solo lo
-        necesario**: sin IPs reales, series ni contrasenas.
+        Output of `dmesg` (whichever applies) or of the relevant command. **Copy only what is
+        needed**: no real IPs, serial numbers or passwords.
       render: shell
 
   - type: checkboxes
     id: aviso
     attributes:
-      label: Aviso
+      label: Notice
       options:
-        - label: He leido `REGLAS.md` y `README.md` ("Que NO hay") antes de tocar el aparato.
+        - label: I have read `REGLAS.md` and `README.md` ("What is NOT here") before touching the device.
           required: true
-        - label: He respaldado el par `boot`+`dtbo` y he registrado su sha256.
-        - label: He overclockeado/reiniciado el kernel, no he flasheado nada.
+        - label: I have backed up the `boot`+`dtbo` pair and recorded its sha256.
+        - label: I have overclocked/rebooted the kernel, I have not flashed anything.

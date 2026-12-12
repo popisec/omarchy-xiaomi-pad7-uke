@@ -1,42 +1,44 @@
-# Capa 3 — escritorio y shell
+# Layer 3 — desktop and shell (`3-escritorio/`)
 
-Todo lo que se ve y se toca en la sesión gráfica: Omarchy (Hyprland + Quickshell), los parches propios sobre Omarchy, la UX
-móvil omamobile, la barra serpbar, el teclado en pantalla y los gestos. Se prueba **en la tablet, no en el PC** (regla 8),
-con el turno `pantalla`, y comprobando con `hyprctl` que la ventana activa es la que toca (regla 9).
+**English** · [Español](README.es.md)
 
-Orden de capas dentro del escritorio, de abajo arriba: `omarchy` (instalación) → `uke-omarchy` (parches y actualizador,
-paquete pacman) → `omamobile-tablet` (UX activa) → teclado y gestos. **serpbar y omamobile no conviven**: no redesplegar
-`serpbar-tablet` con omamobile activo (ESTADO-VIVO, 5-dic).
+Everything that is seen and touched in the graphical session: Omarchy (Hyprland + Quickshell), the own patches on top of Omarchy, the
+omamobile mobile UX, the serpbar bar, the on-screen keyboard and the gestures. It is tested **on the tablet, not on the PC** (rule 8),
+with the `pantalla` turn, and by checking with `hyprctl` that the active window is the one being touched (rule 9).
+
+Layer order within the desktop, from bottom to top: `omarchy` (installation) → `uke-omarchy` (patches and updater,
+pacman package) → `omamobile-tablet` (active UX) → keyboard and gestures. **serpbar and omamobile do not coexist**: do not redeploy
+`serpbar-tablet` while omamobile is active (ESTADO-VIVO, 5-dic).
 
 ## `shell/`
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `omarchy/` | Instalación offline de Omarchy y la GPU (paquetes de `build/stage-escritorio` + `manifest/`) | `./deploy.sh check\|plan\|all --go` | base instalada; hoy Omarchy 4.6.0 (ESTADO-VIVO) |
-| `uke-omarchy/` | Paquete pacman: serie de `parches/` sobre Omarchy (hook), `uke-update` (protege `omarchy update`), **actualizador automático** (`uke-actualizador`, widget de barra) | `./deploy.sh` (pide turno), `test/` | 0.3.x activo (ESTADO-VIVO, 6-dic) |
-| `omamobile-tablet/` | UX móvil omamobile (barra 44 px, inicio con widgets, ajustes rápidos, conmutador) + `widgets/` propios (`uke.koi`, Navidrome…) | `./deploy.sh apply\|comprobar` | **activa** (ESTADO-VIVO, 5–6-dic) |
-| `serpbar-tablet/` | Barra serpbar (`USUARIO.serpbar`) adaptada a la tablet; fuente única de serpbar | `./deploy.sh comprobar\|apply` | retirada de uso por omamobile; no redesplegar sin revisar |
-| `plugins-tablet/` | Arreglos de la shell de Omarchy y plugins portados del portátil | `./deploy.sh check\|apply\|revert` | ver README (22-oct) |
+| `omarchy/` | Offline installation of Omarchy and the GPU (packages from `build/stage-escritorio` + `manifest/`) | `./deploy.sh check\|plan\|all --go` | base installed; today Omarchy 4.6.0 (ESTADO-VIVO) |
+| `uke-omarchy/` | Pacman package: series of `parches/` on top of Omarchy (hook), `uke-update` (protects `omarchy update`), **automatic updater** (`uke-actualizador`, bar widget) | `./deploy.sh` (requests the turn), `test/` | 0.3.x active (ESTADO-VIVO, 6-dic) |
+| `omamobile-tablet/` | omamobile mobile UX (44 px bar, home with widgets, quick settings, switcher) + own `widgets/` (`uke.koi`, Navidrome…) | `./deploy.sh apply\|comprobar` | **active** (ESTADO-VIVO, 5–6-dic) |
+| `serpbar-tablet/` | serpbar bar (`USUARIO.serpbar`) adapted to the tablet; single source of serpbar | `./deploy.sh comprobar\|apply` | withdrawn from use by omamobile; do not redeploy without review |
+| `plugins-tablet/` | Fixes to the Omarchy shell and plugins ported from the laptop | `./deploy.sh check\|apply\|revert` | see README (22-oct) |
 
-## `teclado-y-gestos/`
+## `teclado-y-gestos/` (keyboard and gestures)
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `touch-mode/` | Teclado flotante ES/US con predicción (fork `omarkyy.tablet`, `osk-daemon.c`) + demonio de gestos 2/3/4 dedos (`uke-gestures.py`) | `./deploy.sh check\|test\|apply` | en uso (ESTADO-VIVO: gestos de 3/4 dedos) |
-| `escritorio-tactil/` | Escritorio cómodo con el dedo: `tablet.lua` de Hyprland, lanzador `uke.launcher`, pasos de ajuste del OSK, pruebas e2e (`mt-inject.py`) | `./deploy.sh check\|hypr\|…` (usa `../touch-mode`) | en uso (ESTADO-VIVO, «Pantalla y táctil») |
-| `teclado-es/` | `input.lua`: distribución de teclado ES para Hyprland | copiar a `~/.config/hypr/` | ver ESTADO-VIVO |
-| `dictado/` | Dictado offline para el teclado (sherpa-onnx + Parakeet TDT 0.6B; `uke-dictar`) | `./deploy.sh apply` | activo (ESTADO-VIVO, «Dictado») |
+| `touch-mode/` | Floating ES/US keyboard with prediction (fork `omarkyy.tablet`, `osk-daemon.c`) + 2/3/4-finger gesture daemon (`uke-gestures.py`) | `./deploy.sh check\|test\|apply` | in use (ESTADO-VIVO: 3/4-finger gestures) |
+| `escritorio-tactil/` | Finger-friendly desktop: Hyprland `tablet.lua`, `uke.launcher` launcher, OSK adjustment steps, e2e tests (`mt-inject.py`) | `./deploy.sh check\|hypr\|…` (uses `../touch-mode`) | in use (ESTADO-VIVO, "Pantalla y táctil") |
+| `teclado-es/` | `input.lua`: ES keyboard layout for Hyprland | copy to `~/.config/hypr/` | see ESTADO-VIVO |
+| `dictado/` | Offline dictation for the keyboard (sherpa-onnx + Parakeet TDT 0.6B; `uke-dictar`) | `./deploy.sh apply` | active (ESTADO-VIVO, "Dictado") |
 
-## `fases-t/` — las fases T1–T5 del 18-oct (históricas)
+## `fases-t/` — phases T1–T5 of 18-oct (historical)
 
-Primera adaptación táctil, por fases, antes de omamobile. Se conservan con su nombre porque las NOTAS de octubre las citan
-así. Mucho de lo que hacían lo sustituyeron `touch-mode`, `escritorio-tactil` y omamobile: **no las reapliques sin leer
-su README y el estado actual.**
+First touch adaptation, in phases, before omamobile. They are kept under their names because the October NOTES cite them
+that way. Much of what they did was replaced by `touch-mode`, `escritorio-tactil` and omamobile: **do not reapply them without reading
+their README and the current state.**
 
-| Carpeta | Fase | Qué hacía |
+| Folder | Phase | What it did |
 |---|---|---|
-| `tablet-t1/` | T1 + T6a | Tamaños para el dedo (`shell.toml`, `looknfeel.lua`) y diario barato; `apply` con copia previa en `/root/backup-t1-*` |
-| `tablet-t2-rotacion/` | T2 | Rotación manual (`uke-rotate`) y tecla de volumen (`uke-vol-key`) |
-| `tablet-t3-osk/` | T3 | Teclado en pantalla squeekboard (`uke-osk-toggle`, `es_wide`); luego lo desactivó `touch-mode` |
-| `tablet-t4-gestos/` | T4 | Gestos de borde (`uke-gestures.py` v1); lo sustituyó el demonio v2 de `touch-mode` |
-| `tablet-t5/` | T5 | Lanzador táctil (nwg-drawer), apps táctiles (Firefox con políticas, nautilus, papers…), tamaños |
+| `tablet-t1/` | T1 + T6a | Sizes for the finger (`shell.toml`, `looknfeel.lua`) and a cheap diary; `apply` with a prior copy in `/root/backup-t1-*` |
+| `tablet-t2-rotacion/` | T2 | Manual rotation (`uke-rotate`) and volume key (`uke-vol-key`) |
+| `tablet-t3-osk/` | T3 | On-screen keyboard squeekboard (`uke-osk-toggle`, `es_wide`); later disabled by `touch-mode` |
+| `tablet-t4-gestos/` | T4 | Edge gestures (`uke-gestures.py` v1); replaced by the v2 daemon of `touch-mode` |
+| `tablet-t5/` | T5 | Touch launcher (nwg-drawer), touch apps (Firefox with policies, nautilus, papers…), sizes |

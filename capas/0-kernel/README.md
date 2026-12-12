@@ -1,26 +1,29 @@
-# Capa 0 — kernel, firmware y dtbo
+# Layer 0 — kernel, firmware and dtbo (`0-kernel/`)
 
-Lo que vive **dentro del kernel** o se carga antes de que haya un rootfs útil. Es la capa más cara: un error aquí gasta
-intentos de slot. Antes de tocar nada, `docs/proyecto/AGENTS.md` → «Reglas de trabajo», «Reglas de método» y «Presupuesto de operación».
+**English** · [Español](README.es.md)
 
-**Qué hay en la tablet ahora:** lo dice `docs/proyecto/ESTADO-VIVO.md` (apartado «Aparato»), no este fichero. Los shas de los pares buenos
-están en `build/gates/SHA-BUENOS.txt` y sus copias en `build/backup-par-bueno/`.
+What lives **inside the kernel** or is loaded before there is a useful rootfs. It is the most expensive layer: a mistake here
+burns slot attempts. Before touching anything, read `docs/proyecto/AGENTS.md` → "Reglas de trabajo", "Reglas de método" and "Presupuesto de operación"
+(work rules, method rules and operation budget).
 
-| Carpeta | Qué es | Notas |
+**What is on the tablet now:** see `docs/proyecto/ESTADO-VIVO.md` (section "Aparato"), not this file. The shas of the good pairs
+are in `build/gates/SHA-BUENOS.txt` and their copies in `build/backup-par-bueno/`.
+
+| Folder | What it is | Notes |
 |---|---|---|
-| `config/` | Configs del kernel `senemos` por versión (`.config`, fragmentos) | `build/kernel-config` apunta aquí |
-| `configs-k52/` | Configs de la serie k52 (bisección L0–L29, histórica) | `build/kernel-configs-k52` |
-| `trees/` | Árboles fuente ligeros/parches (`linux-senemos-20261017`, `linux-l76r-20261017`) | `build/linux-*` |
-| `pokes/` | Árbol de build real (7,3 GB, **fuera de git**: derivado; se rehace con `build/gates/build-pokes.sh`) | `build/kernel-pokes` |
-| `carga-adsp/` | Firmware ADSP (blobs fuera de git, citados por sha en `adsp-fw.sha256`), módulos `mods-7.2.0-rc2-palawan`, generadores `mkdtbo-s28x.py`, pre-registros L43–L48/S282–S286, `uke-adsp-load.sh` + `uke-adsp.service` | antes `charge` → aquí |
-| `guardas/` | `etc/modprobe.d/uke-senemos-guard.conf`: blacklist de módulos aún no probados en el kernel actual (evita bucles de arranque por autoload) | se instala a mano |
+| `config/` | Kernel configs for `senemos` per version (`.config`, fragments) | `build/kernel-config` points here |
+| `configs-k52/` | Configs of the k52 series (L0–L29 bisection, historical) | `build/kernel-configs-k52` |
+| `trees/` | Light source trees/patches (`linux-senemos-20261017`, `linux-l76r-20261017`) | `build/linux-*` |
+| `pokes/` | Real build tree (7.3 GB, **outside git**: derived; rebuilt with `build/gates/build-pokes.sh`) | `build/kernel-pokes` |
+| `carga-adsp/` | ADSP firmware (blobs outside git, cited by sha in `adsp-fw.sha256`), modules `mods-7.2.0-rc2-palawan`, generators `mkdtbo-s28x.py`, pre-registrations L43–L48/S282–S286, `uke-adsp-load.sh` + `uke-adsp.service` | formerly `charge` → here |
+| `guardas/` | `etc/modprobe.d/uke-senemos-guard.conf`: blacklist of modules not yet tested on the current kernel (prevents boot loops from autoload) | installed by hand |
 
-## Cómo se construye y se flashea
+## How it is built and flashed
 
-1. Compilar en el PC, **desprendido** (`setsid nohup … &`, `env MAKE=/usr/bin/make ARCH=arm64`): scripts `build/gates/build-*.sh`.
-2. Empaquetar: `build/gates/repack-*` → `build/bootimg/boot-uke-senemos-<ver>.img` (+ `.sha256` y informe).
-3. Pre-registrar el sha en `docs/ledger/FLASH-LEDGER.md` (fila nueva) **antes** de flashear.
-4. Flash con gate: `build/gates/flash-senemos-<ver>-gated.sh` (lleva su `--rollback`). dtbo: `fdtoverlay` + `herramientas/flash/uke-dtbo-check.py`.
-5. Consola armada antes (`herramientas/flash/uke-console-cap.sh`) y vigía (`herramientas/flash/uke-fastboot-watch.sh`).
+1. Compile on the PC, **detached** (`setsid nohup … &`, `env MAKE=/usr/bin/make ARCH=arm64`): scripts `build/gates/build-*.sh`.
+2. Package: `build/gates/repack-*` → `build/bootimg/boot-uke-senemos-<ver>.img` (+ `.sha256` and report).
+3. Pre-register the sha in `docs/ledger/FLASH-LEDGER.md` (new row) **before** flashing.
+4. Flash with gate: `build/gates/flash-senemos-<ver>-gated.sh` (it includes its own `--rollback`). dtbo: `fdtoverlay` + `herramientas/flash/uke-dtbo-check.py`.
+5. Console armed beforehand (`herramientas/flash/uke-console-cap.sh`) and watcher (`herramientas/flash/uke-fastboot-watch.sh`).
 
-Los módulos que no van en el boot.img (audio, BT, cámaras, tapa…) están en la capa 2, en el componente que los usa.
+Modules that do not go in the boot.img (audio, BT, cameras, lid…) are in layer 2, in the component that uses them.

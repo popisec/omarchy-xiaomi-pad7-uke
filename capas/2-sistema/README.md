@@ -1,62 +1,64 @@
-# Capa 2 — sistema
+# Layer 2 — system (`2-sistema/`)
 
-Servicios, demonios y módulos fuera del boot.img que hacen funcionar el hardware y el sistema base, **sin interfaz propia**.
-Se despliegan por SSH con el `deploy.sh` de cada componente y el turno `sistema` (`herramientas/turno/uke-turno pedir
---recurso sistema …`). Casi todos tienen un modo de comprobación local (`check`, `pc`, `--check`) que no toca la tablet:
-pásalo antes de `apply`.
+**English** · [Español](README.es.md)
 
-La columna «Estado» resume lo que dicen `docs/proyecto/ESTADO-VIVO.md` o el README del componente, con su fecha; si no coinciden, manda
-ESTADO-VIVO. Muchos README de esta capa dicen «nada aplicado» porque se escribieron en la etapa de preparación (E0, B0, C0):
-mira la fecha antes de creerlo.
+Services, daemons and modules outside the boot.img that make the hardware and the base system work, **with no interface of their own**.
+They are deployed over SSH with each component's `deploy.sh` and the `sistema` turn (`herramientas/turno/uke-turno pedir
+--recurso sistema …`). Almost all have a local check mode (`check`, `pc`, `--check`) that does not touch the tablet:
+run it before `apply`.
 
-## `energia/` — batería, carga, suspensión, temperatura
+The "Estado" (Status) column summarizes what `docs/proyecto/ESTADO-VIVO.md` or the component's README say, with its date; if they do not match, ESTADO-VIVO
+prevails. Many READMEs in this layer say "nada aplicado" (nothing applied) because they were written in the preparation stage (E0, B0, C0):
+check the date before believing it.
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+## `energia/` — battery, charging, suspend, temperature
+
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `bateria/` | % exacto, perfiles de energía (`uke-perfil`), log de batería, `uke-suspender` (cafeína), `suspension-profunda/` (experimento) | `./deploy.sh check\|apply` | activo; suspensión profunda pendiente del dueño (ESTADO-VIVO) |
-| `carga/` | Pila de carga del kernel senemos: `uke-carga.service`, gadget USB tardío, verificación de firmware | `./deploy.sh pc` (gates sin tablet) `\|check\|install\|verify` | ver README/ESTADO-VIVO |
-| `suspension/` | s2idle por etapas, botón de encendido (`deploy-boton.sh`, polkit `50-uke-power.rules`), sello de reanudación | `deploy-boton.sh`, scripts de etapa | botón activo (ESTADO-VIVO, 26-oct) |
-| `tapa/` | Funda = suspender: overlay `uke-tapa.dtso` + `uke_tapa.ko` (gpio-keys hall) | `./build.sh` (gate fdtoverlay) → `./deploy.sh --check\|--install\|--arm` | activo, debounce 400 ms (ESTADO-VIVO) |
-| `termico/` | `uke-termico`: freno térmico de la CPU (el DT no enlaza su enfriamiento) | copiar `root/` | activo (ESTADO-VIVO, 28-oct) |
-| `brillo-dual/` | Diagnóstico de los dos registros de brillo del panel | `./deploy.sh check` lee en la tablet | herramienta de medida |
+| `bateria/` | Exact %, power profiles (`uke-perfil`), battery log, `uke-suspender` (caffeine), `suspension-profunda/` (experiment) | `./deploy.sh check\|apply` | active; deep suspend pending the owner's decision (ESTADO-VIVO) |
+| `carga/` | Kernel charging stack senemos: `uke-carga.service`, late USB gadget, firmware verification | `./deploy.sh pc` (gates without the tablet) `\|check\|install\|verify` | see README/ESTADO-VIVO |
+| `suspension/` | s2idle in stages, power button (`deploy-boton.sh`, polkit `50-uke-power.rules`), resume stamp | `deploy-boton.sh`, stage scripts | button active (ESTADO-VIVO, 26-oct) |
+| `tapa/` | Cover = suspend: overlay `uke-tapa.dtso` + `uke_tapa.ko` (gpio-keys hall) | `./build.sh` (fdtoverlay gate) → `./deploy.sh --check\|--install\|--arm` | active, debounce 400 ms (ESTADO-VIVO) |
+| `termico/` | `uke-termico`: CPU thermal brake (the DT does not link its cooling) | copy `root/` | active (ESTADO-VIVO, 28-oct) |
+| `brillo-dual/` | Diagnostics of the panel's two brightness registers | `./deploy.sh check` reads on the tablet | measurement tool |
 
 ## `red/` — Wi-Fi, Bluetooth, Tailscale
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `wifi/` | WCN6750 / ath11k_ahb: `uke-wifi-up.sh`, `.link`/`.network`, cierre de módulos (`modclosure.sh`); firmware fuera de git | `./deploy.sh` (sin `--go` solo verifica) | Wi-Fi en uso (ESTADO-VIVO, «Red») |
-| `wifi-omarchy/` | NetworkManager solo para wlan0 (el panel de red de Omarchy) | `./deploy.sh check\|apply` (check lee la tablet) | activo (su README) |
-| `wifi-qr/` | Botón «Escanear QR» en el panel Wi-Fi + claves de sistema | `./deploy.sh check\|test\|apply` | instalado |
-| `wifi-regdom/` | Dominio regulador ES + red del portátil | ver README | instalado (su README) |
-| `bt/` | Bluetooth WCN6750: overlays + cargador genérico `module/uke-ovl.h` (lo reutilizan `tapa`, `camaras`, `audio`) | `./build.sh`, `./deploy.sh check` | ver README (etapas B0→) |
-| `bt-lapiz-reintentos/` | Backoff de reconexión al lápiz | `./deploy.sh comprobar` | preparado, NO aplicado (README, 1-nov) |
-| `tailscale/` | Tailscale en modo TUN; proxy `127.0.0.1:1055` | ver README | aplicado (ESTADO-VIVO, «Red») |
+| `wifi/` | WCN6750 / ath11k_ahb: `uke-wifi-up.sh`, `.link`/`.network`, module closure (`modclosure.sh`); firmware outside git | `./deploy.sh` (without `--go` it only verifies) | Wi-Fi in use (ESTADO-VIVO, "Red") |
+| `wifi-omarchy/` | NetworkManager for wlan0 only (Omarchy's network panel) | `./deploy.sh check\|apply` (check reads the tablet) | active (its README) |
+| `wifi-qr/` | "Scan QR" button in the Wi-Fi panel + system keys | `./deploy.sh check\|test\|apply` | installed |
+| `wifi-regdom/` | Regulatory domain ES + laptop network | see README | installed (its README) |
+| `bt/` | WCN6750 Bluetooth: overlays + generic loader `module/uke-ovl.h` (reused by `tapa`, `camaras`, `audio`) | `./build.sh`, `./deploy.sh check` | see README (stages B0→) |
+| `bt-lapiz-reintentos/` | Reconnection backoff for the pen | `./deploy.sh comprobar` | prepared, NOT applied (README, 1-nov) |
+| `tailscale/` | Tailscale in TUN mode; proxy `127.0.0.1:1055` | see README | applied (ESTADO-VIVO, "Red") |
 
-## `entrada/` — táctil, lápiz, sensores de orientación
+## `entrada/` — touch, pen, orientation sensors
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `tactil/` | NT36532 en modo THP: `uke-touchd.py` + `thp_algo.py` (coordenadas desde la rejilla cruda), carga de firmware | `./deploy.sh check\|apply` | en uso (ESTADO-VIVO, «Pantalla y táctil») |
-| `lapiz/` | Focus Pen M80P: `uke_pen.py`, enrutado, `uke-pen-mapper` (botones en `~/.config/uke-pen.conf`); pruebas offline | `install-lapiz.sh`, `desktop/install-pen-mapper.sh` | activo; falta prueba con el lápiz real (ESTADO-VIVO, 27-oct) |
-| `autorotacion/` | Autorrotación por acelerómetro (T7) | `./deploy.sh check\|apply` | preparado, nada desplegado (README) |
+| `tactil/` | NT36532 in THP mode: `uke-touchd.py` + `thp_algo.py` (coordinates from the raw grid), firmware loading | `./deploy.sh check\|apply` | in use (ESTADO-VIVO, "Pantalla y táctil") |
+| `lapiz/` | Focus Pen M80P: `uke_pen.py`, routing, `uke-pen-mapper` (buttons in `~/.config/uke-pen.conf`); offline tests | `install-lapiz.sh`, `desktop/install-pen-mapper.sh` | active; test with the real pen still missing (ESTADO-VIVO, 27-oct) |
+| `autorotacion/` | Auto-rotation via accelerometer (T7) | `./deploy.sh check\|apply` | prepared, nothing deployed (README) |
 
-Los gestos y el teclado en pantalla (lo que se ve) están en `3-escritorio/teclado-y-gestos/`.
+Gestures and the on-screen keyboard (what is seen) are in `3-escritorio/teclado-y-gestos/`.
 
-## `multimedia/` — audio y cámaras
+## `multimedia/` — audio and cameras
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `audio/` | ADSP/q6apm, amplificadores fs19xx, topología, ACDB (fuera de git), PipeWire, micro; módulos propios y sondas | `boot/deploy.sh` y los de cada etapa; `build-module.sh` | altavoces y micro activos; volumen bajo pendiente de prueba con el dueño (ESTADO-VIVO) |
-| `camaras/` | OV13B10 trasera + OV08D10 frontal: overlays, 8 módulos, ciclos c5, `bajo-demanda/` (633 MB con salidas) | `./build.sh` → `./deploy.sh --go --push` | Megapixels 1.8.3 con las dos cámaras, sin vídeo (ESTADO-VIVO) |
+| `audio/` | ADSP/q6apm, fs19xx amplifiers, topology, ACDB (outside git), PipeWire, mic; own modules and probes | `boot/deploy.sh` and each stage's scripts; `build-module.sh` | speakers and mic active; low volume pending a test with the owner (ESTADO-VIVO) |
+| `camaras/` | OV13B10 rear + OV08D10 front: overlays, 8 modules, c5 cycles, `bajo-demanda/` (633 MB with outputs) | `./build.sh` → `./deploy.sh --go --push` | Megapixels 1.8.3 with both cameras, no video (ESTADO-VIVO) |
 
-## `base/` — hora, memoria, CPU, paquetes, llavero
+## `base/` — time, memory, CPU, packages, keyring
 
-| Carpeta | Qué es | Despliegue | Estado (fuente) |
+| Folder | What it is | Deployment | Status (source) |
 |---|---|---|---|
-| `hora/` | Hora correcta sin red (desfase RTC guardado en `/var/lib/uke/rtc-offset`) | ver README | ver README |
-| `limites/` | Tope de memoria y CPU para `user-0.slice` (sesiones SSH de root) | copiar `root/` | activo (ESTADO-VIVO, 28-oct) |
-| `optimizacion/` | journald, coredump, THP, zram, earlyoom, A/B de energía de kernels | `./deploy.sh check\|apply\|revert\|status` | activo (zram/earlyoom en ESTADO-VIVO) |
-| `pulido-sistema/` | Pulido de la UI del 27-oct (dock, localsearch, letra, iconos) | pasos del README, con copias en la tablet | instalado |
-| `rendimiento/` | Modo juego en caliente (`uke-juego`) y sonda de rendimiento | ficheros sueltos (sin `deploy.sh`, a propósito) | instalado (ESTADO-VIVO, 10-nov) |
-| `syu-qt612/` | Preparación del `-Syu` a Qt 6.12 (fase 0) | `fase0.sh` | histórico: Qt 6.12 ya está (ESTADO-VIVO) |
-| `llavero/` | gnome-keyring como servicio de usuario (lo usan Nextcloud y otras apps) | `./deploy.sh` | ver README |
+| `hora/` | Correct time without network (RTC offset stored in `/var/lib/uke/rtc-offset`) | see README | see README |
+| `limites/` | Memory and CPU cap for `user-0.slice` (root SSH sessions) | copy `root/` | active (ESTADO-VIVO, 28-oct) |
+| `optimizacion/` | journald, coredump, THP, zram, earlyoom, energy A/B of kernels | `./deploy.sh check\|apply\|revert\|status` | active (zram/earlyoom in ESTADO-VIVO) |
+| `pulido-sistema/` | UI polish of 27-oct (dock, localsearch, font, icons) | steps in the README, with copies on the tablet | installed |
+| `rendimiento/` | Hot game mode (`uke-juego`) and performance probe | loose files (no `deploy.sh`, on purpose) | installed (ESTADO-VIVO, 10-nov) |
+| `syu-qt612/` | Preparation of the `-Syu` to Qt 6.12 (phase 0) | `fase0.sh` | historical: Qt 6.12 is already there (ESTADO-VIVO) |
+| `llavero/` | gnome-keyring as a user service (used by Nextcloud and other apps) | `./deploy.sh` | see README |

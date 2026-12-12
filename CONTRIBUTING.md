@@ -1,49 +1,50 @@
-# Como contribuir
+# Contributing
 
-Este repo es el cuaderno de trabajo de un port: **Arch Linux ARM + Omarchy a la
-Xiaomi Pad 7 (`uke`)**. La mayor parte del contenido son informes de sesiones
-con la evidencia que se midio en el aparato. Las correcciones valen mas que los
-informes nuevos.
+**English** · [Español](CONTRIBUTING.es.md)
 
-## Que es util
+This repo is the working notebook of a port: **Arch Linux ARM + Omarchy on the
+Xiaomi Pad 7 (`uke`)**. Most of the content is session reports
+with the evidence measured on the device. Corrections are worth more than new
+reports.
 
-- **Correcciones de los informes.** Si un dato esta mal (un sha256, una linea de
-  `uname -a`, una ruta, el estado de un par `boot`/`dtbo`), corrigelo y explica
-  de donde sale el dato correcto. Los hashes de commit que citan los documentos
-  son del repo privado de origen y **no existen aqui**: no se pueden verificar
-  contra este historial.
-- **Fallos reproducibles.** Abre un issue con la plantilla de
-  `.github/ISSUE_TEMPLATE/bug_report.yml` y, si sabes de donde sale el fallo,
-  el parche o el script que lo arregla.
-- **Portabilidad.** Scripts que asumen un camino, una distro o una herramienta
-  concreta; o que no comprueban el error antes de seguir.
+## What is useful
 
-## Que no es util
+- **Corrections to the reports.** If a datum is wrong (a sha256, a line of
+  `uname -a`, a path, the state of a `boot`/`dtbo` pair), fix it and explain
+  where the correct datum comes from. The commit hashes cited in the documents
+  come from the private origin repo and **do not exist here**: they cannot be verified
+  against this history.
+- **Reproducible failures.** Open an issue using the template in
+  `.github/ISSUE_TEMPLATE/bug_report.yml` and, if you know where the failure comes from,
+  the patch or script that fixes it.
+- **Portability.** Scripts that assume a specific path, distro or tool;
+  or that do not check for errors before continuing.
 
-- **Volcados del fabricante.** Ni firmware (`.mdt`/`.bNN`/`.mbn`/`.bin`), ni
-  ACDB, ni `.fsm`, ni modulos `.ko`, ni imagenes, ni `vendor`/`odm` de Android.
-  Van por sha256 y su origen, nunca en el repo (ver `.gitignore` y la seccion
-  "Que NO hay en el repo" de BUILD.md).
-- **Reportes de pruebas sobre el aparato.** Esta instantanea se publica sin
-  historial y el aparato no es reproducible por quien lee.
+## What is not useful
 
-## Reglas de los informes
+- **Vendor dumps.** Neither firmware (`.mdt`/`.bNN`/`.mbn`/`.bin`), nor
+  ACDB, nor `.fsm`, nor `.ko` modules, nor images, nor Android `vendor`/`odm`.
+  They are referenced by sha256 and origin, never committed to the repo (see `.gitignore` and the
+  "What is NOT in the repo" section of BUILD.md).
+- **Test reports from the device.** This snapshot is published without
+  history, and the device is not reproducible by the reader.
 
-1. **Cita la evidencia.** Cada afirmacion tecnica apunta al fichero, al log o
-   al comando que la sostiene. Sin eso, es una opinion.
-2. **Distingue lo medido de lo supuesto.** `medido:` / `supuesto:` / `plan:`.
-   El proyecto separa informe (dato) de plan (intencion); no los mezcles.
-3. **No pegues secretos.** Sin contrasenas, PSKs, tokens, IPs reales de casa ni
-   series del aparato. El CI corre `gitleaks` y falla si aparece uno.
-4. **No toques el aparato.** Nadie deberia flashear nada siguiendo este repo
-   sin leer antes `docs/proyecto/REGLAS.md` y el aviso del `README.md`. El port puede dejar la
-   tablet sin arrancar.
+## Report rules
 
-## Estilo
+1. **Cite the evidence.** Each technical claim points to the file, log or
+   command that supports it. Without that, it is an opinion.
+2. **Distinguish measured from assumed.** `medido:` / `supuesto:` / `plan:`
+   (measured / assumed / plan). The project separates report (data) from plan (intention); do not mix them.
+3. **Do not paste secrets.** No passwords, PSKs, tokens, real home IPs or
+   device serial numbers. CI runs `gitleaks` and fails if one appears.
+4. **Do not touch the device.** Nobody should flash anything by following this repo
+   without first reading `docs/proyecto/REGLAS.md` and the notice in `README.md`. The port can leave
+   the tablet unable to boot.
 
-- Markdown en español, como el resto del repo.
-- Scripts en `bash`/`sh` con `set -euo pipefail` cuando puedan.
-- Nombres de fichero con fecha: `INFORME-<TEMA>-AAAAMMDD.md`.
-- Licencia: **GPL-2.0-or-later** (los ficheros GPL-2.0-only, como los del kernel, conservan la suya;
-  ver `THIRD-PARTY.md`). Los ficheros que vienen de otros
-  proyectos conservan su licencia original y su cabecera.
+## Style
+
+- Markdown in Spanish, like the rest of the repo.
+- Scripts in `bash`/`sh` with `set -euo pipefail` where possible.
+- Dated file names: `INFORME-<TEMA>-AAAAMMDD.md`.
+- License: **GPL-2.0-or-later** (GPL-2.0-only files, such as those from the kernel, keep their own; see `THIRD-PARTY.md`). Files that come from other
+  projects keep their original license and header.

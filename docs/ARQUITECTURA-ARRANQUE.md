@@ -1,111 +1,116 @@
-# La cadena de arranque
+# The boot chain
 
-Cómo pasa de «encender la tablet» a «sesión de Omarchy». Cada eslabón dice qué
-fichero lo implementa y qué lo puede parar.
+**English** · [Español](ARQUITECTURA-ARRANQUE.es.md)
+
+How the tablet goes from "power on" to "Omarchy session". Each link says which
+file implements it and what can stop it.
 
 ```mermaid
 flowchart TD
-    A["Botón de encendido"] --> B["ABL (bootloader de Qualcomm)<br/>viene de la ROM, no se toca"]
-    B -->|"slot activo (_a)"| C["boot.img<br/>cabecera + kernel Image.gz + initramfs cpio.gz"]
-    B -.->|"otro slot"| X["rollback"]
-    C --> D["initramfs (init de Arch, cmdline rdinit=)"]
-    D --> E["e2fsck del rootfs<br/>OBLIGATORIO antes de montar"]
-    E --> F["monta userdata (ext4) ro,noload<br/>-> comprueba /sbin/init -> remount,rw"]
-    F --> G["switch_root al rootfs"]
+    A["Power button"] --> B["ABL (Qualcomm bootloader)<br/>comes from the ROM, not modified"]
+    B -->|"active slot (_a)"| C["boot.img<br/>header + kernel Image.gz + initramfs cpio.gz"]
+    B -.->|"other slot"| X["rollback"]
+    C --> D["initramfs (Arch init, rdinit= cmdline)"]
+    D --> E["e2fsck of the rootfs<br/>REQUIRED before mounting"]
+    E --> F["mount userdata (ext4) ro,noload<br/>-> checks /sbin/init -> remount,rw"]
+    F --> G["switch_root into the rootfs"]
     G --> H["systemd"]
-    H --> I["uke-carga.service<br/>carga / ADSP, gadget USB"]
+    H --> I["uke-carga.service<br/>loads ADSP, USB gadget"]
     H --> J["uke-wifi.service<br/>wlan0 (ath11k)"]
-    H --> K["uke-bt.service<br/>hci_uart parcheado"]
+    H --> K["uke-bt.service<br/>patched hci_uart"]
     H --> L["uke-audio.service<br/>FS19xx / WCD9395"]
     H --> M["uke-tapa.service"]
-    H --> N["uke-touch.service<br/>táctil NT36532"]
-    H --> O["uke-desktop.service<br/>lanza la sesión Hyprland + Quickshell"]
-    H --> P["uke-bootguard.service<br/>omite lo que falló 2 arranques seguidos"]
+    H --> N["uke-touch.service<br/>NT36532 touch"]
+    H --> O["uke-desktop.service<br/>starts the Hyprland + Quickshell session"]
+    H --> P["uke-bootguard.service<br/>skips what failed on 2 consecutive boots"]
     O --> Q["sddm -> autologin omarchy -> Hyprland 0.56 + Quickshell"]
 ```
 
-## Los eslabones, en detalle
+## The links, in detail
 
 ### 1. ABL → slot
 
-El ABL es el bootloader de Qualcomm de la ROM: **no se reescribe**. Elige el
-slot activo (`_a` el 22-oct-2026) y carga su `boot.img`. El `misc` (BCB) lleva
-el contador de reintentos por slot; sin marcar el slot con `qbootctl -m`, el ABL
-descuenta un reintento en cada arranque y a los 7 marca el slot *unbootable* y
-salta al otro slot. Ver [`../build/slot/PROCEDIMIENTO-SLOT.md`](../build/slot/PROCEDIMIENTO-SLOT.md) §3.
+The ABL is Qualcomm's bootloader from the ROM: **it is not rewritten**. It picks
+the active slot (`_a` as of 22-oct-2026) and loads that slot's `boot.img`. The
+`misc` partition (BCB) holds the retry counter per slot; unless the slot is
+marked with `qbootctl -m`, the ABL decrements a retry on every boot and, at 7,
+marks the slot *unbootable* and falls back to the other slot. See
+[`../build/slot/PROCEDIMIENTO-SLOT.md`](../build/slot/PROCEDIMIENTO-SLOT.md) §3.
 
 ### 2. `boot.img`
 
-Lo empaquetan los `repack-*.py` de `build/gates/`. Lleva la cabecera de Android
-(`boot_img_hdr`), el `Image.gz` del kernel y el initramfs (`cpio.gz`).
+It is packed by the `repack-*.py` scripts in `build/gates/`. It carries the
+Android header (`boot_img_hdr`), the kernel `Image.gz` and the initramfs
+(`cpio.gz`).
 
-> ⚠️ **No es reproducible desde el repo**: la base es un `boot.img` de la ROM
-> que hoy vive en el árbol externo `~/trabajo/`. Ver [`../BUILD.md`](../BUILD.md) §2.2.
+> ⚠️ **Not reproducible from the repo**: the base is a `boot.img` from the ROM
+> that today lives in the external tree `~/trabajo/`. See [`../BUILD.md`](../BUILD.md) §2.2.
 
 ### 3. initramfs: `ukeinit`
 
-`build/gates/ukeinit` es el init del initramfs. Hace, en este orden:
+`build/gates/ukeinit` is the initramfs init. In this order, it does:
 
-1. **`e2fsck` del rootfs** antes de montar. No es opcional: el `userdata` arrastra
-   ~908 errores de ext4 (medido el 26-sep) y sin esto falla el montaje.
-2. Monta la raíz en `ro,noload` (para no disparar el journal), comprueba que
-   existe `/sbin/init`, y hace `remount,rw`.
-3. `switch_root` al rootfs de Arch.
+1. **`e2fsck` of the rootfs** before mounting. This is not optional: `userdata`
+   carries ~908 ext4 errors (measured on 26-sep) and without this the mount fails.
+2. Mounts the root as `ro,noload` (so the journal is not triggered), checks that
+   `/sbin/init` exists, and does `remount,rw`.
+3. `switch_root` into the Arch rootfs.
 
-Todo con un *fallback* explícito: si algo falla, se queda en la consola en vez de
-dejar la tablet en negro. El `cmdline` (`rdinit=`) va en el `boot.img`.
+Everything has an explicit *fallback*: if something fails, it stays at the
+console instead of leaving the tablet with a black screen. The `cmdline`
+(`rdinit=`) lives in `boot.img`.
 
 ### 4. rootfs: Arch + Omarchy
 
-El rootfs va en `userdata` (ext4). Lo construye `build/rootfs/mk-rootfs-l76.sh`
-sobre una imagen base externa, y encima se aplica la capa de Omarchy
-(`capas/3-escritorio/shell/omarchy/`), que instala los 148 paquetes de
-`edge/aarch64` (Hyprland 0.56 con configuración Lua, Quickshell, la shell).
+The rootfs lives in `userdata` (ext4). It is built by `build/rootfs/mk-rootfs-l76.sh`
+on top of an external base image, and the Omarchy layer
+(`capas/3-escritorio/shell/omarchy/`) is applied on top of it, installing the 148
+packages of `edge/aarch64` (Hyprland 0.56 with Lua configuration, Quickshell, the shell).
 
-### 5. systemd: las unidades que importan
+### 5. systemd: the units that matter
 
-| Unidad | Qué hace | Condición |
+| Unit | What it does | Condition |
 |---|---|---|
-| `uke-carga.service` | Carga la cadena de carga (ADSP) y levanta el gadget USB | `*senemos*` |
-| `uke-wifi.service` | `wlan0` con ath11k (WCN6750 + WPSS) | `*senemos*` |
-| `uke-bt.service` | `hci_uart` parcheado → `hci0` | `*senemos*` |
-| `uke-audio.service` / `uke-audio-amps.service` | Altavoces FS19xx (TDM) + micrófono (WCD9395) | `*senemos*` |
-| `uke-tapa.service` | Sensor de tapa | `*senemos*` |
-| `uke-touch.service` | Táctil NT36532 y lápiz BLE | — |
-| `uke-desktop.service` | **Lanza la sesión de Omarchy** | — |
-| `uke-bootguard.service` | Omite lo que falló 2 arranques seguidos | — |
+| `uke-carga.service` | Loads the charging chain (ADSP) and brings up the USB gadget | `*senemos*` |
+| `uke-wifi.service` | `wlan0` with ath11k (WCN6750 + WPSS) | `*senemos*` |
+| `uke-bt.service` | Patched `hci_uart` → `hci0` | `*senemos*` |
+| `uke-audio.service` / `uke-audio-amps.service` | FS19xx speakers (TDM) + microphone (WCD9395) | `*senemos*` |
+| `uke-tapa.service` | Cover sensor | `*senemos*` |
+| `uke-touch.service` | NT36532 touch and BLE stylus | — |
+| `uke-desktop.service` | **Starts the Omarchy session** | — |
+| `uke-bootguard.service` | Skips what failed on 2 consecutive boots | — |
 
-⚠️ **Las 7 unidades con `ConditionKernelVersion=*senemos*` se omiten en silencio**
-en un kernel de otro linaje: la tablet arranca y no hay WiFi, BT, audio, carga
-ni tapa, y no hay aviso. (Una octava, `10-senemos-off.conf`, hace lo contrario:
-desactiva el adsp viejo en senemos.) Ver [`../HARDWARE.md`](../HARDWARE.md) §Kernel.
+⚠️ **The 7 units with `ConditionKernelVersion=*senemos*` are silently skipped**
+on a kernel from another lineage: the tablet boots and there is no WiFi, BT,
+audio, charging or cover sensor, and no warning. (An eighth one,
+`10-senemos-off.conf`, does the opposite: it disables the old adsp on senemos.)
+See [`../HARDWARE.md`](../HARDWARE.md) §Kernel.
 
-### 6. `uke-bootguard`: la guarda de arranque
+### 6. `uke-bootguard`: the boot guard
 
-`capas/1-arranque/arranque/root/usr/local/sbin/uke-bootguard` es una máquina
-de estados por componente (`wifi`, `desktop`, `bt`, `audio`, `audio-amps`,
-`touch`):
+`capas/1-arranque/arranque/root/usr/local/sbin/uke-bootguard` is a per-component
+state machine (`wifi`, `desktop`, `bt`, `audio`, `audio-amps`, `touch`):
 
-- `begin <n>` (lo llama el `ExecCondition` de cada unidad) marca el intento.
-- Si el arranque **no** llega a `ok`, cuenta un fallo.
-- A los 2 fallos seguidos, escribe `<n>.tripped` y ese componente **deja de
-  arrancar** hasta que alguien haga `uke-bootguard reset <n>`.
-- `status` y `reset all` operan sobre los seis nombres.
+- `begin <n>` (called by the `ExecCondition` of each unit) marks the attempt.
+- If the boot does **not** reach `ok`, it counts a failure.
+- After 2 consecutive failures, it writes `<n>.tripped` and that component **stops
+  starting** until someone runs `uke-bootguard reset <n>`.
+- `status` and `reset all` operate on the six names.
 
-Protege el arranque, no un cuelgue tardío: un corte de corriente a mitad de
-arranque **no** desactiva nada (hacen falta 2 seguidos).
+It protects the boot, not a late hang: a power cut in the middle of boot does
+**not** disable anything (2 in a row are needed).
 
-### 7. La sesión
+### 7. The session
 
-`uke-desktop.service` → `uke-desktop-start` → sddm con autologin del usuario
-`omarchy` → Hyprland 0.56 (configuración Lua) + la shell de Quickshell.
+`uke-desktop.service` → `uke-desktop-start` → sddm with autologin for the user
+`omarchy` → Hyprland 0.56 (Lua configuration) + the Quickshell shell.
 
-## Lo que no está en este diagrama
+## What is not in this diagram
 
-- Los **módulos propios** (táctil, lápiz, tapa, BT, audio, cámaras): se compilan
-  aparte y se cargan como `.ko` desde `extra/`; cada `deploy.sh` lleva su gate de
-  vermagic.
-- El **`dtbo`**: overlays de device tree que se reempaquetan con `fdtoverlay`
-  antes de cada flasheo (regla 1 de `docs/proyecto/REGLAS.md`).
-- La **capa tablet**: rotación, gestos, teclado en pantalla y escritorio táctil,
-  que viven en `capas/3-escritorio/teclado-y-gestos/touch-mode/` y `escritorio-tactil/`.
+- The **custom modules** (touch, stylus, cover sensor, BT, audio, cameras): they
+  are built separately and loaded as `.ko` from `extra/`; each `deploy.sh` carries
+  its vermagic gate.
+- The **`dtbo`**: device tree overlays that are repacked with `fdtoverlay` before
+  each flash (rule 1 of `docs/proyecto/REGLAS.md`).
+- The **tablet layer**: rotation, gestures, the on-screen keyboard and the touch
+  desktop, which live in `capas/3-escritorio/teclado-y-gestos/touch-mode/` and `escritorio-tactil/`.
