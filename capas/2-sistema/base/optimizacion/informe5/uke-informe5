@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""uke-informe5: resumen cada 5 min de tablet despierta (lo lanza uke-informe5.timer). Solo lectura; una fila por ejecucion en
+/var/log/uke-informes/AAAA-MM-DD.csv (rota: gzip > 2 dias, borra > 60). Pensado para analizar despues sin que nadie vigile:
+consumo medio de los ultimos 5 min (de uke-bateria-log) junto con lo que ese registro no guarda: kernel, arranque, sync_state forzado,
+gobernador real, RAM disponible, swap/zram y los 3 procesos con mas Pss.
+Columnas: ts,boot,kernel,perfil,gov,brillo_pct,hz,estado,w_med,cpu_pct_med,n_muestras,avail_mib,swap_mib,zram_mib,
+          psi_mem_avg300,sync_state_forzados,top_pss
+"""
+import csv, glob, gzip, os, shutil, statistics, time
+
+D = "/var/log/uke-informes"
+BAT = "/var/log/uke-bateria"
+HDR = ["ts", "boot", "kernel", "perfil", "gov", "brillo_pct", "hz", "estado", "w_med", "cpu_pct_med", "n_muestras",
+       "avail_mib", "swap_mib", "zram_mib", "psi_mem_avg300", "sync_state_forzados", "top_pss"]
+SYNC = ["ade0000.clock-controller", "3d90000.clock-controller", "1f40000.clock-controller", "1700000.interconnect",
+        "1600000.interconnect", "1400000.interconnect", "24100000.interconnect", "soc:interconnect@1",
+        "af00000.clock-controller", "100000.clock-controller"]
+
+
+def rd(p, d=""):
+    try:
+        return open(p).read().strip()
+    except OSError:
+        return d
+
+
+def ultimas_filas(now, seg=300):
+    out = []
+    f = os.path.join(BAT, time.strftime("%Y-%m-%d") + ".csv")
+    try:
+        with open(f, errors="replace") as fh:
+            for r in csv.DictReader(l.replace("\0", "") for l in fh):
+                try:
+                    if now - int(r["ts"]) <= seg:
+                        out.append(r)
+                except (KeyError, ValueError):
+                    pass
+    except OSError:
+        pass
+    return out
+
+
+def num(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return None
+
+
+def top_pss(n=3):
+    rows = []
+    for p in os.listdir("/proc"):
+        if not p.isdigit():
+            continue
+        try:
+            for l in open(f"/proc/{p}/smaps_rollup"):
+                if l.startswith("Pss:"):
+                    rows.append((int(l.split()[1]), open(f"/proc/{p}/comm").read().strip()))
+                    break
+        except OSError:
+            pass
+    rows.sort(reverse=True)
+    return " ".join(f"{c}:{k // 1024}" for k, c in rows[:n])
+
+
+def rotar(now):
+    for n in os.listdir(D):
+        p = os.path.join(D, n)
+        age = now - os.path.getmtime(p)
+        if n.endswith(".csv") and age > 2 * 86400:
+            with open(p, "rb") as i, gzip.open(p + ".gz", "wb") as o:
+                shutil.copyfileobj(i, o)
+            os.unlink(p)
+        elif n.endswith(".csv.gz") and age > 60 * 86400:
+            os.unlink(p)
+
+
+def main():
+    os.makedirs(D, exist_ok=True)
+    now = int(time.time())
+    filas = ultimas_filas(now)
+    dis = [r for r in filas if r.get("estado") == "Discharging" and r.get("event") != "resume"]
+    ws = [w for w in (num(r.get("w")) for r in dis) if w is not None]
+    cpus = [c for c in (num(r.get("cpu_pct")) for r in filas) if c is not None]
+    last = filas[-1] if filas else {}
+    mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if l.split()[1].isdigit()}
+    zr = rd("/sys/block/zram0/mm_stat").split()
+    synced = sum(1 for d in SYNC if rd(f"/sys/bus/platform/devices/{d}/state_synced") == "1")
+    synced += rd("/sys/bus/genpd_provider/devices/cluster-pd/state_synced") == "1"
+    psi = next((t.split("=")[1] for t in rd("/proc/pressure/memory").splitlines()[0].split() if t.startswith("avg300=")), "") if rd("/proc/pressure/memory") else ""
+    row = [now, rd("/proc/sys/kernel/random/boot_id")[:8], rd("/proc/sys/kernel/version").split(" SMP")[0],
+           last.get("perfil", rd("/var/lib/uke-bateria/perfil")), rd("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"),
+           last.get("brillo_pct", ""), last.get("hz", ""), last.get("estado", rd("/sys/class/power_supply/qcom-battmgr-bat/status")),
+           f"{statistics.median(ws):.3f}" if ws else "", f"{statistics.median(cpus):.1f}" if cpus else "", len(filas),
+           mem.get("MemAvailable", 0) // 1024, (mem.get("SwapTotal", 0) - mem.get("SwapFree", 0)) // 1024,
+           int(zr[2]) // 1048576 if len(zr) > 2 else "", psi, synced, top_pss()]
+    f = os.path.join(D, time.strftime("%Y-%m-%d") + ".csv")
+    nuevo = not os.path.exists(f)
+    with open(f, "a", newline="") as o:
+        w = csv.writer(o)
+        if nuevo:
+            w.writerow(HDR)
+        w.writerow(row)
+    rotar(now)
+
+
+if __name__ == "__main__":
+    main()

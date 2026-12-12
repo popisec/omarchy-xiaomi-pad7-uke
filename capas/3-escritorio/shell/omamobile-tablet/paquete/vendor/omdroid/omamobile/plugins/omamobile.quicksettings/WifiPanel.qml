@@ -1,0 +1,1 @@
+../../../../../plugins/omamobile.quicksettings/WifiPanel.qml

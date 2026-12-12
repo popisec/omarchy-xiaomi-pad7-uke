@@ -1,0 +1,477 @@
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/koi.js
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/koi.js
+@@ -1,4 +1,5 @@
+ .pragma library
++.import "giro.js" as Giro
+ // koi.js — logica pura del estanque uke.koi (G1 + G2). Sin QML: se prueba con `node test.js`.
+ // Unidades: pixeles de arte (lienzo W x H, p. ej. 212x80); tiempo de animacion en segundos; tiempo de calendario en ms.
+ // API de movimiento (G1): crear(W,H,opts) · redimensionar(st,W,H) · step(st,dt[,ahora]) · tocar(st,x,y) · uniformes(st,wTarde,wNoche) · momento(nombre,hora)
+@@ -35,6 +36,10 @@
+ // con dx <= NIDO_DX el nido entero queda >= 12 px a la izquierda del centro del nenufar (4 px de agua libre hasta la hoja).
+ var NIDO_DX = -16;
+ var MARGEN = 6;
++// giro (giro.js): rmin = radio minimo del latigazo de cabeza (en largos), bmax = doblez sostenido maximo del cuerpo (rad),
++// acel = aceleracion angular (rad/s2). En calma gira ancho y despacio; comiendo, cortejando o esquivando la orilla, se pliega.
++var GIRO = { calma: { rmin: 0.36, bmax: 1.9, acel: 3.0 }, agil: { rmin: 0.28, bmax: 2.1, acel: 8.0 } };
++var HOLGURA = 2.5;                               // sitio para la ondulacion y la aleta entre la cabeza y la orilla (px)
+ 
+ function rnd(st) { st.seed = (Math.imul(st.seed, 1664525) + 1013904223) >>> 0; return st.seed / 4294967296; }
+ function rango(st, a, b) { return a + (b - a) * rnd(st); }
+@@ -189,6 +194,7 @@
+ function darMovimiento(st, m, et) {
+   m.etapa = et; m.curva = 0; m.giro = 0; m.vel = ETAPAS[et].vel * 0.6; m.z = 0; m.tumbado = 0; m.apagado = 0; m.ojoCerrado = 0;
+   m.espera = 0; m.pausa = 0; m.alerta = false; m.retardo = 0; m.muriendo = false; m.visita = null;
++  m.cu = null; m.evita = 0; m.lado = 0;
+ }
+ // un alevin que cumple 4 dias pasa de banco ligero a pez completo, donde estaba
+ function promover(st, m, et) {
+@@ -213,7 +219,7 @@
+ function redimensionar(st, W, H) {
+   if (W === st.W && H === st.H) return;
+   var rx = W / st.W, ry = H / st.H;
+-  st.peces.forEach(function (f) { f.x *= rx; f.y *= ry; });
++  st.peces.forEach(function (f) { f.x *= rx; f.y *= ry; f.cu = null; });
+   st.alevines.forEach(function (a) { a.x *= rx; a.y *= ry; });
+   st.recuerdos.forEach(function (r) { r.x *= rx; r.y *= ry; });
+   st.lotos.forEach(function (l) { l.x *= rx; l.y *= ry; });
+@@ -221,7 +227,7 @@
+   if (st.cortejo) { st.cortejo = null; }
+   st.W = W; st.H = H;
+   nenufares(st);
+-  st.peces.forEach(function (f) { acomodar(st, f); f.tx = clamp(f.tx, 12, W - 12); f.ty = clamp(f.ty, 12, H - 12); });
++  st.peces.forEach(function (f) { acomodar(st, f); f.tx = clamp(f.tx, 14, W - 14); f.ty = clamp(f.ty, 14, H - 14); });
+   st.alevines.forEach(function (a) { a.x = clamp(a.x, 5, W - 5); a.y = clamp(a.y, 5, H - 5); });
+   st.granos = [];
+ }
+@@ -239,42 +245,46 @@
+   return { largo: e.L * esc, w: e.w * esc * (1 - 0.35 * f.tumbado), cola: e.cola * esc, esc: esc };
+ }
+ 
+-// 4 puntos de la espina (cabeza ... base de cola) desde la cabeza (x,y); como Lienzo.pez de la maqueta (n = 12 pasos)
++// cuerpo del pez (giro.js): cadena que sigue el camino de la cabeza. Se crea la primera vez (recta, o en arco si trae f.curva).
++function cuerpo(f) {
++  if (!f.cu) { f.cu = Giro.crear(f.x, f.y, f.ang, dims(f).largo, f.curva || 0, f.id || 1); f.cu.fase = f.fase || 0; }
++  return f.cu;
++}
++// 5 puntos de la espina (cabeza ... base de cola) + .tip (punta de la aleta) + .ca (angulo de la aleta); (x,y) = donde se pinta la cabeza
+ function espina(f, x, y) {
+-  var d = dims(f), n = 12, pts = [], px = x, py = y, a = f.ang + Math.PI;
+-  for (var i = 0; i <= n; i++) {
+-    var u = i / n;
+-    if (i % 4 === 0) pts.push([px, py]);
+-    a += f.curva / n + Math.sin(f.fase - u * 4.2) * 0.9 * u / n * (f.z > 0.2 ? 0 : 1) * (f.etapa === "viejo" ? 0.5 : 1);
+-    px += Math.cos(a) * d.largo / n; py += Math.sin(a) * d.largo / n;
+-  }
+-  var p3 = pts[3], p2 = pts[2], dx = p3[0] - p2[0], dy = p3[1] - p2[1], l = Math.sqrt(dx * dx + dy * dy) || 1;
+-  pts.tip = [p3[0] + dx / l * d.cola, p3[1] + dy / l * d.cola];
++  var d = dims(f), c = cuerpo(f), r;
++  Giro.ajustarLargo(c, d.largo);
++  r = Giro.puntos(c, d.largo, d.cola, 4, f.z > 0.2 ? 0 : (f.etapa === "viejo" ? 0.6 : 1));
++  var dx = x - c.x[0], dy = y - c.y[0], pts = r.p, i;
++  for (i = 0; i < pts.length; i++) { pts[i][0] += dx; pts[i][1] += dy; }
++  pts.tip = [r.tip[0] + dx, r.tip[1] + dy]; pts.ca = r.ca;
+   return pts;
+ }
+ 
+-function valido(st, f, x, y, ang, curva, fase) {
+-  var g = { ang: ang, curva: curva === undefined ? f.curva : curva, fase: fase === undefined ? f.fase : fase, z: f.z, tumbado: f.tumbado, etapa: f.etapa, k: f.k };
+-  var d = dims(g), m = MARGEN + d.w * 0.5, pts = espina(g, x, y), todosP = pts.concat([pts.tip]);
+-  for (var i = 0; i < todosP.length; i++) {
+-    var p = todosP[i];
+-    if (p[0] < m || p[0] > st.W - m || p[1] < m || p[1] > st.H - m) return false;
+-  }
++function margenCabeza(f) { return MARGEN + dims(f).w * 0.5 + HOLGURA; }
++function dentro(st, m, x, y) { return x >= m && x <= st.W - m && y >= m && y <= st.H - m; }
++// con la cabeza en (x,y) y el cuerpo trasladado con ella, ¿cabe entero?
++function valido(st, f, x, y) {
++  var m = MARGEN + dims(f).w * 0.5, pts = espina(f, x, y), todosP = pts.concat([pts.tip]);
++  if (!dentro(st, margenCabeza(f), x, y)) return false;
++  for (var i = 0; i < todosP.length; i++) if (!dentro(st, m, todosP[i][0], todosP[i][1])) return false;
+   return true;
+ }
+ 
+ // recoloca un pez dentro del estanque (al crear o redimensionar): lo acerca al centro hasta que cabe
+ function acomodar(st, f) {
+   var cx = st.W / 2, cy = st.H / 2, k = 0;
+-  while (!valido(st, f, f.x, f.y, f.ang) && k++ < 400) {
++  f.cu = null;
++  while (!valido(st, f, f.x, f.y) && k++ < 400) {
+     var dx = cx - f.x, dy = cy - f.y, l = Math.sqrt(dx * dx + dy * dy) || 1;
+     f.x += dx / l * 1.5; f.y += dy / l * 1.5;
+     if (k > 60) f.ang = Math.atan2(dy, dx);
++    f.cu = null;
+   }
+ }
+ 
+ function nuevoObjetivo(st, f) {
+-  var W = st.W, H = st.H, m = MARGEN + 6, i;
++  var W = st.W, H = st.H, m = MARGEN + 8, i;
+   if (f.etapa === "viejo") {
+     f.tx = clamp(st.lily.bx + rango(st, -6, 6), m, W - m); f.ty = clamp(st.lily.by + rango(st, 6, 12), m, H - m);
+   } else {
+@@ -287,10 +297,12 @@
+   f.espera = rango(st, 8, 16);
+ }
+ 
++// el grano que mas a mano le queda: el mas cercano, con ventaja para los que tiene delante (dar la vuelta cuesta)
+ function granoMasCercano(st, f) {
+   var best = null, bd = 1e9;
+   for (var i = 0; i < st.granos.length; i++) {
+     var g = st.granos[i], d = Math.hypot(g.x - f.x, g.y - f.y);
++    if (d > 3) d += 7 * (1 - Math.cos(difAng(Math.atan2(g.y - f.y, g.x - f.x), f.ang)));
+     if (d < bd) { bd = d; best = g; }
+   }
+   return best;
+@@ -528,8 +540,13 @@
+   burbujas(st, dt);
+ }
+ 
++// sitio libre (px hasta la orilla) alrededor del centro del giro hacia el lado s (+1 / -1) con radio r
++function centroGiro(st, f, s, r, m) {
++  var x = f.x + Math.cos(f.ang + s * Math.PI / 2) * r, y = f.y + Math.sin(f.ang + s * Math.PI / 2) * r;
++  return Math.min(x - m, st.W - m - x, y - m, st.H - m - y);
++}
+ function pasoPez(st, f, dt) {
+-  if (f.muriendo) return;
++  if (f.muriendo) { var cm = cuerpo(f); Giro.rigido(cm, f.x, f.y, f.ang); cm.brio *= Math.max(0, 1 - 2 * dt); return; }
+   var e = ETAPAS[f.etapa], noche = st.noche || 0, tf = st.tf, comiendo = false, tx = f.tx, ty = f.ty, curioso = false, visitando = false, ritmo = 1;
+   var cj = st.cortejo, cortejando = !!cj && (f.id === cj.a || f.id === cj.b), pendiente = f.muertePendiente, grano = null;
+   if (!cortejando && !pendiente && f.z <= 0 && f.etapa !== "viejo") {
+@@ -561,38 +578,53 @@
+       }
+     }
+   }
++  var c = cuerpo(f), dm = dims(f), L = dm.largo, mh = margenCabeza(f), W = st.W, H = st.H;
++  var agil = comiendo || cortejando, G = agil ? GIRO.agil : GIRO.calma;
+   var omega = e.giro * (comiendo ? 1.5 : 1) * (1 - 0.4 * noche) * (0.6 + 0.4 * tf);
+-  // prevision: si en ~1 s el cuerpo se saldria, se vuelve hacia el centro con mas decision
+-  var alc = Math.max(8, f.vel * 1.1);
+-  if (!valido(st, f, f.x + Math.cos(f.ang) * alc, f.y + Math.sin(f.ang) * alc, f.ang)) {
+-    tx = st.W / 2; ty = st.H / 2; omega *= 1.8; comiendo = false;
+-  }
+-  var deseado = Math.atan2(ty - f.y, tx - f.x), d = difAng(deseado, f.ang);
+-  var dang = clamp(d, -omega * dt, omega * dt);
+-  var nAng = f.ang + dang;
+-  var parado = f.pausa > 0 || pendiente || ((curioso || visitando) && Math.hypot(tx - f.x, ty - f.y) < 4);
+-  var vObj = (parado ? 0 : e.vel) * (comiendo ? e.ansia : 1) * (cortejando ? 0.9 * ritmo : 1) * (1 - 0.6 * noche) * tf;
+-  if (f.pausa > 0) f.pausa -= dt;
+-  f.vel += (vObj - f.vel) * Math.min(1, dt * 2);
+-  var nx = f.x + Math.cos(nAng) * f.vel * dt, ny = f.y + Math.sin(nAng) * f.vel * dt;
+-  // forma candidata (curva y fase tambien mueven la cola): se valida entera
+-  var giro = f.giro + (dang / dt - f.giro) * 0.25, nCurva = f.curva, nFase = f.fase;
+-  if (!f.curvaFija) {
+-    nCurva = clamp(giro * 0.35 * (f.etapa === "viejo" ? 0.5 : 1), -0.8, 0.8);
+-    nFase = f.fase + dt * (f.z > 0.2 ? 0 : (5.0 + f.vel * 0.25) * (1 - 0.5 * noche) * (f.etapa === "viejo" ? 0.6 : 1) * (pendiente ? 0.3 : 1));
+-  }
+-  if (valido(st, f, nx, ny, nAng, nCurva, nFase)) { f.ang = nAng; f.x = nx; f.y = ny; f.curva = nCurva; f.fase = nFase; f.giro = giro; }
+-  else {
+-    st.rechazos++;
+-    if (valido(st, f, nx, ny, f.ang, nCurva, nFase)) { f.x = nx; f.y = ny; f.curva = nCurva; f.fase = nFase; }
+-    else if (valido(st, f, f.x, f.y, nAng, nCurva, nFase)) { f.ang = nAng; f.curva = nCurva; f.fase = nFase; }
+-    else {   // sin salida: se queda como esta y se empuja hacia el centro
+-      var cx = st.W / 2 - f.x, cy = st.H / 2 - f.y, l = Math.sqrt(cx * cx + cy * cy) || 1;
+-      var px = f.x + cx / l * 3 * dt, py = f.y + cy / l * 3 * dt;
+-      if (valido(st, f, px, py, f.ang)) { f.x = px; f.y = py; }
++  // orilla: si siguiendo recto la cabeza se saldria, vuelve hacia el centro plegandose (y lo mantiene 0,6 s: sin vaiven)
++  var alc = Math.max(6, GIRO.agil.rmin * L + 0.5 * f.vel);
++  if (!dentro(st, mh, f.x + Math.cos(f.ang) * alc, f.y + Math.sin(f.ang) * alc)) f.evita = 0.6;
++  if (f.evita > 0) {
++    f.evita -= dt; G = GIRO.agil; omega *= 1.8;
++    if (!agil) { tx = W / 2; ty = H / 2; }
++    else if (!dentro(st, mh + 1, tx, ty)) { tx = clamp(tx, mh + 1, W - mh - 1); ty = clamp(ty, mh + 1, H - mh - 1); }
++  }
++  var err = difAng(Math.atan2(ty - f.y, tx - f.x), f.ang), ae = Math.abs(err), dist = Math.hypot(tx - f.x, ty - f.y);
++  // media vuelta: elige una vez el lado con mas sitio y lo mantiene (sin esto, un objetivo justo detras lo hace cabecear)
++  if (ae > 2.3 && !f.lado) {
++    var rs = L / G.bmax, sp = centroGiro(st, f, 1, rs, mh), sn = centroGiro(st, f, -1, rs, mh);
++    f.lado = Math.abs(sp - sn) < 2 ? (err >= 0 ? 1 : -1) : (sp > sn ? 1 : -1);
++  } else if (ae < 1.0) f.lado = 0;
++  if (f.lado && err * f.lado < 0) err += f.lado * 2 * Math.PI;
++  // objetivo dentro de su circulo de giro: no lo alcanzaria nunca dando vueltas. Paseando, elige otro; comiendo, sigue recto y vuelve
++  if (!f.evita && ae > 0.6 && ae < 2.6 && dist > 3) {
++    var rz = 0.62 * L / G.bmax, sg = err >= 0 ? 1 : -1;
++    var zx = f.x + Math.cos(f.ang + sg * Math.PI / 2) * rz, zy = f.y + Math.sin(f.ang + sg * Math.PI / 2) * rz;
++    if (Math.hypot(tx - zx, ty - zy) < rz * 0.9) {
++      if (!agil && !curioso && !visitando && !pendiente) { nuevoObjetivo(st, f); tx = f.tx; ty = f.ty; err = difAng(Math.atan2(ty - f.y, tx - f.x), f.ang); }
++      else err *= 0.15;
+     }
+   }
+-  if (grano && Math.hypot(grano.x - f.x, grano.y - f.y) < 2.5) {   // se come el grano al tocarlo con la cabeza
++  var parado = f.pausa > 0 || pendiente || ((curioso || visitando) && dist < 4);
++  var vObj = (parado ? 0 : e.vel) * (comiendo ? e.ansia : 1) * (cortejando ? 0.9 * ritmo : 1) * (1 - 0.6 * noche) * tf;
++  if (comiendo && dist < 10) vObj *= 0.55 + 0.045 * dist;              // llega al grano frenando: asi no se pasa de largo
++  if (f.pausa > 0) f.pausa -= dt;
++  // coletazos y planeo: la cola empuja, el pez planea, vuelve a batir
++  Giro.nado(c, dt, { v: f.vel, vobj: vObj, vref: e.vel, largo: L, calma: Math.max(noche, f.etapa === "viejo" ? 0.6 : 0), ansia: agil || Math.abs(err) > 0.5, quieto: parado || vObj < 0.05 });
++  if (pendiente) c.brio *= 0.5;
++  f.vel += (vObj * c.empuje - f.vel) * Math.min(1, dt * (c.empuje > 1 ? 2.4 : 1.1));
++  f.fase = c.fase;
++  f.ang += Giro.timon(c, err, dt, { v: f.vel, largo: L, wtope: omega, rmin: G.rmin, bmax: G.bmax, acel: G.acel, kp: 2.5 });
++  f.giro = c.w;
++  // avanza; en la orilla la cabeza resbala a lo largo (nunca se queda clavada ni gira parada)
++  var nx = f.x + Math.cos(f.ang) * f.vel * dt, ny = f.y + Math.sin(f.ang) * f.vel * dt;
++  if (!dentro(st, mh, nx, ny)) { st.rechazos++; nx = clamp(nx, mh, W - mh); ny = clamp(ny, mh, H - mh); }
++  f.x = nx; f.y = ny;
++  // el cuerpo sigue el camino de la cabeza; parado o muy despacio se endereza poco a poco; la orilla no se atraviesa nunca
++  var lento = 1 - Math.min(1, f.vel / (0.45 * e.vel)), mc = MARGEN + dm.w * 0.5 - 1;
++  Giro.seguir(c, f.x, f.y, f.ang, L, dt, 0.9 * lento * lento);
++  Giro.contener(c, mc, mc, W - mc, H - mc);
++  if (grano && Math.hypot(grano.x - f.x, grano.y - f.y) < 3.2) {   // se come el grano al tocarlo con la cabeza
+     var k = st.granos.indexOf(grano); if (k >= 0) { st.granos.splice(k, 1); st.comidos++; marcarComida(st, f); }
+   }
+ }
+@@ -607,8 +639,8 @@
+     if (d >= SEP) continue;
+     if (d < 1e-6) { ux = Math.cos(a.ang + 1.57); uy = Math.sin(a.ang + 1.57); } else { ux = dx / d; uy = dy / d; }
+     mv = Math.min((SEP - d) * 0.5 + 0.05, 20 * dt);
+-    if (valido(st, b, b.x + ux * mv, b.y + uy * mv, b.ang)) { b.x += ux * mv; b.y += uy * mv; }
+-    if (valido(st, a, a.x - ux * mv, a.y - uy * mv, a.ang)) { a.x -= ux * mv; a.y -= uy * mv; }
++    if (dentro(st, margenCabeza(b), b.x + ux * mv, b.y + uy * mv)) { b.x += ux * mv; b.y += uy * mv; }
++    if (dentro(st, margenCabeza(a), a.x - ux * mv, a.y - uy * mv)) { a.x -= ux * mv; a.y -= uy * mv; }
+   }
+ }
+ 
+@@ -658,7 +690,7 @@
+   var n = 4 + Math.floor(rnd(st) * 2);
+   for (i = 0; i < n; i++) {
+     var an = rnd(st) * 2 * Math.PI, r = rango(st, 1, 5);
+-    st.granos.push({ x: clamp(x + Math.cos(an) * r, 3, st.W - 3), y: clamp(y + Math.sin(an) * r * 0.8, 3, st.H - 3),
++    st.granos.push({ x: clamp(x + Math.cos(an) * r, 11, st.W - 11), y: clamp(y + Math.sin(an) * r * 0.8, 11, st.H - 11),
+                      vx: rango(st, -0.4, 0.4), vy: rango(st, -0.4, 0.4), edad: 0 });
+     st.sembrados++;
+   }
+@@ -696,11 +728,12 @@
+     var f = peces[i], s = "f" + i;
+     if (!f || f.apagado >= 1) { u[s + "a"] = [0, 0, 0, 0]; u[s + "b"] = [0, 0, 0, 0]; u[s + "c"] = [0, 0, 0, 0]; u[s + "d"] = [0, 0, 0, 0]; u[s + "e"] = [0, 0, 0, 0]; continue; }
+     var d = dims(f), p = espina(f, q2(f.x), q2(f.y)), g = f.genes;
++    // espina de 5 puntos (4 tramos): a = p0 p1, b = p2 p3, d.xy = p4; d.z = angulo de la aleta caudal. Lo demas (pondu.js): c, d.w, e
+     u[s + "a"] = [p[0][0], p[0][1], p[1][0], p[1][1]];
+     u[s + "b"] = [p[2][0], p[2][1], p[3][0], p[3][1]];
+     u[s + "c"] = [d.largo, d.w, d.cola, f.z];
+-    u[s + "d"] = [g.base + 8 * g.mancha1 + 64 * g.mancha2, g.patron + 8 * ETAPAS[f.etapa].cod, g.semilla % 97, f.tumbado];
+-    u[s + "e"] = [f.apagado, f.ojoCerrado, Math.min(edadDias(f, st.ahora), 99), f.muriendo ? 1 : 0];
++    u[s + "d"] = [p[4][0], p[4][1], p.ca, 8 * ETAPAS[f.etapa].cod];
++    u[s + "e"] = [f.apagado, f.ojoCerrado, g.semilla % 97, f.tumbado];
+   }
+   for (i = 0; i < MAXALEVINES; i++) {
+     var a = st.alevines[i];
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/pondu.js
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/pondu.js
+@@ -1,6 +1,6 @@
+ .pragma library
+ // pondu.js — uniformes extra del shader G3 (pond.frag). Parte de lo que da Koi.uniformes y lo completa/sustituye:
+-// peces B (variedad, etapa, angulo de cola), rana, loto de la hoja, luna (fase), libelula.
++// peces B (variedad, etapa; la espina y el angulo de cola vienen de koi.js + giro.js), rana, loto de la hoja, luna (fase), libelula.
+ // Campos que lee de koi.js con valores por defecto: f.variedad (string), f.etapa, f.genes.semilla, f.z, f.tumbado, f.k, f.apagado,
+ // st.lily, st.luna, st.lotos[], st.hundiendo, st.huevos, st.t (s).
+ 
+@@ -10,18 +10,6 @@
+ 
+ function rnd(v) { return Math.round(v); }
+ 
+-// angulo de la cola (direccion de la espina en el ultimo punto), como pez_b: a + sin(fase-4.6)*.30 si z<.2
+-function angCola(f, d) {
+-  var n = 12, a = (f.ang || 0) + Math.PI;
+-  var viejo = f.etapa === "viejo";
+-  for (var i = 0; i < n; i++) {
+-    var u = i / n;
+-    a += f.curva / n + Math.sin(f.fase - u * 4.2) * 0.9 * u / n * (f.z > 0.2 ? 0 : 1) * (viejo ? 0.5 : 1);
+-  }
+-  if (f.z < 0.2) a += Math.sin(f.fase - 4.6) * 0.30;
+-  return a;
+-}
+-
+ // libelula (DISENO 8.2): entra por un borde en tramos rectos cortos y rapidos (90 px/s) con pausas (1,2-2,6 s), se posa 20 s en el
+ // nenufar pequeno (sin sombra) y se va por otro borde; luego falta un rato. Todo es funcion del tiempo (st.t, s): no depende de los fps.
+ // Ciclo de LIB_CICLO s con semilla por ciclo. Devuelve [x, y, visible, posada].
+@@ -99,9 +87,12 @@
+     var et = COD_ETAPA[f.etapa] || 2, w = dm.w, cola = dm.cola;
+     if (f.etapa === "joven") { w = 2.2 * dm.esc * (1 - 0.35 * f.tumbado); cola = 4.5 * dm.esc; }
+     if (f.etapa === "viejo") w = 4.6 * dm.esc * (1 - 0.35 * f.tumbado);
++    // koi.js (con giro.js) ya puso la espina de 5 puntos: a = p0 p1, b = p2 p3, d.xy = p4, d.z = angulo de la aleta caudal.
++    // Aqui: c = largo, ancho, cola, z · d.w = etapa*16 + variedad · e = apagado, ojo cerrado, semilla, tumbado
++    var d0 = u[s + "d"];
+     u[s + "c"] = [dm.largo, w, cola, f.z];
+-    u[s + "d"] = [et * 16 + vr, ((f.genes && f.genes.semilla) || f.semilla || 1) % 97, f.tumbado || 0, angCola(f, dm)];
+-    if (!u[s + "e"]) u[s + "e"] = [f.apagado || 0, f.ojoCerrado || 0, 0, 0];
++    u[s + "d"] = [d0[0], d0[1], d0[2], et * 16 + vr];
++    u[s + "e"] = [f.apagado || 0, f.ojoCerrado || 0, ((f.genes && f.genes.semilla) || f.semilla || 1) % 97, f.tumbado || 0];
+   }
+   return u;
+ }
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/pond.frag
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/pond.frag
+@@ -19,6 +19,8 @@
+     vec4 luna;       // x, y (reflejo, sin vaiven), peso noche, fase (0 nueva .5 llena)
+     vec4 lib;        // libelula x, y, visible, posada (sin sombra)
+     vec4 egg;        // cx, cy, n, semilla
++    // pez: a = p0 p1 · b = p2 p3 · c = largo, ancho, cola, z · d = p4 (base de la cola), angulo de la aleta, etapa*16+variedad
++    //      e = apagado, ojo cerrado, semilla, tumbado.  Espina de 5 puntos (4 tramos): p0 cabeza ... p4 base de la cola
+     vec4 f0a, f0b, f0c, f0d, f0e;
+     vec4 f1a, f1b, f1c, f1d, f1e;
+     vec4 f2a, f2b, f2c, f2d, f2e;
+@@ -298,21 +300,33 @@
+     vec2 dv = q - sp;
+     float d2 = dot(dv, dv);
+     if (d2 < bd) {
+-        bd = d2; bu = (i + h) / 3.0; bsp = sp;
++        bd = d2; bu = (i + h) / 8.0; bsp = sp;
+         bdir = l2 > 0.0001 ? ba * inversesqrt(l2) : vec2(1.0, 0.0);
+     }
+ }
+ 
+ // 0 nada, 1 cuerpo, 2 cola solida, 3 cola punta, 4 aleta solida, 5 aleta punta, 6 aleta joven (tramada)
+ // inf = (u, v, d, rr); aux = (nx, ny) desde la espina (cuerpo) o (tx/cola, ty) (cola)
+-float shape(vec2 q, vec4 s0, vec4 s1, vec4 pr, vec4 gn, out vec4 inf, out vec2 aux) {
++// gn = (etapa*16+variedad, semilla, tumbado, angulo de la aleta); p4 = base de la cola
++float shape(vec2 q, vec4 s0, vec4 s1, vec2 p4, vec4 pr, vec4 gn, out vec4 inf, out vec2 aux) {
+     vec2 p0 = s0.xy; vec2 p1 = s0.zw; vec2 p2 = s1.xy; vec2 p3 = s1.zw;
+     float et = floor(gn.x / 16.0);
+     float w = pr.y; float z = pr.w; float esc = 1.0 - 0.30 * z; float tumb = gn.z;
+     float bd = 1.0e9; float bu = 0.0; vec2 bsp = p0; vec2 bdir = vec2(1.0, 0.0);
+-    seg(q, p0, p1, 0.0, bd, bu, bsp, bdir);
+-    seg(q, p1, p2, 1.0, bd, bu, bsp, bdir);
+-    seg(q, p2, p3, 2.0, bd, bu, bsp, bdir);
++    // la espina llega en 5 puntos; aqui se le intercalan los 4 puntos medios de la curva que pasa por ellos (Catmull-Rom; en los
++    // extremos, la parabola por los tres primeros/ultimos): 8 tramos, asi un cuerpo plegado se ve curvo y no quebrado.
++    vec2 m0 = (3.0 * p0 + 6.0 * p1 - p2) * 0.125;
++    vec2 m1 = (9.0 * (p1 + p2) - p0 - p3) * 0.0625;
++    vec2 m2 = (9.0 * (p2 + p3) - p1 - p4) * 0.0625;
++    vec2 m3 = (3.0 * p4 + 6.0 * p3 - p2) * 0.125;
++    seg(q, p0, m0, 0.0, bd, bu, bsp, bdir);
++    seg(q, m0, p1, 1.0, bd, bu, bsp, bdir);
++    seg(q, p1, m1, 2.0, bd, bu, bsp, bdir);
++    seg(q, m1, p2, 3.0, bd, bu, bsp, bdir);
++    seg(q, p2, m2, 4.0, bd, bu, bsp, bdir);
++    seg(q, m2, p3, 5.0, bd, bu, bsp, bdir);
++    seg(q, p3, m3, 6.0, bd, bu, bsp, bdir);
++    seg(q, m3, p4, 7.0, bd, bu, bsp, bdir);
+     float d = sqrt(bd);
+     float rr = perfB(bu, w);
+     vec2 rel = q - bsp;
+@@ -323,7 +337,7 @@
+     // cola B: abanico de dos lobulos
+     float ca = gn.w;
+     vec2 td = vec2(cos(ca), sin(ca));
+-    vec2 r3 = q - p3;
++    vec2 r3 = q - p4;
+     float tx = dot(r3, td);
+     float ty = dot(r3, vec2(-td.y, td.x));
+     ty -= (et > 2.5 ? 0.25 * tx * (1.0 - 0.6 * tumb) : 0.0);
+@@ -340,7 +354,7 @@
+     fd = fl > 0.0001 ? fd / fl : vec2(1.0, 0.0);
+     if (et > 1.5) {          // pectorales B: elipse a u ~ .27
+         float k = 1.0 - clamp(tumb / 0.55, 0.0, 1.0);
+-        vec2 r2 = q - mix(p0, p1, 0.81);
++        vec2 r2 = q - mix(p1, m1, 0.16);
+         float lx = dot(r2, fd);
+         float ly = dot(r2, vec2(-fd.y, fd.x));
+         float sc = esc * (et > 2.5 ? 1.3 : 1.0);
+@@ -351,7 +365,7 @@
+             if (a * a + b * b < 1.0 && abs(ly) > rf - 0.3) return abs(ly) < rf + 1.1 * sc * k ? 4.0 : 5.0;
+         }
+     } else if (et > 0.5) {   // joven: aletita
+-        vec2 r2 = q - mix(p0, p1, 0.9);
++        vec2 r2 = q - mix(p1, m1, 0.40);
+         float lx = dot(r2, fd);
+         float ly = dot(r2, vec2(-fd.y, fd.x));
+         float rf = perfB(0.3, w);
+@@ -464,26 +478,28 @@
+     return c;
+ }
+ 
+-void fishShadow(inout vec3 col, vec2 cell, vec4 s0, vec4 s1, vec4 pr, vec4 gn, vec4 ex) {
++void fishShadow(inout vec3 col, vec2 cell, vec4 s0, vec4 s1, vec4 pr, vec4 dd, vec4 ex) {
+     if (pr.x <= 0.0 || pr.w >= 0.98 || ex.x >= 0.99) return;
++    vec2 p4 = dd.xy; vec4 gn = vec4(dd.w, ex.z, ex.w, dd.z);
+     float et = floor(gn.x / 16.0);
+     bool hund = (pr.w > 0.0 || gn.z > 0.0) && et > 2.5;
+     float k = 1.0 - pr.w;
+     vec2 off = hund ? vec2(1.0 + k, 1.0 + 2.0 * k) : vec2(2.0, 3.0) * k;
+     vec2 q = cell + 0.5 - off;
+-    vec2 dq = q - (s0.zw + s1.xy) * 0.5;
+-    float R = pr.x * 0.8 + pr.z + 9.0;
++    vec2 dq = q - s1.xy;
++    float R = pr.x * 0.6 + pr.z + 9.0;
+     if (dot(dq, dq) > R * R) return;
+     vec4 inf; vec2 aux;
+     float dens = hund ? 0.5 + ex.x * 0.5 : 0.5;
+-    if (shape(q, s0, s1, pr, gn, inf, aux) > 0.5 && bay(cell) > dens) col = FON;
++    if (shape(q, s0, s1, p4, pr, gn, inf, aux) > 0.5 && bay(cell) > dens) col = FON;
+ }
+ 
+-void fishBody(inout vec3 col, vec2 cell, vec4 s0, vec4 s1, vec4 pr, vec4 gn, vec4 ex) {
++void fishBody(inout vec3 col, vec2 cell, vec4 s0, vec4 s1, vec4 pr, vec4 dd, vec4 ex) {
+     if (pr.x <= 0.0) return;
++    vec2 p4 = dd.xy; vec4 gn = vec4(dd.w, ex.z, ex.w, dd.z);
+     vec2 q = cell + 0.5;
+-    vec2 dq = q - (s0.zw + s1.xy) * 0.5;
+-    float R = pr.x * 0.8 + pr.z + 9.0;
++    vec2 dq = q - s1.xy;
++    float R = pr.x * 0.6 + pr.z + 9.0;
+     if (dot(dq, dq) > R * R) return;
+     float et = floor(gn.x / 16.0);
+     float vr = gn.x - et * 16.0;
+@@ -505,7 +521,7 @@
+         }
+     }
+     vec4 inf; vec2 aux;
+-    float s = shape(q, s0, s1, pr, gn, inf, aux);
++    float s = shape(q, s0, s1, p4, pr, gn, inf, aux);
+     if (s < 0.5) return;
+     float b = bay(cell);
+     if (!hund && z > 0.55 && b < (z - 0.55) / 0.45) return;
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/reloj.js
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/reloj.js
+@@ -9,10 +9,10 @@
+ 
+ // cuantiza un vec4 segun el nombre de la uniforme
+ function cuantiza(k, a, g) {
+-  if (/^f\d[ab]$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], g), q(a[3], g)];      // espina: cabeza y 3 puntos de cuerpo
++  if (/^f\d[ab]$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], g), q(a[3], g)];      // espina: cabeza y 3 puntos de cuerpo (el 5.o va en d)
+   if (/^f\d[c]$/.test(k)) return [q(a[0], 0.5), q(a[1], 0.25), q(a[2], 0.5), q(a[3], 0.05)];  // largo, ancho, cola, z (casi constantes)
+-  if (/^f\d[d]$/.test(k)) return [a[0], a[1], a[2], q(a[3], 0.05)];                        // genes + tumbado
+-  if (/^f\d[e]$/.test(k)) return [q(a[0], 0.05), q(a[1], 0.05), Math.floor(a[2]), a[3]];  // apagado, ojo, edad (dias enteros), muriendo
++  if (/^f\d[d]$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], 0.05), a[3]];            // base de la cola (5.o punto), angulo de la aleta, etapa+variedad
++  if (/^f\d[e]$/.test(k)) return [q(a[0], 0.05), q(a[1], 0.05), a[2], q(a[3], 0.05)];    // apagado, ojo, semilla, tumbado
+   if (/^al\d$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], Math.PI / 8), Math.floor(a[3])];  // alevin: angulo a 16 pasos, fase a pasos enteros
+   if (/^(pi|bu|luna|lily|egg)\d?$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], 0.5), q(a[3], 0.5)];
+   if (/^lo\d$|^bri\d$|^hun$/.test(k)) return [q(a[0], g), q(a[1], g), q(a[2], 0.05), a[3]];
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/test.js
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/test.js
+@@ -1,7 +1,8 @@
+ // node test.js — simula 60 s del estanque y comprueba margenes y comida. koi.js lleva `.pragma library` (QML): se quita para node.
+ const fs = require("fs"), vm = require("vm"), path = require("path");
+-const src = fs.readFileSync(path.join(__dirname, "koi.js"), "utf8").replace(/^\.pragma library.*$/m, "");
+-const K = {}; vm.runInNewContext(src, K);
++const lee = (f) => fs.readFileSync(path.join(__dirname, f), "utf8").replace(/^\.(pragma|import) .*$/gm, "");
++const Giro = {}; vm.runInNewContext(lee("giro.js"), Giro);          // koi.js hace `.import "giro.js" as Giro` (QML): aqui se le da hecho
++const K = { Giro: Giro }; vm.runInNewContext(lee("koi.js"), K);
+ let fallos = 0;
+ const ok = (c, m) => { if (!c) { fallos++; console.log("FALLO:", m); } };
+ 
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/medir/simular.js
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/medir/simular.js
+@@ -1,8 +1,9 @@
+ // node simular.js [segundos=120] — estima que fraccion de fotogramas son identicos a resolucion de arte (ver OPTIMIZAR.md).
+ // Escenarios: calma (dia), noche, comiendo (toques cada 7 s), tarde. fps 4/6/8/12/24 y rejillas 0,5 (actual) / 1 px.
+ const fs = require("fs"), vm = require("vm"), path = require("path");
+-const src = fs.readFileSync(path.join(__dirname, "../koi.js"), "utf8").replace(/^\.pragma library.*$/m, "");
+-const K = {}; vm.runInNewContext(src, K);
++const lee = (f) => fs.readFileSync(path.join(__dirname, f), "utf8").replace(/^\.(pragma|import) .*$/gm, "");
++const Giro = {}; vm.runInNewContext(lee("../giro.js"), Giro);        // koi.js hace `.import "giro.js" as Giro` (QML)
++const K = { Giro: Giro }; vm.runInNewContext(lee("../koi.js"), K);
+ const rs = fs.readFileSync(path.join(__dirname, "../reloj.js"), "utf8").replace(/^\.pragma library.*$/m, "");
+ const R = {}; vm.runInNewContext(rs, R);
+ const SEG = +process.argv[2] || 120, W = 318, H = 120;   // tamano tipico de la casilla 4x2 (1600 px / 5)
+--- a/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/medir/instalar-koi.sh
++++ b/capas/3-escritorio/shell/omamobile-tablet/widgets/uke.koi/medir/instalar-koi.sh
+@@ -5,7 +5,7 @@
+ set -euo pipefail
+ AQUI="$(cd "$(dirname "$0")/.." && pwd)"
+ REPO="$(git -C "$AQUI" rev-parse --show-toplevel)"
+-F=(Widget.qml Estanque.qml koi.js pondu.js reloj.js pond.frag pond.frag.qsb esquinas.frag esquinas.frag.qsb atlas.png manifest.json README.md)
++F=(Widget.qml Estanque.qml koi.js giro.js pondu.js reloj.js pond.frag pond.frag.qsb esquinas.frag esquinas.frag.qsb atlas.png manifest.json README.md)
+ TS=$(date +%Y%m%d-%H%M%S)
+ tar -C "$AQUI" --owner=1001 --group=1001 --numeric-owner -cf - "${F[@]}" | ssh -i "$REPO/build/rootfs/uke-arch-root" -o BatchMode=yes root@uke "
+   set -e; D=/home/omarchy/.config/omamobile/widgets/uke.koi

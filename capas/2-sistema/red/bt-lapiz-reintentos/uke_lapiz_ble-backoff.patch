@@ -1,0 +1,44 @@
+--- uke_lapiz_ble.py
++++ uke_lapiz_ble.py
+@@ -644,6 +644,23 @@
+         self.n_lines_prev = mon.lines
+ 
+ 
++# Reintentos de `bluetoothctl connect` (bt-lapiz-reintentos, 1-nov-2026): con hci0 caido el connect falla AL INSTANTE (EHOSTUNREACH) y el bucle
++# de abajo lo repetia cada 2 s (1022 lineas `device_connect_le() ... No route to host` el 30-oct, 17:04-17:39). Un intento que agota su timeout (el
++# lapiz esta fuera de alcance: BlueZ escanea) NO se toca: sigue cada 2 s, que es lo que detecta el pegado. Solo los fallos rapidos van con backoff.
++CONNECT_RETRY_MIN = 2.0
++CONNECT_RETRY_MAX = float(os.environ.get("LAPIZ_CONNECT_BACKOFF_MAX", "30"))
++CONNECT_FAST_FAIL_S = 3.0
++
++
++def next_connect_delay(delay, elapsed):
++    """(pausa, nuevo_delay) tras un `bluetoothctl connect` fallido que tardo `elapsed` s. Lento (>= CONNECT_FAST_FAIL_S) = 2 s y se reinicia;
++    rapido = `delay` (2, 4, 8, ... tope CONNECT_RETRY_MAX)."""
++    if elapsed >= CONNECT_FAST_FAIL_S:
++        return CONNECT_RETRY_MIN, CONNECT_RETRY_MIN
++    delay = max(delay, CONNECT_RETRY_MIN)
++    return delay, min(delay * 2, max(CONNECT_RETRY_MAX, CONNECT_RETRY_MIN))
++
++
+ def _sigterm(signum, frame):
+     raise SystemExit(0)
+ 
+@@ -655,13 +672,16 @@
+     mon = Monitor()
+     try:
+         while True:
++            delay = CONNECT_RETRY_MIN
+             while not connected(force=True):
+                 pub.send({"connected": False})
++                t0 = time.monotonic()
+                 try:
+                     subprocess.run(["timeout", "6", BTCTL, "connect", PEN], capture_output=True, timeout=10)
+                 except subprocess.TimeoutExpired:
+                     pass
+-                time.sleep(2)
++                pause, delay = next_connect_delay(delay, time.monotonic() - t0)
++                time.sleep(pause)
+             m = re.search(r"Controller ([0-9A-F:]{17})", btctl("show"))
+             mac = bytes.fromhex(m.group(1).replace(":", "")) if m else None
+             if mac is None:

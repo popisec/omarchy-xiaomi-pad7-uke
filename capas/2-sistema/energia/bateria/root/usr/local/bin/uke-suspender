@@ -1,0 +1,73 @@
+#!/bin/bash
+# uke-suspender — suspension automatica por reposo de hypridle, con la cafeina de la barra respetada. 26-oct-2026.
+# Informe: build/gates/revision/SUSPEND-CAFEINA-20261026.md (repo omarchy-uke).
+#
+# Lo llama el listener de suspension de /etc/uke/hypridle-{normal,ahorro}.conf (on-timeout), como omarchy.
+#
+# Por que existe: hypridle v0.1.8 frena TODOS sus listeners cuando logind tiene un inhibidor «idle» BLOQUEANTE
+# (mira la propiedad BlockInhibited y busca «:idle:», Hypridle.cpp:handleDbusBlockInhibits). La cafeina de serpbar
+# usaba justo ese tipo (`systemd-inhibit --what=idle`, Bar.qml), asi que con cafeina activa hypridle no atenuaba,
+# no apagaba la pantalla y tampoco suspendia... hasta que el inhibidor desaparecia (caducidad del cafeina, reinicio
+# de la shell) y entonces el listener de 15 min disparaba de golpe. Y `systemctl suspend` a mano SI suspendia con
+# cafeina, porque el tipo «idle» no frena la orden explicita de suspension.
+#
+# Diseno: la cafeina pasa a inhibir «sleep» (hypridle no mira ese tipo) y la decision de suspender se toma aqui,
+# de forma positiva, en el momento del timeout. Resultado: con cafeina la pantalla se atenua y se apaga igual
+# (listeners de 2 y 3 min) y la tablet no se suspende.
+# 27-oct (orden del dueno): con cafeina la pantalla TAMPOCO se atenua ni se apaga. Los listeners de atenuar y de
+# DPMS pasan por `uke-suspender --sin-cafeina CMD`, que solo ejecuta CMD si no hay cafeina.
+#
+# Uso:
+#   uke-suspender            suspende si no hay cafeina (es lo que ejecuta hypridle)
+#   uke-suspender --simular  solo dice que haria, sin suspender (para pruebas)
+#   uke-suspender --estado   cafeina + inhibidores actuales
+#   uke-suspender --sin-cafeina CMD...   ejecuta CMD solo si no hay cafeina (atenuar y apagar la pantalla)
+# 31-oct: tampoco suspende el reposo si suena audio (una salida de PipeWire en RUNNING: musica de Navidrome con la
+# pantalla apagada); la pantalla se atenua y se apaga igual. Regla tomada de omamobile-sleepd (derekross/omarchy-mobile).
+# El bucle interno «Altavoces de la tablet (UKE)» existe siempre pero queda «Corked» y las salidas en SUSPENDED si no suena.
+# Suspender a mano, con cafeina o sin ella:  systemctl suspend   (o el boton de encendido, o cerrar la funda)
+set -u
+CAFEINA_WHO=serpbar-cafeina
+log() { logger -t uke-suspender -- "$*" 2>/dev/null; printf 'uke-suspender: %s\n' "$*"; }
+
+# Cafeina de la barra = inhibidor bloqueante de logind con WHO=serpbar-cafeina (serpbar lo mantiene mientras dura).
+# Se mira el WHO y no el tipo: asi vale igual si el plugin vuelve a «idle» o pasa a «sleep».
+cafeina_activa() {
+	systemd-inhibit --list --no-legend --mode=block 2>/dev/null |
+		awk -v w="$CAFEINA_WHO" '$1 == w { hay = 1 } END { exit hay ? 0 : 1 }'
+}
+
+# Audio sonando = alguna salida (sink) de PipeWire en RUNNING. Inactivas pasan a SUSPENDED a los pocos segundos.
+audio_sonando() {
+	pactl list short sinks 2>/dev/null | awk '$NF == "RUNNING" { hay = 1 } END { exit hay ? 0 : 1 }'
+}
+
+case "${1:-}" in
+--estado)
+	systemd-inhibit --list --no-pager 2>/dev/null
+	if cafeina_activa; then echo "cafeina: ACTIVA (el reposo no suspende)"; else echo "cafeina: inactiva (el reposo suspende)"; fi
+	if audio_sonando; then echo "audio: SONANDO (el reposo no suspende)"; else echo "audio: en silencio"; fi
+	exit 0 ;;
+--simular)
+	if cafeina_activa; then log "simulacion: cafeina activa, NO suspenderia"
+	elif audio_sonando; then log "simulacion: suena audio, NO suspenderia"
+	else log "simulacion: sin cafeina ni audio, suspenderia"; fi
+	exit 0 ;;
+--sin-cafeina)
+	shift
+	if cafeina_activa; then log "cafeina activa: no se ejecuta '$*'"; exit 0; fi
+	exec "$@" ;;
+"") ;;
+*) echo "uso: uke-suspender [--simular|--estado|--sin-cafeina CMD...]" >&2; exit 2 ;;
+esac
+
+if cafeina_activa; then
+	log "cafeina activa: no se suspende"
+	exit 0
+fi
+if audio_sonando; then
+	log "suena audio (salida de PipeWire en RUNNING): no se suspende"
+	exit 0
+fi
+log "sin cafeina ni audio: suspendiendo"
+exec systemctl suspend

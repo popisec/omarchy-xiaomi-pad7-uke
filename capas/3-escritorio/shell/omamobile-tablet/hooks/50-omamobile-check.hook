@@ -1,0 +1,30 @@
+#!/bin/bash
+# omamobile-tablet: tras cada `omarchy update`, comprueba que los plugins de Omamobile siguen
+# cargando y avisa si no. Solo avisa: no cambia nada. Para volver al escritorio anterior:
+# `omamobile-tablet off`. Se instala en ~/.config/omarchy/hooks/post-update.d/ y se puede borrar sin más.
+
+[[ -f $HOME/.local/state/omamobile-tablet/prior.json ]] || exit 0   # Omamobile apagado
+
+# uke (6-dic): omarchy-shell exige OMARCHY_PATH; si el update no lo exporta, listPlugins falla
+# ("OMARCHY_PATH is not set") y salía un falso "el shell no responde".
+export OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+export PATH="$HOME/.local/bin:$OMARCHY_PATH/bin:$PATH"
+
+sleep 5
+plugins=$(omarchy-shell shell listPlugins 2>/dev/null) || {
+  omarchy-notification-send -u critical "Omamobile: el shell no responde" \
+    "Tras la actualización el shell de Omarchy no contesta. Prueba omarchy-restart-shell, o omamobile-tablet off."
+  exit 0
+}
+missing=""
+for id in omamobile.bar omamobile.back omamobile.home omamobile.keyboard omamobile.launcher omamobile.quicksettings omamobile.switcher; do
+  echo "$plugins" | jq -e --arg id "$id" '.[] | select(.id == $id and .enabled == true)' >/dev/null 2>&1 || missing+=" $id"
+done
+errors=$(qs log -p /usr/share/omarchy/shell 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'ERROR|TypeError|ReferenceError|is not a type' | grep -c omamobile)
+
+if [[ -n $missing || $errors -gt 0 ]]; then
+  omarchy-notification-send -u critical "Omamobile: revisar tras la actualización" \
+    "Sin cargar:${missing:- ninguno}. Errores en el log: $errors. Si algo no va: omamobile-tablet off."
+else
+  omarchy-notification-send -u low "Omamobile OK" "Los plugins siguen cargando tras la actualización."
+fi

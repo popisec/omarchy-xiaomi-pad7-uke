@@ -1,0 +1,40 @@
+# Claude Desktop (app oficial de Anthropic: Chat, Cowork y Claude Code) para uke, aarch64.
+# Reempaqueta el .deb arm64 oficial del repo apt de Anthropic (code.claude.com/docs/en/desktop-linux).
+# Cadena de confianza (23-oct-2026; re-verificada 28-oct para 4.29.0): InRelease firmado por «Anthropic Claude Code Release Signing»
+# (31DD DE24 DDFA B679 F42D 7BD2 BAA9 29FF 1A7E CACE) → sha256 de main/binary-arm64/Packages → sha256 de abajo.
+# Del postinst de Debian solo se rehace lo que aplica a Arch: los tipos MIME (.mcpb/.dxt/.skill).
+# AppArmor, la fuente apt y el buscador de GNOME no aplican.
+pkgname=claude-desktop
+pkgver=4.29.0
+pkgrel=1
+pkgdesc="Claude Desktop oficial (Chat, Cowork y Claude Code), .deb arm64 de Anthropic reempaquetado"
+arch=(aarch64)
+url="https://code.claude.com/docs/en/desktop-linux"
+license=(LicenseRef-Proprietary)
+depends=(gtk3 libnotify nss xdg-utils at-spi2-core libdrm mesa libxcb libsecret libxtst util-linux-libs
+         libpipewire xdg-desktop-portal xdg-desktop-portal-gtk)
+optdepends=('gnome-keyring: guardar credenciales (Secret Service)'
+            'libayatana-appindicator: icono en la bandeja'
+            'bubblewrap: sandbox de Cowork'
+            'socat: Cowork'
+            'openssh: sesiones remotas por SSH'
+            'qemu-system-aarch64: máquina virtual de Cowork'
+            'edk2-aarch64: firmware UEFI para la VM de Cowork'
+            'virtiofsd: carpetas compartidas de Cowork')
+conflicts=(claude-desktop-bin)
+options=(!strip !debug)
+source=("https://downloads.claude.ai/claude-desktop/apt/stable/pool/main/c/claude-desktop/claude-desktop_${pkgver}_arm64.deb")
+sha256sums=('978815b8110944805b50cf0dbeb9fde3ebd361c5b85fdec9dd741980545d10b0')
+noextract=("claude-desktop_${pkgver}_arm64.deb")
+
+package() {
+  cd "$srcdir"
+  bsdtar -xOf "claude-desktop_${pkgver}_arm64.deb" 'data.tar*' | bsdtar -xpf - -C "$pkgdir"
+  rm -rf "$pkgdir/usr/share/lintian"
+  chmod 4755 "$pkgdir/usr/lib/claude-desktop/chrome-sandbox"
+  # NOTA-COPIA-CEROS-20261022: en uke, copiar un fichero recién escrito deja su cola a ceros sin sync.
+  sync -f "$pkgdir/usr/lib/claude-desktop/resources/linux-mime/com.anthropic.Claude.xml"
+  install -Dm644 "$pkgdir/usr/lib/claude-desktop/resources/linux-mime/com.anthropic.Claude.xml" \
+    "$pkgdir/usr/share/mime/packages/com.anthropic.Claude.xml"
+  sync
+}

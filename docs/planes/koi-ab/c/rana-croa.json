@@ -1,0 +1,12 @@
+{
+ "id": "rana-croa",
+ "titulo": "Rana croando",
+ "c": "rana-croa-c.png",
+ "c2": null,
+ "tira": "rana-tira.png",
+ "cambio": "Al croar adelanta la cabeza y le sale por delante un saco crema casi tan grande como ella, con su brillo, en dos pasos (pequeño y grande); el nenúfar tiembla y suelta un anillo tenue en el agua.",
+ "porque": "En A el cuerpo crecía 1 px y no se notaba; en B los dos saquitos blancos parecían bigotes. Una burbuja grande cambia la silueta y se ve hasta de lejos, y el anillo en el agua hace «visible» el sonido.",
+ "riesgo": "En imagen fija la burbuja puede parecer un huevo sobre la cabeza; en movimiento (se hincha y deshincha dos veces) se entiende. El anillo es el mismo de los toques: si confunde, se quita.",
+ "animacion": "Cada 6–10 s: saco pequeño, grande, pequeño, grande y fuera («cro-ac, cro-ac»), a unos 8 fotogramas por segundo. Con cada hinchada grande sale un anillo tramado alrededor de la hoja.",
+ "shader": "Son tres filas extra encima de la rejilla de la rana sentada y una fila de cabeza que cambia. El anillo es la onda existente con el radio de la hoja + 3, pintada por debajo de la hoja."
+}

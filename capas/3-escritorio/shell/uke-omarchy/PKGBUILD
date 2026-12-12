@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MIT
+# Maintainer: agente omarchy-uke
+pkgname=uke-omarchy
+pkgver=$(cat "${startdir:-.}/version")
+pkgrel=1
+pkgdesc="Parches de la uke a Omarchy, reaplicados tras cada actualización, y uke-update (omarchy update con las comprobaciones de la tablet). Basado en derekross/omarchy-mobile (MIT)"
+arch=(any)
+url="https://github.com/derekross/omarchy-mobile"
+license=(MIT)
+depends=('omarchy>=4.6.0' bash python patch libarchive gzip util-linux pacman-contrib systemd sudo)
+optdepends=('flatpak: actualizar también las apps flatpak' 'mise: actualizar las herramientas de mise')
+install=uke-omarchy.install
+
+check() {
+  "$startdir/test/all"
+}
+
+package() {
+  "$startdir/install" "$pkgdir"
+}

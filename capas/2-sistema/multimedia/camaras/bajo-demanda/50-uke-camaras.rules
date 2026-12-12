@@ -1,0 +1,9 @@
+// 26-oct-2026 (ram-optim, PREPARADO): el usuario omarchy puede arrancar y parar SOLO uke-camaras-lente.service (lo hace uke-megapixels).
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") == "uke-camaras-lente.service" &&
+        (action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+        (subject.user == "omarchy" || subject.user == "usuario-uke")) {
+        return polkit.Result.YES;
+    }
+});

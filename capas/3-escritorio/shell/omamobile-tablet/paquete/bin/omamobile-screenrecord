@@ -1,0 +1,150 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Screen recording on the phone, for the Screen record tile.
+#   omamobile-screenrecord start [mic|system|none]|stop|status|pause|resume|toggle-pause
+# The bar's recording chip follows $XDG_RUNTIME_DIR/omamobile-screenrecord/state.json
+# ({recording, since, paused, pausedAt, pausedMs}: epoch ms) and pauses through
+# gsr-cli on the recorder's IPC socket.
+# Records with gpu-screen-recorder through the desktop portal (PipeWire) and
+# encodes on the CPU (x264): on the tablet's Adreno (freedreno) there is no
+# VA-API, so its only capture is the portal. Not wf-recorder: on Hyprland 0.57.2
+# every wlr-screencopy client leaves one capture session per frame inside the
+# compositor until the next login (docs/informes/pantalla-gpu/
+# CAPTURA-HYPRLAND-20261206.md); the portal keeps a single one, measured
+# 10-dic-2026. omamobile-share-picker answers the portal's screen choice so no
+# dialog opens (omamobile-tablet on points xdph.conf at it).
+# Settings: ~/.config/omamobile/screenrecord.conf, KEY=value lines (read as
+# data, never sourced), or the same names as OMAMOBILE_RECORD_* variables:
+#   AUDIO  mic (default: the built-in microphone, for narration), system (what
+#          the phone plays), none
+#   WIDTH  720 (default; "native" keeps the panel's size)
+#   FPS    30 (default)
+# Videos go to XDG_VIDEOS_DIR (default ~/Videos).
+set -euo pipefail
+
+state=${XDG_RUNTIME_DIR:-/tmp}/omamobile-screenrecord
+pidfile=$state/pid
+# uke (10-dic-2026): en español, con su propia app («Grabación»), y uno solo por grabación: el aviso
+# reemplaza al anterior (-r con el id guardado en $state/notify-id), así el panel no acumula
+# «grabando»/«guardada». Al empezar no se avisa: lo enseña la barra (y la casilla).
+#   notify TITULO [CUERPO] [--exec programa args…]
+notify() {
+  local id; id=$(cat "$state/notify-id" 2>/dev/null || echo 0)
+  [[ $id =~ ^[0-9]+$ ]] || id=0
+  mkdir -p "$state"
+  # -r solo reemplaza un aviso todavía en pantalla; el de la grabación anterior, ya en el panel, se
+  # quita antes por el IPC de uke.avisos (si el servicio no lo tiene, no pasa nada).
+  if command -v omarchy-shell >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    omarchy-shell notifications list 2>/dev/null \
+      | jq -r '.groups[]? | select(.app == "Grabación") | .rows[]?.key' 2>/dev/null \
+      | while read -r k; do [[ $k =~ ^[A-Za-z0-9_-]+$ ]] && omarchy-shell notifications forget "$k" >/dev/null 2>&1; done
+  fi
+  if command -v omarchy-notification-send >/dev/null 2>&1; then
+    omarchy-notification-send --app-name "Grabación" -g "󰑋" -t 5000 -p -r "$id" "$@" > "$state/notify-id.new" 2>/dev/null \
+      && mv -f "$state/notify-id.new" "$state/notify-id"
+  elif command -v notify-send >/dev/null 2>&1; then
+    local args=(); while (($#)) && [[ $1 != --exec ]]; do args+=("$1"); shift; done
+    notify-send -a "Grabación" -t 5000 "${args[@]}"
+  fi
+}
+running() { [[ -s $pidfile ]] && kill -0 "$(cat "$pidfile")" 2>/dev/null; }
+sock=$state/gsr.sock
+now_ms() { date +%s%3N; }
+# state.json is rewritten whole (write then rename), so the bar never reads half a file.
+write_state() { # recording since paused pausedAt pausedMs
+  mkdir -p "$state"
+  printf '{"recording":%s,"since":%s,"paused":%s,"pausedAt":%s,"pausedMs":%s}\n' "$@" > "$state/state.json.new"
+  mv -f "$state/state.json.new" "$state/state.json"
+}
+read_state() { # sets since paused pausedAt pausedMs from state.json
+  local j; j=$(cat "$state/state.json" 2>/dev/null || echo '{}')
+  since=$(sed -n 's/.*"since":\([0-9]*\).*/\1/p' <<<"$j"); since=${since:-0}
+  paused=$(sed -n 's/.*"paused":\(true\|false\).*/\1/p' <<<"$j"); paused=${paused:-false}
+  pausedAt=$(sed -n 's/.*"pausedAt":\([0-9]*\).*/\1/p' <<<"$j"); pausedAt=${pausedAt:-0}
+  pausedMs=$(sed -n 's/.*"pausedMs":\([0-9]*\).*/\1/p' <<<"$j"); pausedMs=${pausedMs:-0}
+}
+set_paused() { # true|false
+  running || exit 0
+  read_state
+  [[ $paused == "$1" ]] && exit 0
+  gsr-cli -ipc "$sock" set-paused "$1" >/dev/null 2>&1 || { notify "No se pudo pausar la grabación"; exit 1; }
+  if [[ $1 == true ]]; then write_state true "$since" true "$(now_ms)" "$pausedMs"
+  else write_state true "$since" false 0 $(( pausedMs + $(now_ms) - pausedAt )); fi
+}
+conf() { # conf KEY DEFAULT: the env var, else the config file, else DEFAULT
+  local env="OMAMOBILE_RECORD_$1" v=""
+  if [[ -n ${!env:-} ]]; then v=${!env}
+  elif [[ -r ${XDG_CONFIG_HOME:-$HOME/.config}/omamobile/screenrecord.conf ]]; then
+    v=$(sed -n "s/^[[:space:]]*$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" \
+      "${XDG_CONFIG_HOME:-$HOME/.config}/omamobile/screenrecord.conf" | tail -1)
+  fi
+  echo "${v:-$2}"
+}
+
+case ${1:-} in
+  status)
+    if running; then echo on
+    else
+      # The recorder ended on its own: tell the bar.
+      grep -q '"recording":true' "$state/state.json" 2>/dev/null && write_state false 0 false 0 0
+      echo off
+    fi ;;
+  pause) set_paused true ;;
+  resume) set_paused false ;;
+  toggle-pause)
+    running || exit 0
+    read_state
+    [[ $paused == true ]] && set_paused false || set_paused true ;;
+  start)
+    running && { echo "already recording" >&2; exit 0; }
+    command -v gpu-screen-recorder >/dev/null || { notify "Para grabar hace falta gpu-screen-recorder"; exit 1; }
+    dir=${XDG_VIDEOS_DIR:-$HOME/Videos}
+    mkdir -p "$dir" "$state"
+    # The focused output: its name for the share picker, and its size as the
+    # video sees it (a 90° transform swaps width and height).
+    read -r output pw ph < <(hyprctl monitors -j | python3 -c 'import json,sys
+m=json.load(sys.stdin); f=[x for x in m if x.get("focused")] or m
+if f:
+    x=f[0]; w,h=x["width"],x["height"]
+    if x.get("transform",0)%2: w,h=h,w
+    print(x["name"],w,h)')
+    [[ -n ${output:-} ]] || { notify "No se encontró la pantalla para grabar"; exit 1; }
+    width=$(conf WIDTH 720) fps=$(conf FPS 30) audio=${2:-$(conf AUDIO mic)}
+    [[ $audio == mic || $audio == system || $audio == none ]] || audio=mic
+    [[ $fps =~ ^[0-9]+$ ]] || fps=30
+    [[ $width == native || $width =~ ^[0-9]+$ ]] || width=720
+    [[ $width == native ]] && width=$pw
+    height=$(( (width * ph / pw + 1) / 2 * 2 ))
+    sound=() what="sin sonido"
+    case $audio in
+      mic) sound=(-a default_input -ac aac) what="con el micrófono" ;;   # PipeWire's default source: the built-in mic
+      system) sound=(-a default_output -ac aac) what="con el sonido de la tablet" ;;
+    esac
+    file=$dir/screenrecording-$(date +%Y-%m-%d_%H-%M-%S).mp4
+    echo "$file" > "$state/file"
+    # One-shot answer for the portal's screen choice (read by omamobile-share-picker).
+    # After the first recording the portal's restore token skips the choice.
+    req=${XDG_RUNTIME_DIR:-/tmp}/omamobile-share-picker.request
+    (umask 077; echo "$output" > "$req")
+    rm -f "$sock"
+    setsid gpu-screen-recorder -ipc "$sock" -w portal -restore-portal-session yes -encoder cpu -k h264 \
+      -s "${width}x${height}" -f "$fps" "${sound[@]}" -o "$file" </dev/null >"$state/log" 2>&1 &
+    echo $! > "$pidfile"
+    sleep 2
+    rm -f "$req"
+    if running; then write_state true "$(now_ms)" false 0 0
+    else notify "No se pudo empezar a grabar" "$(grep -m1 'gsr error' "$state/log" || tail -1 "$state/log")"; rm -f "$pidfile"; exit 1; fi ;;
+  stop)
+    running || { rm -f "$pidfile"; write_state false 0 false 0 0; exit 0; }
+    pid=$(cat "$pidfile")
+    kill -INT "$pid" 2>/dev/null || true
+    for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+    kill -0 "$pid" 2>/dev/null && kill -TERM "$pid" 2>/dev/null || true
+    rm -f "$pidfile" "$sock"
+    write_state false 0 false 0 0
+    file=$(cat "$state/file" 2>/dev/null || true)
+    if [[ -s $file ]]; then notify "Grabación guardada" "${file/#$HOME/\~}" --exec xdg-open "$file"
+    else notify "La grabación falló" "$(grep -m1 'gsr error' "$state/log" 2>/dev/null || tail -1 "$state/log" 2>/dev/null)"; fi ;;
+  *)
+    echo "usage: omamobile-screenrecord start [mic|system|none]|stop|status|pause|resume|toggle-pause" >&2; exit 2 ;;
+esac

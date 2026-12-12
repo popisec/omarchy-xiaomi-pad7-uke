@@ -1,0 +1,59 @@
+// BORRADOR — sensores hall folio (Xiaomi Pad 7 «uke»)
+// Fuente: DT vendor (/soc/xiaomi_hall + /soc/qcom,smp2p-adsp/qcom,hall-in-*)
+//         + RE de xiaomi_hall.ko (decomp-hall/xiaomi_hall_probe.c).
+// Estado: BORRADOR NO PROBADO. Dos rutas posibles (ver RE-FOLIO-SENSORES.md §2):
+//   A) gpio-keys directo sobre TLMM 99/100 (simple, sin ADSP).
+//   B) replicar xiaomi_hall: platform driver + IRQs smp2p mi_hall_lid/mi_hall_table
+//      (mainline smp2p.c YA trae irq_domain para inbound entries — verificado
+//      en kernel/pokes/k52-L16-tree/drivers/soc/qcom/smp2p.c).
+
+/* --- Ruta A: cae bien con gpio-keys, sin código nuevo --- */
+//	lid-switch {
+//		compatible = "gpio-keys";
+//		/* TLMM gpio 99 = lid, 100 = tablet-mode (flags vendor 0x1) */
+//		/* ¡Verificar polaridad con evtest en el primer arranque! */
+//		lid {
+//			label = "lid_hall";
+//			gpios = <&tlmm 99 1>;	/* GPIO_ACTIVE_LOW tentativo */
+//			linux,input-type = <5>;	/* EV_SW */
+//			linux,code = <0>;	/* SW_LID */
+//			wakeup-source;
+//		};
+//		tablet {
+//			label = "table_hall";
+//			gpios = <&tlmm 100 1>;
+//			linux,input-type = <5>;	/* EV_SW */
+//			linux,code = <1>;	/* SW_TABLET_MODE */
+//			wakeup-source;
+//		};
+//	};
+
+/* --- Ruta B: nodos vendor tal cual (requiere portar xiaomi_hall.c) --- */
+//	xiaomi_hall: hall {
+//		compatible = "xiaomi-hall";	/* driver a portar, sin MODALIAS */
+//		status = "okay";
+//		lid_hall {
+//			label = "lid_hall";
+//			linux,input-type = <5>;
+//			linux,code = <0>;
+//			hall_pin = <&tlmm 99 1>;
+//			interrupt-parent = <&smp2p_adsp_hall_lid>;
+//			interrupt-names = "open_irq", "close_irq";
+//			interrupts-extended = <&smp2p_adsp_hall_lid 0 0>,
+//					      <&smp2p_adsp_hall_lid 1 0>;
+//		};
+//		table_hall {
+//			label = "table_hall";
+//			linux,input-type = <5>;
+//			linux,code = <1>;
+//			hall_pin = <&tlmm 100 1>;
+//			interrupt-parent = <&smp2p_adsp_hall_table>;
+//			interrupt-names = "open_irq", "close_irq";
+//			interrupts-extended = <&smp2p_adsp_hall_table 0 0>,
+//					      <&smp2p_adsp_hall_table 1 0>;
+//		};
+//	};
+//
+//	/* En smp2p-adsp (qcom,smp2p, mainline OK con irq_domain): */
+//	/* qcom,hall-in-lid:    qcom,entry-name = "mi_hall_lid";   #interrupt-cells = <2>; */
+//	/* qcom,hall-in-table:  qcom,entry-name = "mi_hall_table"; #interrupt-cells = <2>; */

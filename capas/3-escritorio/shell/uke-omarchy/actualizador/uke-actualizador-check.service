@@ -1,0 +1,10 @@
+[Unit]
+Description=¿Hay actualizaciones? (uke-actualizador check)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/uke-actualizador check
+TimeoutStartSec=1h
+Nice=10
+IOSchedulingClass=idle

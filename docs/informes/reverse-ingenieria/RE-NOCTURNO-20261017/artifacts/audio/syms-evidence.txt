@@ -1,0 +1,79 @@
+# modinfo fs19xx_dlkm
+
+String dump of section '.modinfo':
+[     0] author=FourSemi SW <USUARIO@example.invalid>
+[    2a] description=FourSemi Smart PA Driver
+[    4f] version=v4.0.7
+[    5e] alias=foursemi:fs16xx
+[    74] license=GPL
+[    80] vermagic=6.1.68-android14-11-g57741a5144df-dirty SMP preempt mod_unload modversions aarch64
+[    dc] name=fs19xx_dlkm
+[    ed] scmversion=gc5303aadc0a7
+[   106] depends=miev,machine_dlkm
+[   120] alias=of:N*T*Cfoursemi,fs16xx
+[   13e] alias=of:N*T*Cfoursemi,fs16xxC*
+[   15e] alias=i2c:fs16xx
+[   16f] srcversion=805DC7E5D19784BEC071FB5
+
+# modinfo machine_dlkm
+
+String dump of section '.modinfo':
+[     0] softdep=pre: bt_fm_slim
+[    18] description=ALSA SoC msm
+[    31] license=GPL v2
+[    40] alias=platform:pineapple-asoc-snd
+[    62] vermagic=6.1.68-android14-11-g57741a5144df-dirty SMP preempt mod_unload modversions aarch64
+[    be] name=machine_dlkm
+[    d0] scmversion=gc5303aadc0a7
+[    e9] depends=spf_core_dlkm,audio_prm_dlkm,wcd_core_dlkm,sched-walt,miev,socinfo,lpass_cdc_dlkm,wcd937x_dlkm,wcd9378_dlkm,wcd939x_dlkm,lpass_cdc_rx_macro_dlkm,wsa883x_dlkm,wsa884x_dlkm,fsa4480-i2c,wcd_usbss_i2c,snd_event_dlkm
+[   1c5] alias=of:N*T*Cqcom,pineapple-asoc-snd
+[   1eb] alias=of:N*T*Cqcom,pineapple-asoc-sndC*
+[   213] alias=of:N*T*Cqcom,pineapple-asoc-snd-stub
+[   23e] alias=of:N*T*Cqcom,pineapple-asoc-snd-stubC*
+
+# modinfo wcd939x_dlkm
+
+String dump of section '.modinfo':
+[     0] description=WCD939X Codec driver
+[    21] license=GPL v2
+[    30] vermagic=6.1.68-android14-11-g57741a5144df-dirty SMP preempt mod_unload modversions aarch64
+[    8c] name=wcd939x_dlkm
+[    9e] scmversion=gc5303aadc0a7
+[    b7] depends=wcd_core_dlkm,swr_dlkm,wcd_usbss_i2c,wcd9xxx_dlkm,mbhc_dlkm,qti-regmap-debugfs
+
+# API externa usada por fs19xx (relocs, uniq, filtrado kernel/ALSA/DT/GPIO/FW):
+check_smartpa_type
+devm_gpio_request_one
+devm_request_threaded_irq
+disable_irq
+enable_irq
+gpiod_get_raw_value_cansleep
+gpiod_set_raw_value
+gpiod_set_raw_value_cansleep
+gpiod_to_irq
+gpio_to_desc
+i2c_del_driver
+i2c_register_driver
+i2c_transfer
+i2c_transfer_buffer_flags
+misc_deregister
+misc_register
+of_get_named_gpio_flags
+of_property_read_variable_u32_array
+regulator_disable
+regulator_enable
+regulator_get
+regulator_put
+regulator_set_voltage
+release_firmware
+request_firmware
+request_firmware_nowait
+set_smartpa_codec
+set_smartpa_type
+snd_pcm_format_physical_width
+snd_pcm_hw_constraint_list
+snd_pcm_hw_constraint_mask64
+snd_soc_add_component_controls
+snd_soc_info_volsw
+snd_soc_register_component
+snd_soc_unregister_component

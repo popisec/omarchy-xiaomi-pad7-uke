@@ -1,0 +1,21 @@
+{
+  "bar_id": "usuario.serpbar",
+  "bar_quickSettings": null,
+  "bar_clockFormat": null,
+  "added_plugins": [
+    "omamobile.back",
+    "omamobile.bar",
+    "omamobile.home",
+    "omamobile.keyboard",
+    "omamobile.launcher",
+    "omamobile.quicksettings",
+    "omamobile.switcher"
+  ],
+  "removed_disabled": [
+    "omarchy.notifications"
+  ],
+  "added_disabled": [
+    "omarchy.dock"
+  ],
+  "adopted_from_trial": true
+}

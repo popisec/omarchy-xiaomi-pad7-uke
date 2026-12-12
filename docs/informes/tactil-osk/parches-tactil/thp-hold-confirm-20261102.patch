@@ -1,0 +1,124 @@
+diff --git a/deploy/tactil/test_palma.py b/deploy/tactil/test_palma.py
+index bc9d1989..2b637687 100644
+--- a/deploy/tactil/test_palma.py
++++ b/deploy/tactil/test_palma.py
+@@ -28,8 +28,8 @@ class PalmaTests(unittest.TestCase):
+         for palma, m in frames():
+             if not palma:
+                 continue
+-            sin = A.Tracker(palm_nodes=0).feed(m)
+-            con = A.Tracker().feed(m)
++            sin = A.Tracker(palm_nodes=0, confirm=1).feed(m)
++            con = A.Tracker(confirm=1).feed(m)
+             self.assertGreaterEqual(len(sin), 1)          # sin rechazo la palma daba toques (hasta 7 por trama en la prueba)
+             self.assertEqual(con, [])
+ 
+@@ -37,8 +37,8 @@ class PalmaTests(unittest.TestCase):
+         for palma, m in frames():
+             if palma:
+                 continue
+-            self.assertEqual(A.Tracker().feed(m), A.Tracker(palm_nodes=0).feed(m))
+-            self.assertEqual(len(A.Tracker().feed(m)), 1)
++            self.assertEqual(A.Tracker(confirm=1).feed(m), A.Tracker(palm_nodes=0, confirm=1).feed(m))
++            self.assertEqual(len(A.Tracker(confirm=1).feed(m)), 1)
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/deploy/tactil/test_reposo.py b/deploy/tactil/test_reposo.py
+index 594f59a7..6c8e283f 100644
+--- a/deploy/tactil/test_reposo.py
++++ b/deploy/tactil/test_reposo.py
+@@ -23,7 +23,7 @@ def grid(base=10000, bumps=()):
+ 
+ class ReposoTests(unittest.TestCase):
+     def tracker(self, base):
+-        tr = A.Tracker()
++        tr = A.Tracker(confirm=1)
+         tr.feed(array.array("H", grid()))                  # base inicial plana
+         tr.base = [float(v) for v in base]
+         tr._base_max, tr._base_min = max(tr.base), min(tr.base)
+diff --git a/deploy/tactil/thp_algo.py b/deploy/tactil/thp_algo.py
+index 7adc9588..2a0c4de2 100644
+--- a/deploy/tactil/thp_algo.py
++++ b/deploy/tactil/thp_algo.py
+@@ -40,10 +40,23 @@ def _thr_env(v=os.environ.get("UKE_TOUCH_THR", "")):
+ THR_PEAK, THR_ON = _thr_env()
+ 
+ 
++def _hold_env(v=None):
++    """UKE_TOUCH_HOLD="hold,confirm" (2-nov): frames que se sostiene un dedo perdido y frames seguidos para dar uno nuevo."""
++    v = os.environ.get("UKE_TOUCH_HOLD", "") if v is None else v
++    try:
++        h, c = (int(x) for x in v.split(","))
++        if 0 <= h <= 20 and 1 <= c <= 5:
++            return h, c
++    except ValueError:
++        pass
++    return 3, 2
++
++
+ class Tracker:
+     """Linea base por nodo + deteccion de picos + centroide + seguimiento de IDs."""
+ 
+-    def __init__(self, thr_on=THR_ON, thr_peak=THR_PEAK, alpha=1 / 64, max_touch=10, track_dist=2.5, palm_nodes=40):
++    def __init__(self, thr_on=THR_ON, thr_peak=THR_PEAK, alpha=1 / 64, max_touch=10, track_dist=2.5, palm_nodes=40,
++                 hold=None, confirm=None):
+         self.base = None
+         self.thr_on = thr_on          # nodo "tocado" (cuentas sobre la base)
+         self.thr_peak = thr_peak      # pico minimo para declarar un dedo
+@@ -51,8 +64,16 @@ class Tracker:
+         self.max_touch = max_touch
+         self.palm_nodes = palm_nodes  # mancha conexa (nodos >= thr_on) de al menos N nodos = palma, no dedo (0 = sin rechazo)
+         self.track_dist = track_dist  # distancia maxima (en nodos) para conservar el ID entre frames
+-        self.prev = []                # [(id, r, c)]
++        self.prev = []                # [(id, r, c, area, fallos, confirmado)]
+         self.next_id = 0
++        # 2-nov-2026 (pellizco de uke-notes partido, sin cargador): con la senal del dedo rozando el umbral un dedo caia un frame
++        # por debajo y se soltaba, y al siguiente era un toque nuevo (grabacion pasiva: 137 contactos en 150 s, 125 de < 100 ms,
++        # 105 re-apoyos a 0-10 ms). Un dedo que desaparece se sostiene `hold` frames en su sitio con el mismo ID (~17 ms a
++        # 180 Hz) y uno nuevo solo sale si se ve `confirm` frames seguidos (los fantasmas de un frame no llegan: hacian de
++        # «tercer dedo» y la app rechazaba el pellizco como palma). UKE_TOUCH_HOLD="hold,confirm"; "0,1" = como antes.
++        self.hold, self.confirm = _hold_env()
++        self.hold = self.hold if hold is None else hold
++        self.confirm = self.confirm if confirm is None else confirm
+ 
+     def _peaks(self, d):
+         pk = []
+@@ -235,22 +256,28 @@ class Tracker:
+                 self.base[i] += 4 * a * e
+             elif e < self.thr_on / 2:
+                 self.base[i] += a * e
+-        # seguimiento: emparejar por distancia con los toques del frame anterior
+-        out, used = [], set()
++        # seguimiento: emparejar por distancia con los toques del frame anterior (los sostenidos, con mas margen)
++        cur, used = [], set()
+         for rc, cc, n in pts:
+-            best, bd = None, self.track_dist
+-            for tid, pr, pc in self.prev:
++            best, bd = None, None
++            for tid, pr, pc, _, miss, conf in self.prev:
+                 if tid in used:
+                     continue
+                 dd = ((pr - rc) ** 2 + (pc - cc) ** 2) ** 0.5
+-                if dd < bd:
++                if dd < self.track_dist * (1 + miss) and (bd is None or dd < bd):
+                     best, bd = tid, dd
+             if best is None:
+-                best = self.next_id
++                cur.append([self.next_id, rc, cc, n, 0, 1])
+                 self.next_id = (self.next_id + 1) & 0xFFFF
+-            used.add(best)
+-            out.append((best, rc, cc, n))
+-        self.prev = [(t, r, c) for t, r, c, _ in out]
++            else:
++                conf = next(p[5] for p in self.prev if p[0] == best)
++                cur.append([best, rc, cc, n, 0, conf + 1])
++            used.add(cur[-1][0])
++        for tid, pr, pc, pn, miss, conf in self.prev:
++            if tid not in used and conf >= self.confirm and miss < self.hold:
++                cur.append([tid, pr, pc, pn, miss + 1, conf])   # sostenido: mismo sitio, area e ID
++        self.prev = [(t, r, c, n, miss, conf) for t, r, c, n, miss, conf in cur]
++        out = [(t, r, c, n) for t, r, c, n, miss, conf in cur if conf >= self.confirm]
+         self._base_max, self._base_min = max(self.base), min(self.base)
+         self._swar_base = None
+         return [(t, (r + 0.5) * X_MAX / ROWS, (c + 0.5) * Y_MAX / COLS, n) for t, r, c, n in out]

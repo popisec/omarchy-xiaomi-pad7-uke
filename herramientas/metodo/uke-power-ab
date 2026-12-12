@@ -1,0 +1,211 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+#
+# uke-power-ab: mide el consumo de la batería de la uke con dos ajustes, A y B,
+# alternados en rondas para que la deriva lenta (tensión, temperatura, un trabajo
+# de fondo) se cancele. Corre EN la tablet y desprendido, porque el cable tiene
+# que estar fuera mientras mide: los resultados van a un fichero.
+#
+# Portado de derekross/omarchy-mobile, tools/power-ab (MIT, Copyright (c) Derek
+# Ross), para la uke: qcom-battmgr (current_now < 0 al descargar, charge_counter
+# a saltos gruesos: 10 mAh en 5 s el 31-oct), pruebas de la tablet y s2idle con cerrojo.
+#
+# Uso (en la tablet, como root; turno 'sistema' de uke-turno):
+#   uke-power-ab [opciones] PRUEBA
+#
+# PRUEBA:
+#   baseline    A y B idénticos (enseña el ruido de la medida)
+#   units       A = las --units del sistema y --user-units de --user paradas,
+#               B = arrancadas (solo se tocan las que estaban activas)
+#   cmd         A = --a "orden", B = --b "orden" (sh -c, como root), y al final
+#               --restaurar "orden". Ej. coste del micro siempre abierto:
+#                 --a 'wpctl set-mute @DEFAULT_SOURCE@ 1' --b 'wpctl set-mute @DEFAULT_SOURCE@ 0'
+#   s2idle      A = despierta, B = congelada en s2idle (rtcwake -m freeze) toda la
+#               fase. BLOQUEADO salvo --acepto-s2idle: el cuelgue en s2idle de la uke
+#               (causa 2, ESTADO-VIVO) sigue sin explicar y exige doble captura
+#               (consola ACM y ssh 'dmesg -w') armada antes.
+#
+# Opciones:
+#   --desenchufar S  espera antes de la primera fase, para quitar el cable (60)
+#   --fase S         duración de cada fase (120)
+#   --asentar S      segundos al principio de cada fase que no cuentan (20)
+#   --rondas N       rondas A/B (4)
+#   --units "U..."   --user-units "U..."   --user NOMBRE   (prueba units)
+#   --a CMD  --b CMD  --restaurar CMD                       (prueba cmd)
+#   --desprender     se relanza con setsid/nohup y vuelve enseguida
+#
+# Salida: /var/lib/uke-bateria/power-ab/<hora>-<prueba>.csv (una muestra por
+# segundo: hora, fase, voltage_now uV, current_now uA, charge_counter uAh) y
+# <hora>-<prueba>.txt (corriente y potencia media por fase y B - A; con el
+# contador de carga también). La tablet no se suspende sola mientras mide
+# (systemd-inhibit, que se cierra al acabar: AGENTS regla 7) y todo lo que la
+# prueba cambia se restaura al final, también con SIGTERM.
+
+set -uo pipefail
+
+unplug=60 phase=120 settle=20 rounds=4 detach=0 test= ok_s2idle=0
+units= user_units= uname= cmd_a= cmd_b= cmd_restore=
+
+usage() { sed -n '/^# Uso/,/^# Salida/p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+
+orig=("$@")
+while (($#)); do
+  case "$1" in
+    --desenchufar) unplug="${2:?}"; shift ;;
+    --fase) phase="${2:?}"; shift ;;
+    --asentar) settle="${2:?}"; shift ;;
+    --rondas) rounds="${2:?}"; shift ;;
+    --units) units="${2?}"; shift ;;
+    --user-units) user_units="${2?}"; shift ;;
+    --user) uname="${2?}"; shift ;;
+    --a) cmd_a="${2?}"; shift ;;
+    --b) cmd_b="${2?}"; shift ;;
+    --restaurar) cmd_restore="${2?}"; shift ;;
+    --acepto-s2idle) ok_s2idle=1 ;;
+    --desprender) detach=1 ;;
+    -h|--help) usage ;;
+    baseline|units|cmd|s2idle) test="$1" ;;
+    *) usage 1 ;;
+  esac
+  shift
+done
+[[ -n "$test" ]] || usage 1
+[[ $EUID -eq 0 ]] || { echo "uke-power-ab: como root" >&2; exit 1; }
+
+if ((detach)); then
+  args=()
+  for a in "${orig[@]}"; do [[ $a == --desprender ]] || args+=("$a"); done
+  setsid nohup systemd-inhibit --what=sleep:idle:handle-lid-switch --who=uke-power-ab --why="medida A/B" \
+    "$0" "${args[@]}" > /dev/null 2>&1 < /dev/null &
+  echo "uke-power-ab: en marcha (pid $!); desenchufa en ${unplug} s"
+  exit 0
+fi
+
+bat=/sys/class/power_supply/qcom-battmgr-bat
+[[ -r $bat/current_now && -r $bat/voltage_now ]] || { echo "uke-power-ab: no hay $bat (¿qcom-battmgr?)" >&2; exit 1; }
+
+case "$test" in
+  s2idle)
+    ((ok_s2idle)) || { echo "uke-power-ab: s2idle bloqueado; ver la ayuda (--acepto-s2idle, con doble captura armada)" >&2; exit 1; }
+    command -v rtcwake >/dev/null && grep -qw s2idle /sys/power/mem_sleep \
+      || { echo "uke-power-ab: hace falta rtcwake y s2idle" >&2; exit 1; } ;;
+  units)
+    [[ -n "$units$user_units" ]] || { echo "uke-power-ab: units necesita --units o --user-units" >&2; exit 1; } ;;
+  cmd)
+    [[ -n "$cmd_a" && -n "$cmd_b" ]] || { echo "uke-power-ab: cmd necesita --a y --b" >&2; exit 1; } ;;
+esac
+
+[[ -z "$uname" ]] && uname=$(loginctl list-users --no-legend 2>/dev/null | awk '$2 != "root" {print $2; exit}')
+usys=() uusr=()
+for u in $units; do systemctl -q is-active "$u" && usys+=("$u"); done
+if [[ -n "$user_units" && -n "$uname" ]]; then
+  for u in $user_units; do
+    systemctl --user -M "$uname@.host" -q is-active "$u" 2>/dev/null && uusr+=("$u")
+  done
+fi
+units_start() {
+  ((${#usys[@]})) && systemctl start "${usys[@]}"
+  ((${#uusr[@]})) && systemctl --user -M "$uname@.host" start "${uusr[@]}"
+}
+units_stop() {
+  ((${#uusr[@]})) && systemctl --user -M "$uname@.host" stop "${uusr[@]}"
+  ((${#usys[@]})) && systemctl stop "${usys[@]}"
+}
+
+restore() {
+  [[ $test == units ]] && units_start > /dev/null 2>&1
+  [[ $test == cmd && -n $cmd_restore ]] && sh -c "$cmd_restore" > /dev/null 2>&1
+}
+trap 'restore; exit 1' TERM INT HUP
+trap restore EXIT
+
+set_cfg() { # A|B
+  case "$test" in
+    baseline|s2idle) : ;;
+    units) if [[ $1 == A ]]; then units_stop; else units_start; fi > /dev/null 2>&1 ;;
+    cmd) if [[ $1 == A ]]; then sh -c "$cmd_a"; else sh -c "$cmd_b"; fi > /dev/null 2>&1 ;;
+  esac
+}
+
+out=/var/lib/uke-bateria/power-ab
+mkdir -p "$out"
+stamp=$(date +%Y%m%d-%H%M%S)
+csv="$out/$stamp-$test.csv" txt="$out/$stamp-$test.txt"
+
+{
+  echo "# uke-power-ab $test: fase ${phase}s asentar ${settle}s rondas $rounds desenchufar ${unplug}s"
+  echo "# kernel $(uname -r); batería $bat"
+  [[ $test == units ]] && echo "# units: ${usys[*]}; user units ($uname): ${uusr[*]}"
+  [[ $test == cmd ]] && echo "# A: $cmd_a | B: $cmd_b | restaurar: $cmd_restore"
+  echo "time,phase,voltage_uv,current_ua,charge_counter_uah"
+} > "$csv"
+
+sleep "$unplug"
+if grep -qsx 1 /sys/class/power_supply/*/online; then
+  echo "# aviso: una fuente dice online=1 al empezar (¿cable puesto?)" >> "$csv"
+fi
+
+sample() { # FASE
+  printf '%s,%s,%s,%s,%s\n' "$(date +%s)" "$1" \
+    "$(cat "$bat/voltage_now")" "$(cat "$bat/current_now")" \
+    "$(cat "$bat/charge_counter" 2>/dev/null || echo)" >> "$csv"
+}
+
+freeze_phase() { # una fase B de s2idle: congelada hasta que acabe la fase
+  local t0 left
+  t0=$(date +%s)
+  sample B-freeze
+  sync
+  while left=$(( phase - ($(date +%s) - t0) )); (( left > 5 )); do
+    rtcwake -m freeze -s "$left" > /dev/null 2>&1 || { echo "# rtcwake falló a las $(date +%s)" >> "$csv"; sleep 1; }
+  done
+  sample B-end
+}
+
+for ((r = 1; r <= rounds; r++)); do
+  for p in A B; do
+    set_cfg "$p"
+    if [[ $test == s2idle && $p == B ]]; then freeze_phase; sync; continue; fi
+    t0=$(date +%s)
+    while (( $(date +%s) - t0 < phase )); do
+      t=$(( $(date +%s) - t0 ))
+      tag=$p
+      (( t < settle )) && tag="${p}-settle"
+      sample "$tag"
+      sleep 1
+    done
+    sync
+  done
+done
+
+restore
+trap - EXIT
+
+# Resumen: corriente y potencia media por fase. Descarga = corriente negativa.
+awk -F, -v test="$test" '
+  /^#/ || $1 == "time" { next }
+  $2 == "A" || $2 == "B" {
+    n[$2]++; i[$2] += $4; pw[$2] += ($3 / 1e6) * ($4 / 1e6)
+  }
+  END {
+    printf "prueba %s\n", test
+    for (p in n)
+      printf "%s: %d muestras, corriente media %.1f mA, potencia media %.0f mW\n",
+        p, n[p], i[p] / n[p] / 1000, pw[p] / n[p] * 1000
+    if (n["A"] && n["B"])
+      printf "B - A: %+.1f mA, %+.0f mW (positivo = B gasta menos)\n",
+        (i["B"] / n["B"] - i["A"] / n["A"]) / 1000,
+        (pw["B"] / n["B"] - pw["A"] / n["A"]) * 1000
+  }' "$csv" > "$txt"
+# Desde el contador de carga (columna 5): va a saltos gruesos (10 mAh visto el 31-oct), solo vale con fases de 10 min o más.
+awk -F, '
+  /^#/ || $1 == "time" || $5 == "" { next }
+  $2 == "A" || $2 == "B" { p = $2; if (p != cur) { if (cur != "") { q[cur] += q0 - q1; t[cur] += t1 - t0 } cur = p; t0 = $1; q0 = $5 } t1 = $1; q1 = $5; next }
+  { if (cur != "") { q[cur] += q0 - q1; t[cur] += t1 - t0; cur = "" } }
+  $2 == "B-freeze" { b0t = $1; b0q = $5 }
+  $2 == "B-end" { q["B"] += b0q - $5; t["B"] += $1 - b0t }
+  END {
+    if (cur != "") { q[cur] += q0 - q1; t[cur] += t1 - t0 }
+    for (p in t) if (t[p]) printf "%s (contador de carga): %.1f mAh en %d s, media %.1f mA\n", p, q[p] / 1000, t[p], q[p] / t[p] * 3.6
+  }' "$csv" >> "$txt"
+sync

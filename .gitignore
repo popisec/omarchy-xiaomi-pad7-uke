@@ -1,0 +1,125 @@
+# Artefactos grandes o derivados: fuera de git, referenciados por sha256 en
+# build/gates/SHA-BUENOS.txt. Git lleva el CÓDIGO y los INFORMES.
+build/rootfs/staging/
+build/rootfs/dl/
+build/rootfs/pkgs/
+build/rootfs/arch-rootfs.img
+build/rootfs/arch-rootfs.img.gz
+build/rootfs/*.img
+build/rootfs/*.gz
+build/bootimg/boot-arch-uke.img
+build/bootimg/initramfs-arch-uke.cpio.gz
+build/rootfs/uke-arch-root
+*.swp
+*~
+build/rootfs/*.pub
+# Artefactos de makepkg (pkg/, src/, paquetes construidos): reproducibles
+# con `makepkg` desde el PKGBUILD + blobs. Fuera de git.
+build/pkg/*/pkg/
+build/pkg/*/src/
+build/pkg/*/*.pkg.tar.zst
+# Backups e imagenes de boot leidas o reempaquetadas (96-100 MB cada una):
+# DERIVADOS, fuera de git. Se regeneran con los scripts de build/gates/
+# (ver build/gates/POR-QUE-FUERA-DE-GIT.md); el sha manda, no el fichero.
+build/backup-par-bueno/
+build/bootimg/*.img
+# Arbol de build del kernel (salida de make, GBs): derivado, fuera de git.
+# Se recompila con build/gates/build-pokes.sh. Nunca ha estado en el indice.
+capas/0-kernel/pokes/*/**
+# ...salvo los scripts y fuentes de las recetas (pequeños, versionados a mano)
+!capas/0-kernel/pokes/*/
+!capas/0-kernel/pokes/senemos-7.2.9/dt/
+!capas/0-kernel/pokes/**/*.sh
+!capas/0-kernel/pokes/**/*.py
+!capas/0-kernel/pokes/**/*.dtso
+!capas/0-kernel/pokes/senemos-build/config-senemos-ouke3
+# Logs de build (salida de compilador, crecen con cada build): derivados,
+# fuera de git. El registro curado va en build/gates/, el ledger y NOTAS.
+archivo/logs/
+# BCB limpio de 8192 B: derivado (se regenera con build/gates/bcb-clean-8192.py),
+# fuera de git. El sha manda y esta en build/gates/DECISION-misc-BCB.md.
+build/gates/misc-zeros-8192.img
+# Caché de .db de ALARM para stage-p2-ctrl.py (10+ MB, re-descargable con --download)
+build/pkg/staging-p2-ctrl/*.db
+
+# Evidencia cruda (DTs reconstruidos, consolas, configs): grande, regenerable desde
+# los artefactos citados; el sha manda en build/gates/SHA-EVIDENCIA-28SEP.txt
+archivo/evidencia/
+# Binarios .ko derivados (recompilables con build/gates/compilar-panel-o82.sh): sha en el informe
+build/pkg/*/*.ko
+__pycache__/
+# Cache de las .db de pacman (10 MB cada una) y los .pkg (60 MB) del staging
+# de P2-ctrl: se regeneran con build/gates/stage-p2-ctrl.py --download
+build/pkg/staging-p2-ctrl/
+
+# RE del vendor (F1-F3): C decompilado de Ghidra, 19 MB. Derivado y reproducible:
+#   build/tools/ghidra/ExportAllDecompiled.java sobre el proyecto ~/trabajo/uke-msm_drm
+android/vendor-re/decomp/
+
+# 17-oct: blobs del vendor regenerables (sha256 en sus README/SHA*.txt, que SI van en git)
+android/dt-full-uke-android/
+android/vendor-static-display-20261017/configs/
+android/vendor-static-display-20261017/configs.tar
+android/vendor-static-display-20261017/modules/*.ko
+docs/informes/reverse-ingenieria/RE-NOCTURNO-20261017/artifacts/wifi/amss-kiwi-tabletProbe.bin
+
+# capturas de capas/3-escritorio/shell/omarchy (deploy.sh shot)
+capas/3-escritorio/shell/omarchy/out/
+# Registro y calibracion de sensores sacados de Android (ficheros del fabricante y del aparato): fuera de git.
+android/sensores-*/
+# Configs del fabricante sacadas de Android (termica, camara, WiFi): fuera de git.
+android/vendor-cfg-*/
+# Binarios y firmware del fabricante (Qualcomm/Xiaomi/Novatek): NO se versionan (regla del proyecto; 20-oct-2026).
+# Copia con sha256 en ~/backups/uke-vendor-blobs-20261020/ (fuera del repo). Siguen en el historial anterior a este commit:
+# NO publicar este repo tal cual sin reescribir el historial.
+android/*.bin
+android/*.mbn
+android/*.elf
+android/vendor-modules-*/
+android/flash-b/*.img
+android/lapiz-*/binarios/*
+!android/lapiz-*/binarios/SHA256.txt
+build/gates/lib/firmware/
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/**/*.ko
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/**/*.so
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/wifi/*.bin
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/wifi/*.elf
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/wifi/*.mdt
+docs/informes/reverse-ingenieria/RE-NOCTURNO-*/artifacts/wifi/*.b0[0-9]
+build/pkg/uke-fw-radio/*.mdt
+build/pkg/uke-fw-radio/*.mbn
+build/pkg/uke-fw-radio/*.bin
+build/pkg/uke-fw-radio/*.b[0-9][0-9]
+build/pkg/uke-gpu-firmware/*.bin
+build/pkg/uke-gpu-firmware/*.mbn
+capas/2-sistema/red/wifi/root/usr/lib/firmware/
+capas/0-kernel/carga-adsp/firmware/*.mdt
+capas/0-kernel/carga-adsp/firmware/*.b[0-9][0-9]
+# Firmware de amplificadores FourSemi (.fsm) y copias de /etc de la tablet (contienen claves SSH de host y /etc/shadow):
+# nunca en git (21-oct-2026). Copias en ~/backups/uke-vendor-blobs-20261020/.
+*.fsm
+build/backup/tablet-*/etc-*.tar*
+capas/2-sistema/multimedia/camaras/out/good-*.raw
+out-ciclo14/*.ko
+out-ciclo14/*.dtbo
+out-ciclo14/merged.dtb
+capas/2-sistema/multimedia/camaras/out/b14-*.raw
+capas/2-sistema/multimedia/camaras/out/b15-*.raw
+
+# productos de compilacion del modulo de la funda (se rehacen con capas/2-sistema/energia/tapa/build.sh)
+capas/2-sistema/energia/tapa/module/*.o
+capas/2-sistema/energia/tapa/module/.*.cmd
+
+# modulo A1 compilado (se rehace; el de la tablet esta en /root)
+capas/2-sistema/energia/bateria/suspension-profunda/out/
+# System.map de los k52 (66 MB, quedan en disco sin versionar)
+capas/0-kernel/configs-k52/*.System.map.gz
+
+# datos traidos de la tablet por herramientas/registro/deploy.sh traer (no se versionan)
+archivo/registro/
+archivo/sonda/
+archivo/consola/
+
+# Hashes de contraseñas de la imagen base: nunca se publican
+build/rootfs/etc-base/etc/shadow
+build/rootfs/etc-base/etc/gshadow

@@ -1,0 +1,67 @@
+# uke: adaptado de derekross/omarchy-mobile (MIT), packages/omamobile-omarchy/patches, 0018.
+# Menu: swipe right on the card to go back. Below the top level, going up was
+# Backspace, Left, the mouse's back/right button or the header's back button
+# (upstream since 4.5); a swipe right on the card now does the same: the card
+# follows the finger at half speed and goes back once the finger has
+# travelled a quarter of its width (at least 64 px) or flicks. The drag
+# starts only past a threshold and only sideways, and not while the list
+# scrolls, so taps still pick rows and vertical scrolling is untouched.
+# Neither shows nor acts at the top level, in dmenu mode or while the
+# uninstall question is open.
+#
+# uke 5-dic-2026: contra Omarchy 4.6.0-1. El botón de atrás de la cabecera de omarchy-mobile se quita
+# (Omarchy ya trae uno, PanelActionButton backButton); queda solo el deslizamiento. El puente
+# bridge-4.0.6-menu-primer-fotograma se retira: el menú es ya un OverlayWindow (parches/retirados/).
+--- i/shell/plugins/menu/Menu.qml
++++ w/shell/plugins/menu/Menu.qml
+@@ -1522,6 +1522,50 @@
+         }
+       }
+ 
++      // Touch back: a swipe right on the card goes up a level, as Backspace
++      // and the header's back button do. Only sideways movement past the
++      // threshold starts it, so a tap still picks a row, and a list that is
++      // scrolling keeps the finger.
++      readonly property bool canGoBack: root.activeMenu !== "root" && !root.dmenuActive && !root.deleteConfirmOpen
++      property real swipeOffset: 0
++      property real swipeVelocity: 0
++      transform: Translate { x: card.swipeOffset }
++
++      DragHandler {
++        id: backSwipe
++        target: null
++        yAxis.enabled: false
++        dragThreshold: Style.space(12)
++        enabled: card.canGoBack && !resultList.moving
++        onActiveChanged: {
++          if (active) {
++            backSwipeSettle.stop()
++            card.swipeVelocity = 0
++            return
++          }
++          // The finger's travel (the card follows at half speed).
++          var distance = card.swipeOffset * 2
++          var flung = card.swipeVelocity >= Style.space(900) && distance >= Style.space(24)
++          if (distance >= Math.max(Style.space(64), card.width * 0.25) || flung) root.goBack()
++          backSwipeSettle.restart()
++        }
++        onActiveTranslationChanged: {
++          if (!active) return
++          // The card follows the finger at half speed, and only rightwards.
++          card.swipeOffset = Math.max(0, activeTranslation.x) / 2
++          card.swipeVelocity = centroid.velocity.x
++        }
++      }
++
++      NumberAnimation {
++        id: backSwipeSettle
++        target: card
++        property: "swipeOffset"
++        to: 0
++        duration: 160
++        easing.type: Easing.OutCubic
++      }
++
+       Item {
+         id: keyCatcher
+         anchors.fill: parent

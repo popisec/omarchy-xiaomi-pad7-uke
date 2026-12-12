@@ -1,0 +1,12 @@
+{
+ "id": "niebla",
+ "titulo": "Niebla",
+ "c": "niebla-c.png",
+ "c2": null,
+ "tira": "niebla-tira.png",
+ "cambio": "Pocos jirones grandes y sueltos que flotan sobre el agua, cada uno en cuatro capas: un velo gris-azul en el borde, bruma, un corazón blanco y, en lo más espeso, vetas de luz cálida del primer sol. Lo que queda debajo se apaga poco a poco: el rojo del koi pasa a rosa y el nenúfar a verde salvia.",
+ "porque": "A era un damero blanco que tapaba a golpes; B solo aclaraba el agua y no velaba nada. En C se reconoce niebla a la primera: tiene forma (cola deshilachada, hebras), se ve a través de ella, y el contraste entre el borde frío y el corazón cálido da luz de mañana. El tramado solo une tonos parecidos, así que se lee como difuminado.",
+ "riesgo": "Es más presente que B: cuando un jirón pasa justo por encima de un pez blanco, el pez casi desaparece unos segundos (solo asoman sus manchas rosadas). Si molesta, se baja lo que tapa el corazón o se ponen menos jirones.",
+ "animacion": "Cada jirón deriva con el viento a saltos de 1 píxel (uno cada 1–2 s) y a su propio ritmo; sus hebras se adelantan un poco, así el borde se deshace y se rehace sin parpadear. Al amanecer la luz es melocotón y hacia las 10 h los jirones adelgazan hasta quedarse en hilos y desaparecen. Tira: arriba, 4 pasos de deriva (cada 8 s); abajo, del amanecer a cuando se levanta.",
+ "shader": "Es la última pasada sobre el color ya pintado: para 4–5 jirones se calcula un «espesor» con tres elipses alargadas y un ruido de hash estirado, y según el escalón se mezcla con uno de cuatro colores fijos; el tramado Bayer va en coordenadas de pantalla y nunca depende del tiempo. Sin texturas."
+}

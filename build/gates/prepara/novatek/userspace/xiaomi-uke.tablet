@@ -1,0 +1,31 @@
+# xiaomi-uke.tablet — BORRADOR, NO INSTALAR AÚN (ver aviso abajo).
+#
+# Estado REAL con libwacom 2.20.0-1 (ALARM), verificado en el binario/paquete:
+#   - bus_from_str() solo conoce: usb, serial, bluetooth, i2c. "spi" -> UNKNOWN.
+#   - match_from_string() exige bus|vid|pid (3 campos). Un nombre a pelo NO es
+#     un match válido; el único sin tuberías es el literal "generic".
+#   - libwacom-update-db.py (el que genera 65/66-libwacom.hwdb) solo emite
+#     entradas para usb y bluetooth (dict bustypes); i2c/spi/nombre se saltan.
+#   - El nodo del lápiz es VIRTUAL (Bus=001c SPI, Vendor=0000 Product=0000,
+#     sin ID_BUS en udev) => la búsqueda de libwacom cae en el sentinel
+#     "generic" (bus UNKNOWN, 0:0) que YA EXISTE en /usr/share/libwacom/
+#     generic.tablet (Stylus=true, IntegratedIn=Display;System).
+# Conclusión: NO hace falta (ni se puede) escribir una entrada específica hoy;
+# el táctil/lápiz funcionan por evdev->libinput->Hyprland tablet-v2->app, sin
+# libwacom. Este fichero queda como borrador para el día que libwacom añada el
+# bus spi (3 líneas: bus_from_str + WBUSTYPE_SPI en libwacom.h + bustypes del
+# generador hwdb) o si se parchea el paquete.
+#
+# Si se instala a pesar de todo: /etc/libwacom/xiaomi-uke.tablet (tiene
+# precedencia sobre /usr/share/libwacom/) — pero no matcheará.
+
+[Device]
+Name=Novatek NT36532 Pen (Xiaomi Focus Pen M80p)
+DeviceMatch=spi|0000|0000
+IntegratedIn=Display;System;
+Stylus=true
+Touch=false
+
+[Features]
+Reversible=false
+Stylus=true

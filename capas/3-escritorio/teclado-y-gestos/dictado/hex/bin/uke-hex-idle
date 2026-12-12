@@ -1,0 +1,16 @@
+#!/bin/bash
+# uke-hex-idle — para hex.service si lleva 5 min sin dictado (lo llama hex-idle.timer).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1001}"
+export HOME="${HOME:-/home/omarchy}"
+HEX="$HOME/.local/bin/hex"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/hex-last-use"
+systemctl --user is-active --quiet hex.service || exit 0
+st=$("$HEX" status --json 2>/dev/null | jq -r '.capture.state // "idle"' 2>/dev/null || echo idle)
+[ "$st" = "idle" ] || exit 0
+if [ ! -s "$STATE" ]; then date +%s > "$STATE"; exit 0; fi
+last=$(cat "$STATE" 2>/dev/null || echo 0)
+now=$(date +%s)
+if [ $((now - last)) -ge 300 ]; then
+    systemctl --user stop hex.service || true
+    rm -f "$STATE"
+fi

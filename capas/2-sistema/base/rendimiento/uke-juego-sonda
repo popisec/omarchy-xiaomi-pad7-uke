@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""uke-juego-sonda — sonda de rendimiento de la uke cuando corre un juego de Proton.
+
+Espera a que aparezca un proceso del prefijo de Proton (cmdline con
+`steamapps/compatdata`), y mientras dura el juego escribe una muestra cada 5 s
+(1 s los primeros 120 s, para coger la rampa) en /var/log/uke-perf/juego-*.csv.
+Al desaparecer el juego 30 s despues, cierra el fichero y vuelve a esperar.
+
+Coste en reposo: ~1 vistazo a /proc cada 2 s, <0,05 % de un nucleo.
+No cambia nada del sistema: solo lee.
+
+Instalado por la sesion «rendimiento-20261110». Quitar:
+    systemctl disable --now uke-juego-sonda && rm /etc/systemd/system/uke-juego-sonda.service /usr/local/bin/uke-juego-sonda
+
+Columnas (todas las cifras en KiB salvo lo indicado):
+  ts, carga1, cpu_pct {us,sy,wa,id}, psi_mem {avg10,avg60,avg300}, psi_cpu_full10, psi_io_full10,
+  mem_avail, mem_free, cached, shmem, committed, swap_usado, zram_data, zram_compr, zram_mem,
+  shm_dev, tmp, gpu_mhz, tmax_c, juego_pss, juego_hilos,
+  cpu% de {juego, steamwebhelper, steam, quickshell, Hyprland, Xwayland, resto},
+  rss de {steamwebhelper, steam, quickshell, Hyprland}, top3_pss
+"""
+import os, sys, time, glob, csv, re, signal, datetime
+
+BASE = "/var/log/uke-perf"
+# Un juego de Proton = proceso del usuario de la sesion (uid 1001) cuyo cmdline apunta a
+# steamapps/compatdata/<appid>/. Se exige el uid para no confundir con shells de root (un `ssh`
+# que mencione esa ruta se contaba como juego) y se descartan interpretes de shell.
+# Dos patrones: el envoltorio de Steam es inequivoco (raiz aunque el proceso se llame python3/bash),
+# y la ruta del prefijo es la prueba debil (solo vale si el proceso no es un interprete de shell).
+ROOT_FUERTE = re.compile(r"SteamLaunch AppId=\d+")
+JUEGO = re.compile(r"steamapps/compatdata/\d+")
+UID_SESION = 1001
+NO_JUEGO = {"bash", "sh", "dash", "zsh", "grep", "ps", "timeout", "sleep", "python3", "journalctl"}
+PERIODO = 5.0          # s entre muestras en regimen
+PERIODO_RAMPA = 1.0    # s entre muestras los primeros 120 s
+DURACION_MAX = 3600    # s; una sesion de juego mas larga se corta y continua en otro fichero
+MAX_FICHEROS = 12
+NCPU = os.cpu_count() or 8
+# Modo presion: si el PSI de memoria o el swap pasan de aqui, se muestrea cada segundo y se
+# leen los desgloses caros (dma-buf, Pss_Shmem por proceso). Es el estado que cuelga la tablet.
+PRESION_PSI = 15.0
+PRESION_SWAP_KB = 2560 * 1024
+COLS = ("ts,hora,carga1,cpu_us,cpu_sy,cpu_wa,cpu_id,psi_mem10,psi_mem60,psi_mem300,"
+        "psi_cpu_full10,psi_io_full10,mem_avail,mem_free,cached,shmem,committed,swap_usado,"
+        "zram_data,zram_compr,zram_mem,shm_dev,tmp,gpu_mhz,tmax_c,juego_pss,juego_hilos,"
+        "pcpu_juego,pcpu_steamweb,pcpu_steam,pcpu_quickshell,pcpu_hyprland,pcpu_xwayland,pcpu_resto,"
+        "rss_steamweb,rss_steam,rss_quickshell,rss_hyprland,top3_pss,"
+        "juego_rss,juego_procs,juego_top,"
+        "anon_pages,shmem_gap,dma_buf_mb,top_shmem").split(",")
+
+parar = False
+
+def _sig(_s, _f):
+    global parar
+    parar = True
+
+def leer(path, defecto=""):
+    try:
+        with open(path, "rb") as f:
+            return f.read().decode("utf-8", "replace").strip()
+    except OSError:
+        return defecto
+
+def kbytes(path):
+    try:
+        with open(path, "rb") as f:
+            return int(f.readline().split()[0])
+    except (OSError, ValueError):
+        return -1
+
+def stats_cpu():
+    """/proc/stat -> (us, sy, wa, id) acumulados (jiffies) para sacar porcentajes por diferencia.
+    us = user+nice, sy = system+irq+softirq, wa = iowait, id = idle."""
+    try:
+        with open("/proc/stat", "rb") as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+        while len(v) < 8:
+            v.append(0)
+        us = v[0] + v[1]
+        sy = v[2] + v[5] + v[6]
+        wa = v[4]
+        id = v[3]
+        return us, sy, wa, id
+    except (OSError, ValueError, IndexError):
+        return 0, 0, 0, 0
+
+def _psi_lineas(recurso):
+    """-> {'some': {'avg10': f, ...}, 'full': {...}} ya decodificado a str."""
+    salida = {}
+    try:
+        with open("/proc/pressure/" + recurso, "r", encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                partes = ln.split()
+                if not partes:
+                    continue
+                salida[partes[0]] = {k: float(v) for k, v in (p.split("=") for p in partes[1:])}
+    except (OSError, ValueError):
+        return {}
+    return salida
+
+def psi(recurso):
+    """-> (some avg10, full avg10)"""
+    d = _psi_lineas(recurso)
+    return (d.get("some", {}).get("avg10", 0.0), d.get("full", {}).get("avg10", 0.0))
+
+def psi_col(recurso, campo):
+    return _psi_lineas(recurso).get("some", {}).get(campo, 0.0)
+
+def proc_tabla():
+    """Un recorrido de /proc -> {pid: dict(comm, ppid, hilos, rss, ticks, cpu, uid, juego, cmd)}.
+
+    `juego` marca el ARBOL del juego, no solo la raiz: Steam arranca el juego bajo un envoltorio
+    (`SteamLaunch AppId=2057760 ...`) y el prefijo de Proton NO aparece en el cmdline de los hijos
+    (wine64-preloader, el .exe, FEX), asi que marcar por cmdline se dejaba fuera el 99 % del coste.
+    Se coge la raiz y TODOS sus descendientes, mas los procesos sueltos del usuario que lleven
+    STEAM_COMPAT_DATA_PATH en el entorno (wineserver y compania a veces se reparentan a init).
+    """
+    tabla = {}
+    hijos = {}
+    for d in glob.glob("/proc/[0-9]*"):
+        pid = int(d.rsplit("/", 1)[1])
+        try:
+            with open(d + "/stat", "rb") as f:
+                crudo = f.read()
+        except OSError:
+            continue
+        try:
+            ls = crudo.index(b"(")
+            rs = crudo.rindex(b")")
+            comm = crudo[ls + 1:rs].decode("utf-8", "replace")
+            campos = crudo[rs + 2:].split()
+            ppid = int(campos[1])
+            hilos = int(campos[17])
+            ticks = int(campos[11]) + int(campos[12])
+            cpu = int(campos[36])          # campo 39 de /proc/PID/stat: CPU actual del hilo principal
+        except (ValueError, IndexError):
+            continue
+        try:
+            with open(d + "/statm", "rb") as f:
+                rss = int(f.read().split()[1]) * 4   # paginas de 4 KiB
+        except (OSError, ValueError, IndexError):
+            rss = 0
+        try:
+            uid = os.stat(d).st_uid
+        except OSError:
+            continue
+        cmd = ""
+        if uid == UID_SESION:          # solo miramos cmdline del usuario de la sesion
+            try:
+                with open(d + "/cmdline", "rb") as f:
+                    cmd = f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+            except OSError:
+                cmd = ""
+        tabla[pid] = {"comm": comm, "ppid": ppid, "hilos": hilos, "rss": rss,
+                      "ticks": ticks, "cpu": cpu, "uid": uid, "cmd": cmd, "juego": False}
+        hijos.setdefault(ppid, []).append(pid)
+    # raices: el envoltorio de Steam o un cmdline con el prefijo de Proton
+    raices = [pid for pid, p in tabla.items()
+              if p["uid"] == UID_SESION
+              and (ROOT_FUERTE.search(p["cmd"])
+                   or (p["comm"] not in NO_JUEGO and JUEGO.search(p["cmd"])))]
+    # cierre por descendencia
+    juego = set()
+    pila = list(raices)
+    while pila:
+        pid = pila.pop()
+        if pid in juego:
+            continue
+        juego.add(pid)
+        pila.extend(hijos.get(pid, ()))
+    # huerfanos: proceso del usuario con el prefijo de Proton en el entorno
+    for pid, p in tabla.items():
+        if pid in juego or p["uid"] != UID_SESION or p["comm"] in NO_JUEGO:
+            continue
+        try:
+            with open("/proc/%d/environ" % pid, "rb") as f:
+                env = f.read()
+        except OSError:
+            continue
+        if b"STEAM_COMPAT_DATA_PATH=" in env or b"STEAM_COMPAT_APP_ID=" in env:
+            juego.add(pid)
+    for pid in juego:
+        tabla[pid]["juego"] = True
+    return tabla
+
+def tmpfs_kb():
+    """Suma de /dev/shm + /tmp + /run (tmpfs de sistema)."""
+    return sum(fs_usado(m) for m in ("/dev/shm", "/tmp", "/run"))
+
+def dma_buf_kb():
+    """Tamano total de los dma-buf exportados (nombre y quien los tiene, en debugfs)."""
+    tot = 0
+    try:
+        with open("/sys/kernel/debug/dma_buf/bufinfo", "r", encoding="utf-8", errors="replace") as f:
+            for ln in f:
+                if ln[:1].isdigit():
+                    try:
+                        tot += int(ln.split("\t", 1)[0])
+                    except ValueError:
+                        pass
+    except OSError:
+        return -1
+    return tot // 1024
+
+def top_shmem(n=3):
+    """Los n procesos con mas Pss_Shmem: 'comm:MiB'. Es el unico sitio donde se ve quien
+    tiene memoria de tipo shmem (memfd, tmpfs o GEM del driver GPU)."""
+    filas = []
+    for d in glob.glob("/proc/[0-9]*"):
+        try:
+            with open(d + "/smaps_rollup", "rb") as f:
+                for ln in f:
+                    if ln.startswith(b"Pss_Shmem:"):
+                        v = int(ln.split()[1])
+                        if v > 20480:      # >20 MiB, para no listar ruido
+                            filas.append((v, leer(d + "/comm", "?")))
+                        break
+        except (OSError, ValueError):
+            continue
+    filas.sort(reverse=True)
+    return " ".join("%s:%d" % (c.replace(" ", "_").replace(",", "_")[:18], v // 1024)
+                    for v, c in filas[:n])
+
+def pss(pid):
+    try:
+        with open("/proc/%d/smaps_rollup" % pid, "rb") as f:
+            for ln in f:
+                if ln.startswith(b"Pss:"):
+                    return int(ln.split()[1])
+    except OSError:
+        pass
+    return -1
+
+def gpu_mhz():
+    v = leer("/sys/class/devfreq/3d00000.qcom,kgsl-3d0/cur_freq", "0")
+    try:
+        return int(v) // 1000000
+    except ValueError:
+        return -1
+
+def tmax():
+    m = None
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        v = leer(z + "/temp")
+        try:
+            t = int(v)
+        except ValueError:
+            continue
+        if m is None or t > m:
+            m = t
+    return round((m or 0) / 1000.0, 1)
+
+def fs_usado(montaje):
+    try:
+        s = os.statvfs(montaje)
+        return (s.f_blocks - s.f_bfree) * s.f_frsize // 1024
+    except OSError:
+        return -1
+
+def zram_mm():
+    try:
+        with open("/sys/block/zram0/mm_stat", "rb") as f:
+            v = [int(x) for x in f.read().split()]
+        return v[0] // 1024, v[1] // 1024, v[2] // 1024   # data, compr, mem_used
+    except (OSError, ValueError, IndexError):
+        return -1, -1, -1
+
+def hay_juego(tabla):
+    return any(p["juego"] for p in tabla.values())
+
+def nuevo_fichero():
+    os.makedirs(BASE, exist_ok=True)
+    nombre = os.path.join(BASE, "juego-" + datetime.datetime.now().strftime("%Y%m%d-%H%M") + ".csv")
+    f = open(nombre, "w", buffering=1)
+    f.write(",".join(COLS) + "\n")
+    # deja solo los MAX_FICHEROS mas recientes
+    viejos = sorted(glob.glob(os.path.join(BASE, "juego-*.csv")))
+    for v in viejos[:-MAX_FICHEROS]:
+        try:
+            os.unlink(v)
+        except OSError:
+            pass
+    return f, nombre
+
+def principal():
+    signal.signal(signal.SIGTERM, _sig)
+    signal.signal(signal.SIGINT, _sig)
+    prev_tabla = {}
+    prev_cpu = None
+    f = None
+    nombre = None
+    cache_dma = -1
+    cache_top = ""
+    n_muestra = 0
+    t0 = 0.0
+    visto = 0.0
+    while not parar:
+        swap_kb = -1
+        tabla = proc_tabla()
+        ahora = time.time()
+        juego = hay_juego(tabla)
+        if juego:
+            visto = ahora
+            # si alguien borro el CSV mientras lo teniamos abierto (p. ej. una limpieza de /var/log),
+            # el fd sigue escribiendo a un inodo sin nombre y la captura se perderia: se reabre.
+            if f is not None:
+                try:
+                    if os.fstat(f.fileno()).st_nlink == 0:
+                        f.close()
+                        f, nombre = nuevo_fichero()
+                        t0 = ahora
+                        print("uke-juego-sonda: el CSV habia sido borrado; reabro %s" % nombre, flush=True)
+                except OSError:
+                    pass
+            if f is None:
+                f, nombre = nuevo_fichero()
+                t0 = ahora
+                print("uke-juego-sonda: juego detectado, escribiendo %s" % nombre, flush=True)
+            try:
+                with open("/proc/swaps", "rb") as sf:
+                    sf.readline()
+                    swap_kb = int(sf.readline().split()[3])
+            except (OSError, ValueError, IndexError):
+                swap_kb = -1
+            n_muestra = n_muestra + 1
+            # ---- diferencias de CPU (jiffies -> % de los 8 nucleos)
+            ahora_stats = stats_cpu()
+            if prev_cpu is None:
+                prev_cpu = ahora_stats
+            d = [max(a - b, 0) for a, b in zip(ahora_stats, prev_cpu)]
+            dt = max(sum(d), 1)
+            cpu_us = round(100.0 * d[0] / dt, 1)
+            cpu_sy = round(100.0 * d[1] / dt, 1)
+            cpu_wa = round(100.0 * d[2] / dt, 1)
+            cpu_id = round(100.0 * d[3] / dt, 1)
+            pcpu = {}
+            for grupo, cond in (
+                    ("juego", lambda p: p["juego"]),
+                    ("steamweb", lambda p: p["comm"] == "steamwebhelper"),
+                    ("steam", lambda p: p["comm"] == "steam"),
+                    ("quickshell", lambda p: p["comm"] == "quickshell"),
+                    ("hyprland", lambda p: p["comm"] == "Hyprland"),
+                    ("xwayland", lambda p: p["comm"] == "Xwayland")):
+                d = 0
+                for pid, p in tabla.items():
+                    if cond(p):
+                        q = prev_tabla.get(pid)
+                        if q:
+                            d += max(p["ticks"] - q["ticks"], 0)
+                pcpu[grupo] = round(100.0 * d / dt * NCPU, 1)
+            pcpu["resto"] = max(0.0, round((cpu_us + cpu_sy + cpu_wa) * NCPU - sum(pcpu.values()), 1))
+            # ---- desglose de memoria: lo que NO es tmpfs ni dma-buf es shmem del driver
+            mi = {}
+            try:
+                with open("/proc/meminfo", "rb") as mf:
+                    for ln in mf:
+                        q = ln.split()
+                        mi[q[0].rstrip(b":").decode()] = int(q[1])
+            except (OSError, ValueError, IndexError):
+                pass
+            caro = (psi_col("memory", "avg10") > PRESION_PSI) or (swap_kb > PRESION_SWAP_KB) or (n_muestra % 5 == 0)
+            if caro:
+                dma_kb = dma_buf_kb()
+                top_sh = top_shmem()
+                cache_dma, cache_top = dma_kb, top_sh
+            else:
+                dma_kb, top_sh = cache_dma, cache_top
+            tmpfs = tmpfs_kb()
+            shmem_gap = mi.get("Shmem", -1) - tmpfs - max(dma_kb, 0)
+            # ---- RSS agregado
+            rss = {}
+            for grupo, cond in (("steamweb", lambda p: p["comm"] == "steamwebhelper"),
+                                ("steam", lambda p: p["comm"] == "steam"),
+                                ("quickshell", lambda p: p["comm"] == "quickshell"),
+                                ("hyprland", lambda p: p["comm"] == "Hyprland")):
+                rss[grupo] = sum(p["rss"] for p in tabla.values() if cond(p))
+            jpids = [pid for pid, p in tabla.items() if p["juego"]]
+            juego_rss = sum(tabla[pid]["rss"] for pid in jpids)
+            juego_procs = len(jpids)
+            juego_hilos = sum(tabla[pid]["hilos"] for pid in jpids)
+            # PSS solo de los 60 mayores por RSS: smaps_rollup recorre todas las VMAs del proceso
+            grandes = sorted(jpids, key=lambda q: tabla[q]["rss"], reverse=True)[:60]
+            juego_pss = sum(max(pss(pid), 0) for pid in grandes)
+            # quien se come la CPU dentro del arbol y en que nucleo (util para hilos grandes)
+            deltas = []
+            for pid in jpids:
+                q = prev_tabla.get(pid)
+                if q:
+                    deltas.append((max(tabla[pid]["ticks"] - q["ticks"], 0), pid))
+            deltas.sort(reverse=True)
+            juego_top = " ".join("%s:%.0f%%:cpu%d" % (
+                re.sub(r"[ ,:]", "_", tabla[pid]["comm"])[:20],
+                100.0 * t / max(dt, 1) * NCPU, tabla[pid]["cpu"])
+                for t, pid in deltas[:3] if t > 0)
+            top = sorted(((p["rss"], p["comm"]) for p in tabla.values()), reverse=True)[:3]
+            zd, zc, zm = zram_mm()
+            fila = [
+                int(ahora), datetime.datetime.fromtimestamp(ahora).strftime("%H:%M:%S"),
+                leer("/proc/loadavg").split()[0],
+                cpu_us, cpu_sy, cpu_wa, cpu_id,
+                round(psi_col("memory", "avg10"), 2), round(psi_col("memory", "avg60"), 2),
+                round(psi_col("memory", "avg300"), 2),
+                round(psi("cpu")[1], 2), round(psi("io")[1], 2),
+                # 12..17 se rellenan abajo desde /proc/meminfo y /proc/swaps
+                0, 0, 0, 0, 0, 0,
+                zd, zc, zm,                     # 18..20 zram: datos, comprimido, RAM usada
+                fs_usado("/dev/shm"), fs_usado("/tmp"),   # 21, 22
+                gpu_mhz(), tmax(), juego_pss, juego_hilos,   # 23..26
+                pcpu["juego"], pcpu["steamweb"], pcpu["steam"], pcpu["quickshell"],
+                pcpu["hyprland"], pcpu["xwayland"], pcpu["resto"],
+                rss["steamweb"], rss["steam"], rss["quickshell"], rss["hyprland"],
+                " ".join("%s:%d" % (c, r) for r, c in top),
+                juego_rss, juego_procs, juego_top,
+                mi.get("AnonPages", -1), shmem_gap, dma_kb // 1024, top_sh,
+            ]
+            fila[12] = mi.get("MemAvailable", -1)
+            fila[13] = mi.get("MemFree", -1)
+            fila[14] = mi.get("Cached", -1)
+            fila[15] = mi.get("Shmem", -1)
+            fila[16] = mi.get("Committed_AS", -1)
+            fila[17] = swap_kb
+            if len(fila) != len(COLS):
+                raise SystemExit("uke-juego-sonda: fila de %d columnas, cabecera de %d"
+                                 % (len(fila), len(COLS)))
+            f.write(",".join(str(x) for x in fila) + "\n")
+            prev_cpu = ahora_stats
+            prev_tabla = tabla
+            if ahora - t0 > DURACION_MAX:
+                f.close()
+                f, nombre = nuevo_fichero()
+                t0 = ahora
+        else:
+            if f is not None and ahora - visto > 30:
+                f.close()
+                print("uke-juego-sonda: juego terminado, cerrado %s" % nombre, flush=True)
+                f = None
+            prev_tabla = tabla
+            prev_cpu = None
+            tabla = None
+        # ritmo: 1 s durante la rampa, 5 s en regimen, 2 s esperando
+        if f is None:
+            espera = 5.0
+        elif time.time() - t0 < 120:
+            espera = PERIODO_RAMPA
+        elif psi_col("memory", "avg10") > PRESION_PSI or swap_kb > PRESION_SWAP_KB:
+            espera = PERIODO_RAMPA      # en presion, cada segundo: es cuando se cuelga
+        else:
+            espera = PERIODO
+        fin = time.time() + espera
+        while not parar and time.time() < fin:
+            time.sleep(0.25)
+    if f is not None:
+        f.close()
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(principal())

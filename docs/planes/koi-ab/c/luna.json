@@ -1,0 +1,13 @@
+{
+ "id": "luna",
+ "titulo": "Luna (reflejo)",
+ "c": "luna-c.png",
+ "c2": null,
+ "tira": "luna-tira.png",
+ "extra": "luna-con-koi.png",
+ "cambio": "La luna deja de ser un disco pegado y pasa a ser su reflejo: un disco de 11 px con mares y volumen que una onda corta y desplaza, un camino de guiones de luz debajo y un halo azul que ilumina el agua y lo que pase cerca.",
+ "porque": "A era un damero y B una bola blanca con cuatro rayitas: ninguna parecía estar en el agua ni daba luz. C se reconoce a la primera (redonda arriba, rota abajo, con su camino de luz), usa cinco tonos de luna y cuatro de estela en vez de uno o tres, y es la primera que ilumina: el agua se aclara en tres anillos y el koi, el nenúfar y las piedras se vuelven más claros y fríos por el lado de la luna (luna-con-koi.png).",
+ "riesgo": "Es más grande (11 px en vez de 9) y con la estela y el halo es la protagonista de la noche. Muy cerca, la luz destiñe el rojo de los koi hacia rosa. El «canto» iluminado de la tercera viñeta de luna-con-koi.png es un extra opcional mío, fuera de la regla común de luz: si no gusta, se quita y queda la viñeta del centro.",
+ "animacion": "Cada 2 segundos una onda entra por el centro del disco y baja una fila cada medio segundo: lo corta, corre 1 px la mitad de abajo y sigue por la estela moviendo los guiones; medio segundo de cada dos la luna se recompone entera. Todo el reflejo se mece 1 px muy despacio; nada parpadea.",
+ "shader": "Un sprite de 11×11 con 5 colores y reglas por fila (fila de corte = paso/2 mod 4, corrimiento de 1 px bajo el corte, guiones cuya anchura y tono dependen solo de la fila). La luz es la función común iluminar() —una distancia, un Bayer y una mezcla por píxel— aplicada antes de pintar el disco; donde flota un nenúfar no se pinta reflejo."
+}

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.avisos",
+  "name": "Avisos (uke)",
+  "version": "0.2.1",
+  "author": "omarchy-uke",
+  "license": "MIT",
+  "description": "Centro de avisos táctil de la uke: servidor org.freedesktop.Notifications propio (deslizar para descartar, pulsación larga, respuesta en línea con el teclado en pantalla, progreso, imágenes, reglas por app). Sustituye a omarchy.notifications como clon: al activarlo se apaga el original y al desactivarlo vuelve. Escribe los mismos live/history/quiet.json, así que el panel y la barra de omamobile siguen funcionando.",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.notifications"
+  }
+}

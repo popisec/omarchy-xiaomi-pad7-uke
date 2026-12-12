@@ -1,0 +1,15 @@
+# Unidad de usuario (omarchy): ~/.config/systemd/user/uke-pen-mapper.service (27-oct-2026)
+# Zonas lapiz/dedo y botones del lapiz segun ~/.config/uke-pen.conf (ver deploy/lapiz/desktop/README.md §5).
+# Si se para, el demonio tactil vuelve solo al comportamiento de siempre a los 15 s (todo lapiz, botones de fabrica).
+[Unit]
+Description=uke: lapiz como dedo fuera de las apps de dibujo y botones de uke-pen.conf
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/bin/uke-pen-mapper
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

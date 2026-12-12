@@ -1,0 +1,6 @@
+[Unit]
+Description=Para Hex tras 5 min sin dictado
+
+[Service]
+Type=oneshot
+ExecStart=/home/omarchy/.local/bin/uke-hex-idle

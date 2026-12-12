@@ -1,0 +1,10 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): no AUR builds on the tablet (AGENTS.md,
+# reglas nuevas 6: a makepkg left it at 98% CPU). Build on the PC and install
+# by sha256. Adapted from derekross/omarchy-mobile (MIT).
+mapfile -t foreign < <(pacman -Qmq 2>/dev/null)
+(( ${#foreign[@]} )) || exit 0
+echo
+echo "AUR/locales: ${#foreign[@]} paquete(s) fuera de los repositorios, no se actualizan en la tablet: ${foreign[*]}"
+echo "  (compílalos en el PC y cópialos por sha256)"

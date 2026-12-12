@@ -1,0 +1,52 @@
+// BORRADOR — fragmento DTS para los 4 amplis FourSemi (uke / cliffs)
+// Estado: BORRADOR NO VERIFICADO (no compilado, sin esquemático; GPIOs/TLMM del DT Android 2026-10-17).
+// Base: artifacts/audio/dt-fs19xx-props.txt. Driver: no hay mainline para fs16xx/fs19xx
+// (fs210x.c solo cubre FS2104/FS2105S, compat foursemi,fs2105s). Requiere driver nuevo.
+// Notas:
+// - reg 0x34..0x37 = direcciones I2C 7 bit (DT Android las guarda como u32 0x34-0x37).
+// - irq-gpio flags 0x2008 y reset-gpio flags 0x0 copiados tal cual del DT Android.
+// - pinctrl: los 8 estados existen en TLMM Android (fs19xx_irq_{active,sleep}_{top,bottom}_{left,right});
+//   aquí se referencian por nombre; el mapeo phandle->nombre exacto queda pendiente.
+// - regulator "fsm_vddd": el vendor lo pide por nombre; en mainline habrá que identificar
+//   el rail real (PMIC) o declararlo como fijo si siempre está encendido.
+// - "fsm,re25-dft" y "spksw-gpio" no existen en el DT Android: se omiten (driver usa defaults).
+// - El bus I2C4 del SoC (geni @0x88c000) se referencia como &i2c4; AJUSTAR etiqueta al DTS mainline.
+// - Solo el primer amp (0x34) aparece como codec en el DAI link del machine driver
+//   ("fs16xx.4-0034", dai "fs16xx-aif"); el driver vendor sincroniza los 4 en cadena (ndev:4).
+
+&i2c4 {
+	status = "okay";
+
+	fs_amp_bl: smartpa@34 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x34>;
+		reset-gpios = <&tlmm 30 0x0>;
+		irq-gpios = <&tlmm 47 0x2008>;
+		/* pinctrl-0/1: fs19xx_irq_active_bottom_left / fs19xx_irq_sleep_bottom_left (pendiente confirmar) */
+		status = "okay";
+	};
+
+	fs_amp_br: smartpa@35 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x35>;
+		reset-gpios = <&tlmm 149 0x0>;
+		irq-gpios = <&tlmm 69 0x2008>;
+		status = "okay";
+	};
+
+	fs_amp_tl: smartpa@36 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x36>;
+		reset-gpios = <&tlmm 124 0x0>;
+		irq-gpios = <&tlmm 31 0x2008>;
+		status = "okay";
+	};
+
+	fs_amp_tr: smartpa@37 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x37>;
+		reset-gpios = <&tlmm 123 0x0>;
+		irq-gpios = <&tlmm 129 0x2008>;
+		status = "okay";
+	};
+};

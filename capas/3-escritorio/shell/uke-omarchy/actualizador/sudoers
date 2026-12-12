@@ -1,0 +1,6 @@
+# /etc/sudoers.d/uke-actualizador (paquete uke-omarchy) — el actualizador automático de la uke, sin contraseña.
+# Decisión del dueño (6-dic-2026): «Regla solo para uke-update». Solo esta ruta absoluta, con exactamente UNA orden de
+# la lista; cualquier otro argumento (o ninguno, o dos) vuelve a pedir contraseña. El resto de sudo no cambia.
+Cmnd_Alias UKE_ACTUALIZADOR = /usr/lib/uke-omarchy/uke-update-root ^(plan|descargar|instalar|flatpak|volver|turno-soltar|estado)$
+Defaults!UKE_ACTUALIZADOR env_reset, !setenv, secure_path=/usr/bin, umask=0022, !requiretty, !use_pty
+#1001 ALL=(root) NOPASSWD: UKE_ACTUALIZADOR

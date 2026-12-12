@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""uke-gpu-check: does a NEW process get a hardware GLES context from mesa?
+
+Loads libEGL in this process (so it picks up the mesa on disk now, not the one
+the running compositor mapped at start), opens the surfaceless platform on the
+render node, creates a GLES 2 context and prints GL_RENDERER. Exit 0 when the
+renderer is a hardware driver (not llvmpipe/softpipe), 1 otherwise. Used by
+uke-update after a mesa upgrade; safe to run while Hyprland is up.
+"""
+import ctypes
+import sys
+
+EGL_PLATFORM_SURFACELESS_MESA = 0x31DD
+EGL_NONE, EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT = 0x3038, 0x3040, 0x0004
+EGL_CONTEXT_CLIENT_VERSION, EGL_OPENGL_ES_API = 0x3098, 0x30A0
+GL_VENDOR, GL_RENDERER, GL_VERSION = 0x1F00, 0x1F01, 0x1F02
+
+
+def main():
+    try:
+        egl = ctypes.CDLL("libEGL.so.1")
+        gles = ctypes.CDLL("libGLESv2.so.2")
+    except OSError as e:
+        print("FALLO: no carga libEGL/libGLESv2: %s" % e)
+        return 1
+    egl.eglGetProcAddress.restype = ctypes.c_void_p
+    egl.eglGetProcAddress.argtypes = [ctypes.c_char_p]
+    addr = egl.eglGetProcAddress(b"eglGetPlatformDisplayEXT")
+    if not addr:
+        print("FALLO: sin eglGetPlatformDisplayEXT")
+        return 1
+    get_display = ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p)(addr)
+    dpy = get_display(EGL_PLATFORM_SURFACELESS_MESA, None, None)
+    if not dpy:
+        print("FALLO: sin display surfaceless")
+        return 1
+    major, minor = ctypes.c_int(), ctypes.c_int()
+    egl.eglInitialize.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+    if not egl.eglInitialize(dpy, ctypes.byref(major), ctypes.byref(minor)):
+        print("FALLO: eglInitialize")
+        return 1
+    egl.eglBindAPI(EGL_OPENGL_ES_API)
+    attrs = (ctypes.c_int * 3)(EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT, EGL_NONE)
+    cfg, n = ctypes.c_void_p(), ctypes.c_int()
+    egl.eglChooseConfig.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p), ctypes.c_int,
+                                    ctypes.POINTER(ctypes.c_int)]
+    egl.eglChooseConfig(dpy, attrs, ctypes.byref(cfg), 1, ctypes.byref(n))
+    cattrs = (ctypes.c_int * 3)(EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE)
+    egl.eglCreateContext.restype = ctypes.c_void_p
+    egl.eglCreateContext.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    ctx = egl.eglCreateContext(dpy, cfg if n.value else None, None, cattrs)
+    if not ctx:
+        print("FALLO: eglCreateContext")
+        return 1
+    egl.eglMakeCurrent.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    if not egl.eglMakeCurrent(dpy, None, None, ctx):
+        print("FALLO: eglMakeCurrent")
+        return 1
+    gles.glGetString.restype = ctypes.c_char_p
+    renderer = (gles.glGetString(GL_RENDERER) or b"").decode(errors="replace")
+    version = (gles.glGetString(GL_VERSION) or b"").decode(errors="replace")
+    egl.eglMakeCurrent(dpy, None, None, None)
+    egl.eglDestroyContext(dpy, ctx)
+    egl.eglTerminate(dpy)
+    soft = any(s in renderer.lower() for s in ("llvmpipe", "softpipe", "swrast"))
+    print("%s: %s | %s" % ("FALLO (software)" if soft or not renderer else "ok", renderer or "?", version))
+    return 1 if soft or not renderer else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

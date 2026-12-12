@@ -1,0 +1,315 @@
+{
+ "ventana": {
+  "at": [
+   0,
+   48
+  ],
+  "size": [
+   1600,
+   1020
+  ]
+ },
+ "centro_panel": [
+  1600,
+  1116
+ ],
+ "centro_superficie": [
+  800,
+  510
+ ],
+ "casos": [
+  {
+   "caso": "A toque = dedo",
+   "ok": true,
+   "nota": "touch-begin en el centro, touch-end, nada de lapiz y el cursor no se mueve",
+   "cursor_antes": {
+    "x": 819,
+    "y": 558
+   },
+   "cursor_despues": {
+    "x": 819,
+    "y": 558
+   },
+   "eventos": [
+    {
+     "ev": "touch-begin",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 510
+    },
+    {
+     "ev": "touch-end",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 510
+    }
+   ],
+   "n_motion": 0
+  },
+  {
+   "caso": "B arrastre = dedo",
+   "ok": true,
+   "nota": ">= 10 touch-update y el cursor quieto",
+   "cursor_antes": {
+    "x": 819,
+    "y": 558
+   },
+   "cursor_despues": {
+    "x": 819,
+    "y": 558
+   },
+   "eventos": [
+    {
+     "ev": "touch-begin",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 360
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 375
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 390
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 405
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 420
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 435
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 450
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 465
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 480
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 495
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 510
+    },
+    {
+     "ev": "touch-update",
+     "src": "touchscreen",
+     "x": 800,
+     "y": 525
+    }
+   ],
+   "n_motion": 0
+  },
+  {
+   "caso": "C boton = clic derecho",
+   "ok": true,
+   "nota": "button-press 3 en el centro",
+   "cursor_antes": {
+    "x": 819,
+    "y": 558
+   },
+   "cursor_despues": {
+    "x": 799,
+    "y": 557
+   },
+   "eventos": [
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 800,
+     "y": 510
+    },
+    {
+     "ev": "button-press",
+     "src": "mouse",
+     "x": 800,
+     "y": 510,
+     "btn": 3
+    },
+    {
+     "ev": "button-release",
+     "src": "mouse",
+     "x": 800,
+     "y": 510,
+     "btn": 3
+    }
+   ],
+   "n_motion": 0
+  },
+  {
+   "caso": "D boton = ctrl+z",
+   "ok": true,
+   "nota": "key-press z con ctrl",
+   "cursor_antes": {
+    "x": 799,
+    "y": 557
+   },
+   "cursor_despues": {
+    "x": 799,
+    "y": 557
+   },
+   "eventos": [
+    {
+     "ev": "key-press",
+     "src": "keyboard",
+     "key": "Control_L",
+     "ctrl": false
+    },
+    {
+     "ev": "key-press",
+     "src": "keyboard",
+     "key": "z",
+     "ctrl": true
+    },
+    {
+     "ev": "key-release",
+     "src": "keyboard",
+     "key": "z",
+     "ctrl": true
+    },
+    {
+     "ev": "key-release",
+     "src": "keyboard",
+     "key": "Control_L",
+     "ctrl": true
+    }
+   ],
+   "n_motion": 0
+  },
+  {
+   "caso": "E zona de lapiz = tableta (+goma)",
+   "ok": true,
+   "nota": "eventos de lapiz (button-press), ninguno tactil, la goma aparece como herramienta eraser y el cursor se mueve",
+   "cursor_antes": {
+    "x": 799,
+    "y": 557
+   },
+   "cursor_despues": {
+    "x": 819,
+    "y": 558
+   },
+   "eventos": [
+    {
+     "ev": "proximity-in",
+     "src": "mouse",
+     "tool": "pen"
+    },
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 800,
+     "y": 510,
+     "tool": "pen"
+    },
+    {
+     "ev": "proximity-out",
+     "src": "mouse",
+     "tool": "pen"
+    },
+    {
+     "ev": "proximity-in",
+     "src": "mouse",
+     "tool": "pen"
+    },
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 800,
+     "y": 510,
+     "tool": "pen"
+    },
+    {
+     "ev": "button-press",
+     "src": "mouse",
+     "x": 800,
+     "y": 510,
+     "btn": 1,
+     "tool": "pen"
+    },
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 820,
+     "y": 510,
+     "tool": "pen"
+    },
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 820,
+     "y": 510,
+     "tool": "pen"
+    },
+    {
+     "ev": "button-release",
+     "src": "mouse",
+     "x": 820,
+     "y": 510,
+     "btn": 1,
+     "tool": "pen"
+    },
+    {
+     "ev": "proximity-out",
+     "src": "mouse",
+     "tool": "pen"
+    },
+    {
+     "ev": "proximity-in",
+     "src": "mouse",
+     "tool": "eraser"
+    },
+    {
+     "ev": "motion-notify",
+     "src": "mouse",
+     "x": 820,
+     "y": 510,
+     "tool": "eraser"
+    }
+   ],
+   "n_motion": 0
+  }
+ ],
+ "zonas_lapiz_panel": [
+  [
+   0,
+   96,
+   3200,
+   2136
+  ]
+ ],
+ "resultado": "PASA"
+}

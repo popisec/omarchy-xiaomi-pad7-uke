@@ -1,0 +1,10 @@
+[Unit]
+Description=uke: sonda externa de cuelgues de la tablet (TCP cada 5 s, ssh cada 60 s)
+After=network-online.target
+[Service]
+ExecStart=%h/proyectos/otro-proyecto/omarchy-uke/herramientas/sonda/uke-sonda
+Restart=always
+RestartSec=30
+Nice=10
+[Install]
+WantedBy=default.target

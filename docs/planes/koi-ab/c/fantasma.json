@@ -1,0 +1,12 @@
+{
+ "id": "fantasma",
+ "titulo": "Pez fantasma",
+ "c": "fantasma-c.png",
+ "c2": null,
+ "tira": "fantasma-tira.png",
+ "cambio": "Un koi macizo hecho de luz: cabeza casi blanca, cuerpo crema y dorado pálido, canto y aletas en oro, ojos ámbar y una «marca de luna» blanca en la frente. No tiene sombra y da luz: el agua de alrededor se aclara y se dora en tres escalones con forma de pez. Detrás deja chispas doradas (y alguna de plata) que titilan y se apagan. La luna se queda tibia mientras él anda fuera.",
+ "porque": "A y B estaban hechos de agujeros: A era un pez de rejilla y B un contorno vacío, una radiografía. C es lo contrario: la silueta ya aprobada del koi, rellena de luz, con cinco tonos de oro en vez de uno. Se reconoce al instante como koi y como aparición, tiene cara y carácter (los ojos, la marca de luna, el latido que le recorre el lomo) y es lo único del estanque que alumbra: el agua, las piedras, el nenúfar y los peces dormidos se doran a su paso. Y cuenta una historia: sale de la luna y vuelve a ser reflejo.",
+ "riesgo": "Ya no es un fantasma tenue: es una presencia brillante que durante 10 s se lleva toda la atención de la noche. El charco de luz tira a verde salvia antes de llegar al oro (el azul noche con amarillo da ese tono) y puede parecer grande. Y quizá se prefiera la luna siempre plateada, sin entibiarse.",
+ "animacion": "Dura 10 s: la luna se dora y suelta un anillo, el koi sale de ella como de una puerta y cruza nadando con la ondulación de un koi normal, mientras un brillo blanco le recorre el lomo de cabeza a cola. Cada chispa se queda donde nació, parpadea entre punto y cruz unas 6 veces por segundo y se enfría hasta apagarse en unos 3 s. Al final frena y se deshace de la cola a la cabeza en trazos horizontales, como un reflejo que la onda rompe; la marca de luna es lo último en irse.",
+ "shader": "Es el koi ogon que ya existe con otra tabla de colores y sin sombra. La luz usa la regla común de la ronda (tres escalones con borde tramado fijo), midiendo la distancia al cuerpo del pez con la misma cuenta que ya lo dibuja; el agua iluminada son 9 colores fijos. Las chispas son un bucle de 30 puntos cuyo sitio y parpadeo salen de un número fijo por chispa, y la disolución corre filas y apaga trazos con otro número fijo: nada depende del azar ni hierve."
+}

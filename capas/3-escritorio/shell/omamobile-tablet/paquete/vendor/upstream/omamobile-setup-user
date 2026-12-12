@@ -1,0 +1,802 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Omamobile's user setup: what a platform's "setup-user" step does in
+# Omarchy's lifecycle contract (docs/lifecycle-dispatch.md upstream). Runs as
+# the user. Each step runs once, tracked with Omarchy's own omarchy-done
+# markers, so the user's later changes are never overwritten.
+set -euo pipefail
+
+# --adopt: for a user set up by hand (a bring-up), not by firstboot. The
+# once-only steps that would overwrite or repeat what such a user already
+# has are marked done without running: the shell profile (shell.json), the
+# monitor scale, the cursor and on-screen keyboard lines appended to the
+# Hyprland files, the screensaver's branding files and Files' click
+# policy (a hand-set-up user may have chosen double-click). Every other step
+# runs as on a new user: most check the user's files first (the menu
+# entries, foot's touch lines, phone.lua, the idle block), and a few
+# change what is there (they add the missing phone plugins to shell.json,
+# migrate Chromium's generated scale factor once, and set the suspend and
+# lock toggles). A marked
+# step the user does want can be had by removing its marker from
+# ~/.local/state/omarchy/done/ before the next login.
+if [[ ${1:-} == --adopt ]]; then
+  adopt=" omamobile-shell-profile omamobile-monitor-scale omamobile-hide-cursor omamobile-osk omamobile-screensaver omamobile-files-single-tap omamobile-foot-selection "
+  omarchy-done() {
+    if [[ $1 == ensure && $adopt == *" $2 "* ]]; then
+      command omarchy-done check "$2" 2>/dev/null || { command omarchy-done mark "$2"; echo "omamobile-setup-user: adopted $2 (marked done, not run)"; }
+      return 1
+    fi
+    command omarchy-done "$@"
+  }
+fi
+
+# (test/setup-user.sh points both at the package's own tree and a scratch dir)
+share=${OMAMOBILE_SHELL_SHARE:-/usr/share/omamobile/shell}
+config=~/.config/omarchy
+
+# A phone has no keyboard-first workflow: skip Omarchy's "Learn Keybindings"
+# welcome (see patches/omarchy/0001-first-run-...patch).
+omarchy-done mark welcome-keybindings-not-applicable
+
+# Phone shell plugins: link them, so package updates reach the user
+mkdir -p "$config/plugins"
+for plugin in "$share"/plugins/omamobile.*; do
+  ln -sfn "$plugin" "$config/plugins/$(basename "$plugin")"
+done
+
+# Phone shell profile (bar, quick settings, launcher), seeded once
+if omarchy-done ensure omamobile-shell-profile; then
+  cp "$share/profile/shell.json" "$config/shell.json"
+fi
+
+# Plugins added after a profile was seeded: switched on once each, in the
+# user's shell.json (a user who removes one later keeps it off).
+add_plugin() {
+  python3 - "$config/shell.json" "$1" <<'PY'
+import json, sys
+path, plugin = sys.argv[1], sys.argv[2]
+try:
+    with open(path) as f:
+        config = json.load(f)
+except FileNotFoundError:
+    sys.exit(0)
+plugins = config.setdefault("plugins", [])
+if not any(isinstance(p, dict) and p.get("id") == plugin for p in plugins):
+    plugins.append({"id": plugin})
+    with open(path + ".new", "w") as f:
+        json.dump(config, f, indent=2)
+        f.write("\n")
+    import os
+    os.replace(path + ".new", path)
+PY
+}
+if omarchy-done ensure omamobile-fingerprint-plugin; then
+  add_plugin omamobile.fingerprint
+fi
+if omarchy-done ensure omamobile-keyboard-plugin; then
+  add_plugin omamobile.keyboard
+fi
+# Home screens (omamobile.home): pages of apps and widgets on the wallpaper.
+if omarchy-done ensure omamobile-home-plugin; then
+  add_plugin omamobile.home
+fi
+
+# Omarchy's remote-session service watches for a gliff remote desktop: at
+# every screencast event it runs a probe (bash, id, pgrep over /proc). Recent
+# apps' cards are screen captures, so each swipe to recent apps ran about
+# 13 probes, a third of the shell's CPU, and the app's motion stalled (Pixel 7,
+# 8-nov). The service only feeds the remote-session indicator of Omarchy's
+# own bar, which the phone's bar doesn't have, so it is off on every phone,
+# gliff installed or not, through shell.json's disabledPlugins, once. It
+# doesn't stop gliff-server itself; a user who wants the service back takes
+# the entry out again.
+if omarchy-done ensure omamobile-no-remote-session; then
+  python3 - "$config/shell.json" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+try:
+    with open(path) as f:
+        config = json.load(f)
+except FileNotFoundError:
+    sys.exit(0)
+off = config.setdefault("disabledPlugins", [])
+if "omarchy.remote-session" not in off:
+    off.append("omarchy.remote-session")
+    with open(path + ".new", "w") as f:
+        json.dump(config, f, indent=2)
+        f.write("\n")
+    os.replace(path + ".new", path)
+PY
+fi
+
+# Developer tools that packages pull in but a phone's app drawer shouldn't
+# list (v4l-utils comes with ffmpeg): hidden for this user with the usual
+# NoDisplay override in ~/.local/share/applications, which Omarchy's app
+# library honours. Still runnable from a terminal.
+sysapps=${OMAMOBILE_SYSTEM_APPLICATIONS:-/usr/share/applications}
+apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+hide_app() {
+  local id=$1 src=$sysapps/$1.desktop
+  [[ -f $src && ! -e $apps/$id.desktop ]] || return 0
+  mkdir -p "$apps"
+  sed '/^\[Desktop Entry\]/a NoDisplay=true' "$src" | grep -v '^NoDisplay=false' > "$apps/$id.desktop"
+}
+if omarchy-done ensure omamobile-hide-dev-tools; then
+  for id in qv4l2 qvidcap assistant designer linguist qdbusviewer; do
+    hide_app "$id"
+  done
+fi
+
+# Desktop and admin apps that don't fit a phone (TOUCH-PLAN 0.6, 3.4): Disks
+# offers Format and Edit on the phone's UFS (the storage guard keeps it
+# read-only, but it shouldn't be offered); Evince and Snapshot duplicate
+# Papers and the Camera app; Fcitx 5's settings configure an input method
+# the phone doesn't run; the rest are desktop tools. Omarchy's launcher.hides
+# already covers some of these for its own launcher; the override hides them
+# from any launcher. Each one once, when it is installed, so a user who
+# removes the override keeps the app.
+for id in org.gnome.DiskUtility org.gnome.Evince org.gnome.Snapshot fcitx5-configtool cmake-gui lstopo \
+          cups system-config-printer foot-server footclient; do
+  [[ -f $sysapps/$id.desktop ]] || continue
+  if omarchy-done ensure "omamobile-hide-app-$id"; then
+    hide_app "$id"
+  fi
+done
+
+# Images open in Loupe on a phone (omamobile-apps makes it the default): it
+# takes touch (pinch and double-tap to zoom, swipe between images), and imv,
+# Omarchy's viewer, reads no touchscreen input at all. Loupe's entry is named
+# "Image Viewer", and so is Omarchy's imv entry, which Omarchy's skeleton put
+# in the user's own applications. Hidden once, while Loupe is installed, so
+# the drawer lists one Image Viewer; imv stays installed and runnable, and a
+# user who takes the line out keeps it.
+if [[ -f $sysapps/org.gnome.Loupe.desktop && -f $apps/imv.desktop ]] && omarchy-done ensure omamobile-hide-imv; then
+  if ! grep -c '^NoDisplay=true$' "$apps/imv.desktop" >/dev/null; then
+    sed -i -e '/^NoDisplay=/d' -e '/^\[Desktop Entry\]/a NoDisplay=true' "$apps/imv.desktop"
+  fi
+fi
+
+# Tensaku opened from its entry (the drawer, or Loupe's Open With) runs with
+# GTK's simple input-method context, as omamobile-screenshot-edit runs it, so
+# the on-screen keyboard doesn't come up over the image. A copy of the entry
+# in the user's applications, once, when Tensaku is installed; a user who
+# removes it gets Tensaku's own entry back.
+if [[ -f $sysapps/dev.tensaku.Tensaku.desktop && ! -e $apps/dev.tensaku.Tensaku.desktop ]] &&
+   omarchy-done ensure omamobile-tensaku-no-osk; then
+  mkdir -p "$apps"
+  sed -e 's/^Exec=tensaku /Exec=env GTK_IM_MODULE=gtk-im-context-simple tensaku /' \
+      -e 's/^Exec=tensaku$/Exec=env GTK_IM_MODULE=gtk-im-context-simple tensaku/' \
+      "$sysapps/dev.tensaku.Tensaku.desktop" >"$apps/dev.tensaku.Tensaku.desktop"
+fi
+
+# PIN or password (omamobile-set-pin records it): phones set up before the
+# choice existed used a PIN with the lock's number pad, so record that, once.
+if omarchy-done ensure omamobile-credential-type; then
+  if [[ ! -f ~/.config/omamobile/credential ]]; then
+    mkdir -p ~/.config/omamobile
+    echo pin >~/.config/omamobile/credential
+  fi
+fi
+
+# Phone scale, seeded once: the Pixel 7 Pro's 1440x3120 at 3 is 480x1040
+# logical; the Pixel 9a's 1080x2424 at 8/3 is 405x909, its owner's choice
+# (device/tegu NOTES, 2026-10-25). monitors.lua is Lua, so 8 / 3 is a value.
+scale=3
+tr -d '\0' < "${OMAMOBILE_DT:-/proc/device-tree}/compatible" 2>/dev/null | grep -c 'google,zumapro-tegu' >/dev/null && scale='8 \/ 3'
+if omarchy-done ensure omamobile-monitor-scale; then
+  sed -i "s/^local omarchy_monitor_scale = .*/local omarchy_monitor_scale = $scale/" ~/.config/hypr/monitors.lua
+fi
+# ...and GDK_SCALE to match (TOUCH-PLAN 2.8): at Omarchy's 2, X11 GTK apps
+# (xwayland force_zero_scaling) drew at two thirds of the size of the rest.
+# Once, for new and existing users, and only while the monitor scale is the
+# phone's 3 and GDK_SCALE is still Omarchy's 2 (a user's own values stay).
+if omarchy-done ensure omamobile-gdk-scale; then
+  if grep -c '^local omarchy_monitor_scale = 3$' ~/.config/hypr/monitors.lua >/dev/null 2>&1; then
+    sed -i 's/^local omarchy_gdk_scale = 2$/local omarchy_gdk_scale = 3/' ~/.config/hypr/monitors.lua
+  fi
+fi
+
+# Touch phone: no pointer on screen (it still hides on touch if a USB mouse is
+# attached and the user turns it back on). Added once to the user's override
+# file, Omarchy's place for local Hyprland settings.
+if omarchy-done ensure omamobile-hide-cursor; then
+  cat >>~/.config/hypr/looknfeel.lua <<'LUA'
+
+-- Omamobile: a touch phone shows no pointer
+hl.config({ cursor = { invisible = true, hide_on_touch = true } })
+LUA
+fi
+
+# On-screen keyboard: squeekboard shows itself when a text field takes focus
+# (Hyprland relays text-input-v3 to its input-method-v2). Started from
+# Omarchy's user autostart file, once: omamobile-osk runs the keyboard the
+# owner chose, which is squeekboard unless they picked Tactus (Setup >
+# Keyboard, below). The line falls back to squeekboard itself when
+# omamobile-osk is gone (an older omamobile-shell installed over this one),
+# so the session never starts without a keyboard: on a lock that takes a
+# password, that would leave no way to unlock it.
+osk_line="o.launch_on_start(\"sh -c 'command -v omamobile-osk >/dev/null && exec omamobile-osk; exec squeekboard'\")"
+if omarchy-done ensure omamobile-osk; then
+  gsettings set org.gnome.desktop.a11y.applications screen-keyboard-enabled true
+  printf '\n-- Omamobile: on-screen keyboard\n%s\n' "$osk_line" >>~/.config/hypr/autostart.lua
+fi
+# Up to 0.2.133 that line started squeekboard itself. The line as this script
+# wrote it is changed, once; one the owner wrote or changed is left alone
+# (and then the keyboard they start is the one they get; a line here says so,
+# once, since a choice in Setup > Keyboard then never takes effect at login). A file that is a
+# link (a dotfile setup) is left as it is, with a line saying what to
+# change: the rewrite would replace the link with a copy. A file that can't
+# be written is reported, the rest of the setup goes on, and the next login
+# tries again.
+if omarchy-done ensure omamobile-osk-chosen; then
+  autostart=~/.config/hypr/autostart.lua
+  if [[ -L $autostart ]]; then
+    if grep -qx 'o.launch_on_start("squeekboard")' "$autostart" 2>/dev/null; then
+      echo "omamobile-setup-user: $autostart is a link, left as it is; for the keyboard chosen in Setup > Keyboard," \
+        "its line o.launch_on_start(\"squeekboard\") becomes $osk_line" >&2
+    fi
+  elif [[ -f $autostart ]] && grep -qx 'o.launch_on_start("squeekboard")' "$autostart"; then
+    if ! {
+      while IFS= read -r l || [[ -n $l ]]; do
+        if [[ $l == 'o.launch_on_start("squeekboard")' ]]; then printf '%s\n' "$osk_line"; else printf '%s\n' "$l"; fi
+      done <"$autostart" >"$autostart.new" && mv -f "$autostart.new" "$autostart"
+    } 2>/dev/null; then
+      rm -f "$autostart.new" 2>/dev/null || true
+      rm -f ~/.local/state/omarchy/done/omamobile-osk-chosen
+      echo "omamobile-setup-user: could not change the keyboard's start line in $autostart; the next login tries again" >&2
+    fi
+  elif [[ -f $autostart ]] && ! grep -cxF "$osk_line" "$autostart" >/dev/null 2>&1 &&
+    grep -c '^[[:space:]]*o\.launch_on_start.*squeekboard' "$autostart" >/dev/null 2>&1; then
+    # A line the owner wrote or changed (one that logs squeekboard's output, say) starts
+    # squeekboard whatever is chosen: left alone, and said once, as for the link
+    echo "omamobile-setup-user: $autostart starts squeekboard with a line of its own, left as it is; the keyboard" \
+      "chosen in Setup > Keyboard starts at login only once that line is $osk_line" >&2
+  fi
+fi
+
+# Files (Nautilus) opens folders with one tap: a double tap is a mouse habit
+# (issue #261). Set once, so a user who goes back to double-click keeps it;
+# skipped when this Nautilus has no click-policy key, so a release that drops
+# it can't break the login setup.
+if gsettings list-keys org.gnome.nautilus.preferences 2>/dev/null | grep -cx click-policy >/dev/null \
+  && omarchy-done ensure omamobile-files-single-tap; then
+  gsettings set org.gnome.nautilus.preferences click-policy single
+fi
+
+# Terminals get squeekboard's terminal layout (Tab, Ctrl, Alt, arrows); ours
+# adds Esc to its top row, for vim and friends. squeekboard reads layouts only
+# from the user's data dir, so link ours there unless the user has their own.
+# Since 0.2.61 the US English text layout too, and both in landscape (_wide:
+# squeekboard would otherwise take its own built-in landscape layout before
+# our portrait one), each with an action row (Mic, Paste, Emoji, Hide) that
+# hypr/phone.lua binds. Since 0.2.63 every language squeekboard ships, made
+# by squeekboard/generate (OMAMOBILE_SQUEEKBOARD_SHARE points the tests at the
+# package's copy). Each file linked unless the user has their own.
+k=${XDG_DATA_HOME:-$HOME/.local/share}/squeekboard/keyboards
+layouts=${OMAMOBILE_SQUEEKBOARD_SHARE:-/usr/share/omamobile/squeekboard/keyboards}
+if [[ -d $layouts ]]; then
+  while IFS= read -r -d '' file; do
+    layout=${file#"$layouts"/}
+    if [[ ! -e $k/$layout && ! -L $k/$layout ]]; then
+      mkdir -p "$(dirname "$k/$layout")"
+      ln -s "/usr/share/omamobile/squeekboard/keyboards/$layout" "$k/$layout"
+    fi
+  done < <(find "$layouts" -type f -name '*.yaml' -print0)
+fi
+
+# The keyboard in the Omarchy theme (omamobile-keyboard-theme): its
+# stylesheet from the theme's colours at every login (cheap, and it catches
+# a theme changed while the hook wasn't there); once, the @import line in
+# ~/.config/gtk-3.0/gtk.css that makes squeekboard read it, and the
+# theme-set hook that rewrites it and restarts squeekboard on a theme
+# change. A user who removes either keeps it removed.
+# --restart: a squeekboard already running (setup run again by hand, or a
+# package update that changed the stylesheet) reads gtk.css only when it
+# starts, so it restarts when the @import or the stylesheet is new; at
+# login it isn't up yet, and nothing restarts.
+if command -v omamobile-keyboard-theme >/dev/null; then
+  if omarchy-done ensure omamobile-keyboard-theme; then
+    omamobile-keyboard-theme --import --restart || true
+    mkdir -p "$config/hooks/theme-set.d"
+    ln -sfn "$share/hooks/theme-set-keyboard" "$config/hooks/theme-set.d/50-omamobile-keyboard"
+  else
+    omamobile-keyboard-theme --restart || true
+  fi
+fi
+
+# squeekboard needs Hyprland's input-method slot, which Omarchy's fcitx5 (run
+# for desktop compose sequences) would otherwise take. The package's drop-in
+# (omarchy-fcitx5.service.d/omamobile.conf) keeps fcitx5 from starting. Up to
+# 0.1.48 this masked the unit instead, and Omarchy's first run, which enables
+# it with `enable --now`, failed on the mask and re-ran (re-sending its "Update
+# System" and welcome notifications) at every login: undo that mask, once.
+if omarchy-done ensure omamobile-fcitx5-unmask; then
+  if [[ $(readlink ~/.config/systemd/user/omarchy-fcitx5.service 2>/dev/null) == /dev/null ]]; then
+    systemctl --user unmask omarchy-fcitx5.service
+    systemctl --user daemon-reload
+  fi
+fi
+
+# Suspend isn't supported on the phone's kernel yet: take it out of the system
+# menu with Omarchy's own toggle (omarchy-toggle-suspend brings it back).
+if omarchy-done ensure omamobile-suspend-off; then
+  mkdir -p ~/.local/state/omarchy/toggles
+  touch ~/.local/state/omarchy/toggles/suspend-off
+fi
+
+# Phone window and layer rules (apps fill the screen instead of floating at
+# desktop sizes; the fingerprint target, the keyboard and the call card draw
+# above the lock), loaded after Omarchy's defaults from the user's override
+# file, once. Omarchy's hyprland.lua requires looknfeel.lua, so the dofile
+# goes there; a hyprland.lua of the user's own that never loads looknfeel.lua
+# (a bring-up gate, say) gets it appended directly, or the rules would never
+# run and the fingerprint target would sit under the lock, unseen.
+if omarchy-done ensure omamobile-phone-rules; then
+  phone_rules_target=~/.config/hypr/looknfeel.lua
+  if [[ -f ~/.config/hypr/hyprland.lua ]] && ! grep -q 'looknfeel' ~/.config/hypr/hyprland.lua; then
+    phone_rules_target=~/.config/hypr/hyprland.lua
+  fi
+  if ! grep -qs 'hypr/phone\.lua' ~/.config/hypr/*.lua; then
+    cat >>"$phone_rules_target" <<LUA
+
+-- Omamobile: phone window rules
+dofile("$share/hypr/phone.lua")
+LUA
+  fi
+fi
+
+# Auto-sleep (omamobile-sleepd: s2idle 30 s after the screen goes off behind
+# a secure lock), once, on a phone whose device package says its suspend is
+# verified (/usr/share/omamobile/auto-sleep-default; device/<codename>'s
+# SUSPEND-PLAN). The user's later choice stays: this runs once, and the
+# toggle (omarchy-toggle omamobile-sleep off) turns it off for good. With the
+# modem up the phone still doesn't sleep: the modem holds a sleep inhibitor.
+if [[ -e ${OMAMOBILE_AUTO_SLEEP_DEFAULT:-/usr/share/omamobile/auto-sleep-default} ]] &&
+   omarchy-done ensure omamobile-auto-sleep-on; then
+  mkdir -p ~/.local/state/omarchy/toggles
+  touch ~/.local/state/omarchy/toggles/omamobile-sleep
+fi
+
+# Power profiles: Omarchy's omarchy-powerprofiles-set, which its autostart
+# runs at every session start (and its battery service at every change
+# between AC and battery), picks Performance on AC whenever the daemon offers
+# it and nothing is saved for that source. omamobile-omarchy's fake driver
+# offers it, and on a phone that would hold every cluster's floor at half its
+# top while charging. So at every login, before the session starts, a source
+# with nothing saved gets Balanced: the phone is on Performance only when the
+# owner picks it in the power card, which saves that choice over this one.
+profiles=${OMARCHY_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/powerprofiles}
+for source in ac battery; do
+  [[ -s $profiles/$source ]] || { mkdir -p "$profiles" && echo balanced >"$profiles/$source"; }
+done
+
+# Lock screen: Omarchy's lock with a number pad (lock-keypad toggle, see
+# patches/omarchy/0003-*), since its session lock hides the on-screen keyboard.
+if omarchy-done ensure omamobile-lock-keypad; then
+  mkdir -p ~/.local/state/omarchy/toggles
+  touch ~/.local/state/omarchy/toggles/lock-keypad
+fi
+
+# Chromium and Grok Bot share the panel's geometry and 578 px fitting rule.
+# Defaults and the legacy generated-scale migration run once. Later removal
+# of a UA, IME or scale flag remains the user's choice. Chrome follows only
+# after its quote-aware launcher is released.
+omamobile-browser-setup || echo "omamobile-setup-user: browser setup failed; continuing" >&2
+
+# Style > Unlock picks the look of the disk-encryption unlock screen. The phone
+# has no encrypted disk, and the early boot logo follows the default theme, so
+# hide it through Omarchy's menu extension file (reused id + failing "when").
+if omarchy-done ensure omamobile-menu-hide-unlock; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  if [[ -f $extension ]] && ! grep -q '"style.unlock"' "$extension"; then
+    sed -i '0,/^{/s//{\n  \/\/ Omamobile: no disk-unlock screen on the phone\n  "style.unlock": {"when": "false"},/' "$extension"
+  fi
+fi
+
+# Omarchy's Setup > Security > Fingerprint looks for a USB reader and installs
+# libfprint-git. On the phone it opens Omamobile's enrollment screen instead
+# (omamobile.fingerprint, through fprintd), once, through the same menu
+# extension file (a reused id replaces the entry).
+if omarchy-done ensure omamobile-menu-fingerprint; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  mkdir -p "$(dirname "$extension")"
+  [[ -s $extension ]] || printf '{\n}\n' >"$extension"
+  if ! grep -q '"setup.security.fingerprint"' "$extension"; then
+    sed -i '0,/^{/s//{\n  \/\/ Omamobile: fingerprint setup on the screen, through fprintd\n  "setup.security.fingerprint": {"icon": "\xf3\xb0\x88\xb7", "label": "Fingerprint", "when": "test -x \/usr\/lib\/omamobile-fp\/omamobile-fp-chroot", "action": "omarchy-shell shell summon omamobile.fingerprint '"'"'{\\"page\\":\\"enroll\\"}'"'"'"},/' "$extension"
+  fi
+fi
+
+# Screensaver for a portrait phone: the wordmark stacked on two lines, in
+# Omarchy's branding file, and a smaller terminal font so it fits (patch
+# 0006 lets the screensaver use the user's foot config). Seeded once.
+if omarchy-done ensure omamobile-screensaver; then
+  install -Dm644 "$share/branding/screensaver.txt" ~/.config/omarchy/branding/screensaver.txt
+  install -Dm644 "$share/branding/foot-screensaver.ini" ~/.config/foot/screensaver.ini
+fi
+
+# The terminal on a touch screen (TOUCH-PLAN 2.9): Omarchy's 14 px padding
+# costs 28 of 480 px, its scrollback multiplier of 7 makes drag-scrolling
+# jump, and a shorter long press starts a selection sooner. Once, in the
+# user's own foot.ini (Omarchy seeds it), and only where a value is still
+# Omarchy's: a value or [touch] section the user changed stays theirs.
+foot=~/.config/foot/foot.ini
+if [[ -f $foot ]] && omarchy-done ensure omamobile-foot-touch; then
+  sed -i -e 's/^pad=14x14$/pad=6x6/' \
+    -e '/^\[scrollback\]$/,/^\[/s/^multiplier=7\.0$/multiplier=3.0/' "$foot"
+  if ! grep -c '^\[touch\]' "$foot" >/dev/null; then
+    printf '\n[touch]\nlong-press-delay=300\n' >>"$foot"
+  fi
+fi
+
+# A selection in foot goes to the clipboard too, not only the primary
+# selection: on a phone there's no middle click to paste the primary, so a
+# touch selection (hold, then drag) or a search + Enter (Ctrl+Shift+R) had
+# nothing to paste with Ctrl+Shift+V or another app's paste. Once, and only
+# when foot.ini doesn't set selection-target itself.
+if [[ -f $foot ]] && omarchy-done ensure omamobile-foot-selection; then
+  if ! grep -Ec '^[[:space:]]*selection-target[[:space:]]*=' "$foot" >/dev/null; then
+    main='^\[main\][[:space:]]*(#.*)?$'
+    if grep -Ec "$main" "$foot" >/dev/null; then
+      # sed -i writes a temp file next to foot.ini; if it can't, the step runs again next login
+      if ! sed -i --follow-symlinks -E "0,/$main/s//&\nselection-target=both/" "$foot"; then
+        rm -f "$HOME/.local/state/omarchy/done/omamobile-foot-selection"
+      fi
+    else
+      # Keys above the first section are foot's [main], so a [main] on top changes nothing else
+      # Through a temp file, written back in place so a symlinked foot.ini stays a link; a failed
+      # write leaves the step for the next login instead of a cut file
+      tmp=
+      if tmp=$(mktemp "${foot%/*}/.foot.ini.XXXXXX") \
+        && { printf '[main]\nselection-target=both\n\n'; cat "$foot"; } >"$tmp" && cat "$tmp" >"$foot"; then
+        rm -f "$tmp"
+      else
+        [[ -z $tmp ]] || rm -f "$tmp"
+        rm -f "$HOME/.local/state/omarchy/done/omamobile-foot-selection"
+      fi
+    fi
+  fi
+fi
+
+# Hermes is the one agent in Omarchy's Setup > Default Agent with no aarch64
+# build (hermes-desktop isn't in the aarch64 repository): hide it there and
+# under Install > AI, through the menu extension file. Once.
+if omarchy-done ensure omamobile-menu-agents; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  mkdir -p "$(dirname "$extension")"
+  [[ -s $extension ]] || printf '{\n}\n' >"$extension"
+  if ! grep -q '"setup.default.agent.hermes"' "$extension"; then
+    sed -i '0,/^{/s//{\n  \/\/ Omamobile: no aarch64 build of Hermes\n  "setup.default.agent.hermes": {"when": "false"},\n  "install.ai.hermes": {"when": "false"},/' "$extension"
+  fi
+fi
+
+# System > PIN sets or changes the phone's PIN (omamobile-set-pin), through
+# Omarchy's menu extension file. Added once.
+if omarchy-done ensure omamobile-menu-pin; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  if [[ -f $extension ]] && ! grep -q '"system.pin"' "$extension"; then
+    sed -i '0,/^{/s//{\n  "system.pin": {"icon":"󰌾","label":"PIN","description":"Set or change the PIN that unlocks this phone","action":"omamobile-set-pin"},/' "$extension"
+  fi
+fi
+
+# The phone's update sheet (omamobile.update, running omamobile-update from
+# omamobile-omarchy) in place of Omarchy's terminal update: the plugin, once,
+# and Update > Omarchy in Omarchy's menu opening it, through the menu
+# extension file. Update > Firmware (fwupd) and Update > Config > Plymouth
+# (an initramfs rebuild) are hidden: the phone boots from boot_b, which
+# bin/omamobile push writes, and its firmware is Google's.
+if omarchy-done ensure omamobile-update-plugin; then
+  add_plugin omamobile.update
+fi
+# The permission sheet (omamobile.access): the question xdg-desktop-portal
+# asks before an app first uses the camera or the location, shown by
+# omamobile-portal-access in place of GTK's desktop dialog.
+if omarchy-done ensure omamobile-access-plugin; then
+  add_plugin omamobile.access
+fi
+# Calls (omamobile.call): incoming calls over the lock, a heads-up card when
+# unlocked and the in-call controls, from omatel's agent when it runs.
+if omarchy-done ensure omamobile-call-plugin; then
+  add_plugin omamobile.call
+fi
+# The back gesture (omamobile.back): swipe in from a side edge for Escape.
+if omarchy-done ensure omamobile-back-plugin; then
+  add_plugin omamobile.back
+fi
+# Voice input (omamobile.voice): hold the home pill to ask the agent, the
+# keyboard strip's mic key to dictate, through Voxtype (in the root image,
+# set up below; or Install > AI > Dictation); without it the sheet says so.
+if omarchy-done ensure omamobile-voice-plugin; then
+  add_plugin omamobile.voice
+fi
+# The Mobile network page (omamobile.mobilenetwork): carrier, mobile data,
+# roaming, the APN and the SIM PIN lock; and Setup > Mobile network in
+# Omarchy's menu, shown only where the modem stack is installed. Once each.
+if omarchy-done ensure omamobile-mobilenetwork-plugin; then
+  add_plugin omamobile.mobilenetwork
+fi
+if omarchy-done ensure omamobile-menu-mobilenetwork; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  if [[ -f $extension ]] && ! grep -q '"setup.mobile-network"' "$extension"; then
+    sed -i '0,/^{/s//{\n  "setup.mobile-network": {"icon":"\xf3\xb0\x9e\x83","label":"Mobile network","description":"Carrier, mobile data, roaming and the APN","when":"test -x \/usr\/lib\/omamobile-sit\/omamobile-sit-config","action":"omarchy-shell shell summon omamobile.mobilenetwork '"'"'{}'"'"'"},/' "$extension"
+  fi
+fi
+# Setup > Keyboard in Omarchy's menu: which on-screen keyboard, the standard
+# one (squeekboard) or Tactus, with a tick on the one in use. Shown only where
+# there is a choice, that is, where Tactus is installed. Added once.
+if omarchy-done ensure omamobile-menu-keyboard; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  if [[ -f $extension ]] && ! grep -q '"setup.keyboard"' "$extension"; then
+    sed -i '0,/^{/s//{\n  "setup.keyboard": {"icon":"\xf3\xb0\x8c\x8c","label":"Keyboard","title":"On-screen keyboard","description":"Which keyboard to type on","when":"command -v tactus"},\n  "setup.keyboard.squeekboard": {"icon":"\xf3\xb0\x8c\x8c","label":"Standard","description":"Types what you tap, in every language","checked":"[[ $(omamobile-osk which) == squeekboard ]]","action":"omamobile-osk use squeekboard"},\n  "setup.keyboard.tactus": {"icon":"\xf3\xb0\x8c\x8c","label":"Tactus","description":"Corrects words as you type (English)","checked":"[[ $(omamobile-osk which) == tactus ]]","action":"omamobile-osk use tactus"},/' "$extension"
+  fi
+fi
+# Setup > Voice in Omarchy's menu opens the voice settings (omamobile.voice),
+# through the menu extension file. Added once.
+if omarchy-done ensure omamobile-menu-voice; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  if [[ -f $extension ]] && ! grep -q '"setup.voice"' "$extension"; then
+    sed -i '0,/^{/s//{\n  "setup.voice": {"icon":"\xf3\xb0\x8d\xac","label":"Voice","description":"Speech model and how voice input starts","action":"omarchy-shell shell summon omamobile.voice '"'"'{\\"page\\":\\"settings\\"}'"'"'"},/' "$extension"
+  fi
+fi
+# Voice out of the box: the root image ships voxtype-bin (rootfs/packages.base)
+# and Whisper's base.en (omamobile-voice, in /usr/share/omamobile/voice/models),
+# so a new user gets what Omarchy's Install > AI > Dictation
+# (omarchy-voxtype-install) sets up, without its 142 MB download: Omarchy's
+# Voxtype config, the model in Voxtype's models directory (a link to the
+# shipped file; Voxtype looks only in ~/.local/share/voxtype/models) and the
+# packaged user daemon enabled, so it starts with the graphical session.
+# Omarchy's "Install Dictation" invitation is marked done, as its install
+# would leave it. Only with both installed. The config, the link and the
+# invitation happen once per user: a config or a model the user already has
+# stays, and one they delete later isn't brought back. The enable has its
+# own marker, set only when it succeeds, so a failed one (firstboot carries
+# on without a user manager) is tried again at the next login. A user who
+# removes Dictation (Remove > Dictation takes voxtype-bin out) gets nothing.
+voxconf=~/.config/voxtype/config.toml
+voxmodels=${OMAMOBILE_VOICE_MODELS:-/usr/share/omamobile/voice/models}
+if command -v "${OMAMOBILE_VOXTYPE:-voxtype}" >/dev/null && [[ -f $voxmodels/ggml-base.en.bin ]]; then
+  if omarchy-done ensure omamobile-voxtype-setup; then
+    omarchy-done mark voxtype-install-invitation
+    voxdefault=${OMARCHY_PATH:-/usr/share/omarchy}/default/voxtype/config.toml
+    if [[ ! -f $voxconf && -f $voxdefault ]]; then
+      { mkdir -p "${voxconf%/*}" && cp "$voxdefault" "$voxconf"; } ||
+        echo "omamobile-setup-user: could not copy Omarchy's Voxtype config" >&2
+    fi
+    mkdir -p ~/.local/share/voxtype/models || true
+    for model in "$voxmodels"/ggml-*.bin; do
+      [[ -e ~/.local/share/voxtype/models/${model##*/} ]] ||
+        ln -sfn "$model" ~/.local/share/voxtype/models/"${model##*/}" ||
+        echo "omamobile-setup-user: could not link ${model##*/}" >&2
+    done
+  fi
+  # Omarchy 4.5 asks which dictation backend is the default
+  # (~/.config/omarchy/defaults/dictation) and ships two; its migration
+  # answers "voxtype" for someone who had Voxtype before, and a new user on a
+  # 4.5 image has no answer. The phone's is Voxtype, the one the voice bar
+  # drives, unless the owner has chosen. Omarchy 4.0 never reads the file.
+  dictation_default=~/.config/omarchy/defaults/dictation
+  if omarchy-done check omamobile-voxtype-setup && [[ ! -e $dictation_default ]] &&
+     omarchy-done ensure omamobile-dictation-default; then
+    mkdir -p "${dictation_default%/*}" && printf 'voxtype\n' >"$dictation_default" ||
+      echo "omamobile-setup-user: could not record Voxtype as the dictation default" >&2
+  fi
+  if omarchy-done check omamobile-voxtype-setup && ! omarchy-done check omamobile-voxtype-enabled; then
+    if systemctl --user enable voxtype.service; then
+      omarchy-done mark omamobile-voxtype-enabled
+    else
+      echo "omamobile-setup-user: could not enable voxtype.service; trying again at the next login" >&2
+    fi
+  fi
+fi
+# The Phone and Messages agent (omatel-agent, pulled in by omamobile-apps)
+# runs from login, so an incoming call or text notifies with no app open.
+# Its user unit is preset enabled (WantedBy=default.target), but a preset
+# reaches a session only when something applies it, and on a fresh install
+# of the Pixel 7 Pro (2026-11-03) it never was: Messages opened to "service
+# isn't running" until the unit was started by hand. So enable it, and
+# start it now, at every login: idempotent (systemd keeps an enabled unit
+# enabled and a running one running), only where the unit is installed, and
+# never a failure of this script (firstboot runs without a user manager, and
+# the next login does it). The apps also activate the agent over D-Bus when
+# they open; this is for the notifications between their openings.
+units=${OMAMOBILE_USER_UNITS:-/usr/lib/systemd/user}
+if [[ -f $units/omatel-agent.service ]]; then
+  systemctl --user enable --now omatel-agent.service ||
+    echo "omamobile-setup-user: could not enable omatel-agent.service; trying again at the next login" >&2
+fi
+# Omarchy's bt-agent.service (`bt-agent -c NoInputNoOutput`, accepting every
+# pairing) is held off on the phone by the package's drop-in
+# (bt-agent.service.d/omamobile.conf, a ConditionPathExists on
+# ~/.config/omamobile/bt-agent); the Bluetooth panel's own agent asks the
+# owner. A user manager that was already running when the package came in
+# hasn't read the drop-in, and may still run the agent: reload it, and stop
+# the agent. Every login, and nothing changes the unit's enabled state, so
+# the owner's opt-in file brings it back as before.
+if [[ -f $units/bt-agent.service && ! -e ~/.config/omamobile/bt-agent ]]; then
+  if [[ $(systemctl --user show -p DropInPaths --value bt-agent.service 2>/dev/null) != *bt-agent.service.d/omamobile.conf* ]]; then
+    systemctl --user daemon-reload || true
+  fi
+  if systemctl --user is-active --quiet bt-agent.service; then
+    systemctl --user stop bt-agent.service ||
+      echo "omamobile-setup-user: could not stop bt-agent.service; trying again at the next login" >&2
+  fi
+fi
+# Voxtype on the phone (docs/VOICE-PLAN.md, phase 3): Omarchy's base.en
+# stays the model, with Whisper's audio context cut to the clip's length
+# (context_window_optimization, for clips under 22.5 s). On the Pixel 7 Pro
+# with CPU frequency scaling, 12 s of speech takes base.en about 2.2 s that
+# way (5.0 s with the full 30 s window) and tiny.en 1.0 s (2.3 s), so base.en
+# now costs what tiny.en did.
+#  - The setting goes under [whisper] once, unless the config already sets
+#    it (a user's own value stays; a user who removes it keeps it removed).
+#  - 0.2.58-0.2.62 switched the daemon to tiny.en (the omamobile-voxtype-tiny
+#    marker). That is undone once, when base.en is downloaded, the model is
+#    still tiny.en and the config hasn't changed since (not newer than the
+#    marker by more than a minute): a model the user chose since stays.
+# Voxtype ignores a per-recording `--model` it hasn't prepared, so this is
+# the daemon's own config; it restarts once, and only if it was running.
+voxdone=~/.local/state/omarchy/done
+if [[ -f $voxconf ]]; then
+  voxrestart=0
+  if [[ -f $voxdone/omamobile-voxtype-tiny && -f ~/.local/share/voxtype/models/ggml-base.en.bin ]] &&
+    (($(stat -c %Y "$voxconf") <= $(stat -c %Y "$voxdone/omamobile-voxtype-tiny") + 60)) &&
+    sed -n '/^\[whisper\]$/,/^\[/p' "$voxconf" | grep -c '^model = "tiny.en"$' >/dev/null &&
+    omarchy-done ensure omamobile-voxtype-base; then
+    sed -i '/^\[whisper\]$/,/^\[/s/^model = "tiny.en"$/model = "base.en"/' "$voxconf"
+    voxrestart=1
+  fi
+  if ! grep -c '^[[:space:]]*context_window_optimization[[:space:]]*=' "$voxconf" >/dev/null &&
+    omarchy-done ensure omamobile-voxtype-context; then
+    if grep -c '^\[whisper\]$' "$voxconf" >/dev/null; then
+      sed -i -e '/^\[whisper\]$/a # Omamobile: Whisper'"'"'s context cut to the clip, about twice as fast on a phone' \
+        -e '/^\[whisper\]$/a context_window_optimization = true' "$voxconf"
+    else
+      printf '\n[whisper]\ncontext_window_optimization = true\n' >>"$voxconf"
+    fi
+    voxrestart=1
+  fi
+  if ((voxrestart)); then
+    systemctl --user try-restart voxtype.service || true
+  fi
+fi
+if omarchy-done ensure omamobile-menu-update; then
+  extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  mkdir -p "$(dirname "$extension")"
+  [[ -s $extension ]] || printf '{\n}\n' >"$extension"
+  if ! grep -q '"update.omarchy"' "$extension"; then
+    sed -i '0,/^{/s//{\n  \/\/ Omamobile: updates through the phone'"'"'s update sheet; no fwupd or Plymouth rebuilds\n  "update.omarchy": {"icon": "\xee\xa4\x80", "iconFont": "omarchy", "label": "Omarchy", "action": "omarchy-shell shell summon omamobile.update '"'"'{}'"'"'"},\n  "update.firmware": {"when": "false"},\n  "update.config.plymouth": {"when": "false"},/' "$extension"
+  fi
+fi
+
+# Menu rows that break the phone or can't work on it (TOUCH-PLAN 0.2, 0.3,
+# 3.3), hidden through the menu extension file with a failing "when". Checked
+# by content at every login, not by a marker: a row the file doesn't name yet
+# is added, and one the user has given their own entry (any value) is left
+# as they set it. Children are listed too, since the menu's search finds a
+# row under a hidden parent.
+menu_hide() {
+  local comment=$1 id rows=()
+  shift
+  for id; do rows+=("$id" '{"when": "false"}'); done
+  menu_rows "$comment" "${rows[@]}"
+}
+# The same for rows of its own: an id, then its whole entry. A reused id
+# replaces Omarchy's entry rather than adding to it (an entry with only
+# "when" shows a row with no label, icon or action), so a row that should
+# show at times carries all of its fields.
+menu_rows() {
+  local comment=$1 id rows=""
+  shift
+  local extension=~/.config/omarchy/extensions/omarchy-menu.jsonc
+  mkdir -p "$(dirname "$extension")"
+  [[ -s $extension ]] || printf '{\n}\n' >"$extension"
+  while (($# >= 2)); do
+    id=$1
+    grep -qF "\"$id\"" "$extension" || rows+="  \"$id\": $2,"$'\n'
+    shift 2
+  done
+  [[ -n $rows ]] || return 0
+  OMAMOBILE_ROWS="  // Omamobile: $comment"$'\n'"${rows%$'\n'}" \
+    awk '!done && /^[[:space:]]*\{/ {print; print ENVIRON["OMAMOBILE_ROWS"]; done = 1; next} {print}' \
+    "$extension" >"$extension.new"
+  mv -f "$extension.new" "$extension"
+}
+# Update > Channel and omarchy-refresh-pacman put Omarchy's x86_64 pacman.conf
+# over the phone's (omamobile-omarchy refuses both too); Update > Config >
+# Hyprland and Shell reset the files that hold the phone's setup.
+menu_hide "these replace the phone's pacman.conf or its phone setup" \
+  update.channel update.channel.stable update.channel.rc update.channel.edge update.channel.dev \
+  update.config.hyprland update.config.shell
+# Logout leaves a phone at SDDM's password prompt with no keyboard (SDDM's
+# Relogin brings the session back, but the menu shouldn't offer it).
+menu_hide "no logout on a phone" system.logout
+menu_hide "no EFI, no encrypted drive, no trackpad on the phone" \
+  setup.direct-boot update.password.drive update.hardware.trackpad
+menu_hide "no keyboard to learn bindings for" learn.keybindings learn.tmux-keybindings learn.herdr-keybindings
+menu_hide "the phone's status bar stays at the top" \
+  style.bar.position.left style.bar.position.right style.bar.position.bottom \
+  trigger.toggle.top-bar trigger.toggle.one-window-ratio trigger.toggle.workspace-layout
+# The same rows under the ids Omarchy 4.5 gave them when Style became
+# Appearance (a row the installed Omarchy doesn't have is an entry nothing
+# reads), and its disk-unlock row, which the once-only block above hid under
+# its 4.0 id.
+menu_hide "the phone's status bar stays at the top (Omarchy 4.5's ids)" \
+  appearance.top-bar.position.left appearance.top-bar.position.right appearance.top-bar.position.bottom \
+  appearance.top-bar.hide appearance.top-bar.show \
+  appearance.windows.one-window-ratio-on appearance.windows.one-window-ratio-off \
+  appearance.workspace-layout appearance.workspace-layout.dwindle appearance.workspace-layout.scrolling \
+  appearance.workspace-layout.floating
+menu_hide "no disk-unlock screen on the phone (Omarchy 4.5's id)" appearance.unlock
+# New in Omarchy 4.5: a dock for floating workspaces, which a phone never has
+# (one maximized app per workspace), and a kernel update that would install a
+# kernel the phone can't boot (the phone's kernel is linux-omamobile, written
+# to slot B by its own hook).
+menu_hide "no dock and no other kernel on a phone (Omarchy 4.5)" \
+  appearance.dock appearance.dock.always-on appearance.dock.autohide appearance.dock.position \
+  appearance.dock.position.bottom appearance.dock.position.left appearance.dock.position.right appearance.dock.position.top \
+  update.kernel
+# Setup > Typing (Keyboard Layouts, Input Methods) reads and sets fcitx5's
+# input group through fcitx5-remote (#972). The phone keeps fcitx5 off so
+# squeekboard holds the input-method slot (omarchy-fcitx5-omamobile.conf),
+# so the save fails before it writes anything, and the call D-Bus-activates
+# fcitx5 behind squeekboard. The rows come back for a user who turns fcitx5
+# on with the unit's own switch (~/.config/omamobile/fcitx5).
+typing=$'"icon": "\xef\x84\x9c", "when": "test -e ~/.config/omamobile/fcitx5"'
+menu_rows "Typing needs fcitx5, which the phone keeps off (touch ~/.config/omamobile/fcitx5)" \
+  setup.typing "{$typing, \"label\": \"Typing\"}" \
+  setup.typing.keyboard "{$typing, \"label\": \"Keyboard Layouts\", \"action\": \"omarchy-setup-keyboard\"}" \
+  setup.typing.input "{$typing, \"label\": \"Input Methods\", \"action\": \"omarchy-setup-input\"}"
+menu_hide "x86_64-only installers" \
+  install.windows install.browser.chrome install.browser.edge \
+  install.service.dropbox install.service.spotify install.service.nordvpn \
+  install.ai.chatgpt install.ai.lm-studio \
+  install.gaming.steam install.gaming.minecraft install.gaming.geforce-now install.gaming.xbox-controllers \
+  install.gaming.battlenet install.gaming.lutris install.gaming.heroic
+
+# Idle on a phone (TOUCH-PLAN 1.6): Omarchy's defaults show an animated
+# full-brightness screensaver after 2.5 minutes and lock after 5, on an OLED
+# panel. A phone locks (and blanks) after a minute and shows no screensaver.
+# Once, and only for a user without an idle block of their own (the phone
+# profile carries this one, so new users have it from the start); Omarchy's
+# Trigger > Toggle > Screensaver and the idle settings still change it.
+if omarchy-done ensure omamobile-idle; then
+  if python3 - "$config/shell.json" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+try:
+    with open(path) as f:
+        config = json.load(f)
+except FileNotFoundError:
+    sys.exit(1)
+phone = {"screensaver": 0, "lock": 60}
+if "idle" not in config:
+    config["idle"] = phone
+    with open(path + ".new", "w") as f:
+        json.dump(config, f, indent=2)
+        f.write("\n")
+    os.replace(path + ".new", path)
+# The toggle follows when the idle block is the phone's (seeded now, or
+# from the profile)
+sys.exit(0 if config["idle"] == phone else 1)
+PY
+  then
+    mkdir -p ~/.local/state/omarchy/toggles
+    touch ~/.local/state/omarchy/toggles/screensaver-off
+  fi
+fi
+
+# Like Android, waking the phone from its screensaver shows the PIN lock
+# (patch 0006 honours the lock-after-screensaver toggle). Set once.
+if omarchy-done ensure omamobile-lock-after-screensaver; then
+  mkdir -p ~/.local/state/omarchy/toggles
+  touch ~/.local/state/omarchy/toggles/lock-after-screensaver
+fi
+
+# Omarchy's installer gives each user an unencrypted default keyring (no
+# password, never locked)
+# (install/user/default-keyring.sh), so apps that keep secrets, Chromium
+# among them, don't ask for a keyring password that the phone's autologin
+# never types (on the Pixel 9a, Chromium's first start opened a "Choose
+# password for new keyring" prompt). A phone user is made without that
+# installer, so run Omarchy's own script: it creates only what is missing.
+keyring=${OMARCHY_PATH:-/usr/share/omarchy}/install/user/default-keyring.sh
+if [[ -f $keyring ]]; then bash "$keyring"; fi

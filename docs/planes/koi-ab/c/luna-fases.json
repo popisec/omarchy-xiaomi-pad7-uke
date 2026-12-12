@@ -1,0 +1,12 @@
+{
+ "id": "luna-fases",
+ "titulo": "Fases de la luna",
+ "c": "luna-fases-c.png",
+ "c2": null,
+ "tira": "luna-fases-tira.png",
+ "cambio": "El mismo reflejo siguiendo la luna real: la fase recorta el disco (con el borde de la sombra en dos tonos, que le da bulto), la estela y la luz encogen con la fase, la luna fina se dibuja un pelo más gorda y con luna nueva no hay disco ni luz: se reflejan siete estrellas (la W de Casiopea) que titilan.",
+ "porque": "En A la creciente eran tres píxeles sueltos y en B un disco gris con un filo: se leía «bola». En C cada fase se distingue de un vistazo (creciente, cuarto, gibosa, llena, menguante), sigue siendo un reflejo roto por el agua y la noche cambia de verdad con la luna: la llena alumbra a 30 px, el cuarto a 20, la nueva nada y a cambio salen las estrellas.",
+ "riesgo": "La parte oscura de la luna no se dibuja (en B era un disco gris): la gibosa se distingue de la llena menos que el cuarto o la creciente. En la imagen comparativa las cuatro lunas quedan apretadas (cada una alumbra solo su casilla); se ven mejor en la tira de seis.",
+ "animacion": "Igual que la luna llena: la onda corta y desplaza la parte iluminada y mueve la estela. Las estrellas de la luna nueva titilan (cruz tenue de vez en cuando) y la onda las corre 1 px al pasar.",
+ "shader": "Sobre el sprite de la luna, una comparación por píxel con el terminador (x frente a cos(fase)·ancho de la fila); radio y fuerza de la luz, largo y ancho de la estela son rectas en función de la parte iluminada. Las estrellas son una lista fija de 7 puntos."
+}

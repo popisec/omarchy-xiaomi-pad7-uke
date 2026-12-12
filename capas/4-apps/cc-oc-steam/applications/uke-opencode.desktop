@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OpenCode
+GenericName=Agente de código en terminal
+Comment=OpenCode 2.x (paquete opencode de ALARM extra) en una terminal
+Exec=xdg-terminal-exec --app-id=TUI.opencode -e /usr/bin/opencode
+Path=/home/omarchy
+Terminal=false
+Icon=/home/omarchy/.local/share/icons/uke-opencode.svg
+Categories=Development;
+Keywords=opencode;ai;agente;code;
+StartupNotify=true
+# uke-cc-oc-steam

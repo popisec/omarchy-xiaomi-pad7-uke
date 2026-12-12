@@ -1,0 +1,21 @@
+{
+ "id": "hundimiento",
+ "titulo": "Hundimiento (muerte)",
+ "c": "hundimiento-c.png",
+ "c2": null,
+ "tira": "hundimiento-tira.png",
+ "cambio": "El koi viejo se queda quieto con el sol en el lomo, se tumba de lado y cierra el ojo como quien se duerme, y baja girando despacio: el agua se cierra sobre él con un anillo, pierde el rojo, se vuelve azul pálido y se posa en el fondo hasta apagarse. La última burbuja revienta en la onda final y de ella brota un loto con su hojita, al que se acerca un koi joven.",
+ "porque": "En A y B el pez solo se oscurecía y se deshacía en puntos: parecía borrarse, no bajar. Aquí se ve agua encima de él (el color se enfría por escalones, el anillo y los destellos pasan por delante, la sombra se le junta, las burbujas crecen al acercarse y revientan arriba) y acaba pareciéndose a las piedras del fondo. De costado ya se entiende (perfil con un ojo, agalla, aleta dorsal, vientre claro, cola en abanico) sin parecer un pez muerto, hay luz (sol en el lomo y en la cresta de las ondas, dorado al atardecer) y el final cuenta algo en vez de cortar.",
+ "riesgo": "Dura más: unos 15 s con el cierre, frente a 10. El ojo cerrado en arquito es un guiño de dibujo animado que puede no gustar (se quita sin tocar lo demás). La tira usa el kohaku viejo y no el showa de A/B: es el primer koi que morirá en el estanque y en una cabeza negra el ojo apenas se ve (en la tira grande están el showa de noche y el ogon al atardecer). El loto es el B sobre una hojita nueva: si se elige otro loto, se cambia por ese.",
+ "animacion": "0–3 s quieto (la cola se rinde, el sol titila en el lomo); 3–5 s se tumba y a los 4,4 s cierra el ojo; 5–10 s baja encogiendo al 70 %, girando unos 17° y meciéndose 1 px como una hoja, con un anillo que se abre arriba y tres burbujas; 10–11 s se apaga en el fondo; a los 12 s revienta la última burbuja en la onda final, y de 12,6 a 14,2 s el capullo se abre en loto mientras llega el koi más cercano. Todo a 8–12 fps con el agua a sus 4 pasos por segundo; nada se trama al moverse.",
+ "shader": "Son reglas sobre lo que el pez B ya calcula: el vuelco es girar un ángulo la coordenada a lo ancho antes de mirar el dibujo, y la profundidad son tres multiplicaciones y dos mezclas con el color del agua de ese píxel, en 5 escalones. Los anillos son la distancia a una elipse con una regla angular para partirse en arcos; burbujas, capullo y loto son sprites de 1 a 7 px.",
+ "tiempos": [
+  {"de": 0.0, "a": 3.0, "que": "Quieto en la superficie: la cola deja de ondular en 1,5 s; brillo de sol en el lomo; a los 2,2 s suelta una burbuja."},
+  {"de": 3.0, "a": 5.0, "que": "Se tumba de lado (55°, nunca panza arriba); a los 4,4 s cierra el ojo."},
+  {"de": 5.0, "a": 10.0, "que": "Se hunde con arranque y llegada suaves: encoge al 70 %, gira ~17°, se enfría de color en 5 escalones. El anillo de la superficie nace a los 5,0 s y dura 3,6 s. Burbujas a los 5,4, 6,8 y 8,2 s (1,6 s de subida cada una)."},
+  {"de": 10.0, "a": 11.2, "que": "Posado en el fondo, la silueta azul se apaga en 3 escalones de 0,4 s."},
+  {"de": 10.8, "a": 12.2, "que": "Sube la última burbuja; al reventar (12,2 s) sale la onda final doble, que dura unos 3 s."},
+  {"de": 12.6, "a": 14.2, "que": "Loto de recuerdo: capullo (12,6 s), medio abierto (13,4 s), abierto (14,2 s) con tres destellos de 0,6 s."},
+  {"de": 13.0, "a": 17.0, "que": "El koi más cercano llega en 1,5 s, se queda un momento y sigue su camino."}
+ ]
+}

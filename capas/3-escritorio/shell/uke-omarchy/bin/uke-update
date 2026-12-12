@@ -1,0 +1,776 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Omarchy's update, for the uke (Xiaomi Pad 7).
+
+  uke-update [--ignorar-bateria] [--ignorar-turno] [--permitir-arranque] [--permitir-escritorio]
+                     update everything now, in this terminal, as the desktop user. The bar's
+                     update icon and "omarchy update" land here (patch 0012). sudo asks once;
+                     there is no other question
+  uke-update check [--json] [--offline]
+                     what an update would bring, and whether it may run now
+  uke-update available
+                     for the bar's icon (patch 0021): exit 0 and one line when there is
+                     anything to update, exit 1 when the system is up to date
+  uke-update rollback
+                     put back the versions the last update replaced (from pacman's cache,
+                     where the update left a copy of each critical package first)
+  uke-update status  the last result
+  uke-update run-migration NAME.sh
+                     run one migration the update held, after a review
+
+Ported from derekross/omarchy-mobile, packages/omamobile-omarchy/bin/
+omamobile-update (MIT, Copyright (c) Derek Ross): terminal path only, with the
+uke's own checks.
+
+The uke follows Omarchy's stable aarch64 repository, listed before Arch Linux
+ARM's: Omarchy, quickshell (rebuilt by Omarchy for each Qt) and Hyprland
+(pinned by Omarchy to the version its config is written for) come from there.
+Only the kernel and the firmware stay held (uke-hold.conf): the uke boots its
+own boot.img and carries its own firmware.
+
+Before anything is installed it refuses:
+  - when run as root: Omarchy keeps its migration state per user;
+  - below 30% battery unless charging;
+  - when /etc/pacman.conf doesn't include /etc/pacman.d/uke-hold.conf in
+    [options] or the hold misses linux-aarch64 or linux-firmware*, or when
+    [omarchy] isn't Omarchy's stable channel listed before core/extra/alarm/aur;
+  - while another session holds the tablet's 'sistema' turn (uke-turno), unless the user, asked in the
+    terminal, says to go ahead; during the update uke-update holds that turn itself;
+  - with less than 10 GiB free;
+  - when the update would install a kernel, bootloader, initramfs or boot-image
+    tool (--permitir-arranque) or firmware (never);
+  - when Qt changes version and Omarchy has no new quickshell for it in the
+    same update, or Hyprland would come from outside [omarchy]
+    (--permitir-escritorio): quickshell dies on a Qt it wasn't built for.
+
+When pacman refuses the plan because new packages would break installed ones (Arch Linux ARM moving
+aquamarine/hyprgraphics ahead of the Hyprland Omarchy pins), those packages and the ones that need them
+are left for a later update (pacman --ignore, through the omarchy-update-system-pkgs stand-in) and the
+rest goes ahead; nothing in NOT_DEFERRABLE is ever left behind. Any other refusal shows pacman's words.
+
+Then: a copy of every critical package's installed version goes to pacman's
+cache (uke-repaquetar), and Omarchy's own omarchy-update runs, unchanged, with
+stand-ins first on PATH (/usr/lib/uke-omarchy/update-bin): no snapshot, no AUR,
+no fwupd, orphans listed, no restart questions, risky migrations held.
+
+After: if mesa changed, a new process must get the hardware GPU (uke-gpu-check);
+if not, mesa goes back by itself. The shell must be running again and Hyprland
+must report no config errors; when something fails, `uke-update rollback` puts
+the previous versions back.
+
+Output: ~/.local/state/uke/update/{update.log,last.json,before.json};
+Omarchy's own transcript in /tmp/omarchy-update.log.
+"""
+import datetime
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "uke/update")
+LIB = os.environ.get("UKE_OMARCHY_LIB", "/usr/lib/uke-omarchy")
+SHIMS = os.path.join(LIB, "update-bin")
+REPACK = os.path.join(LIB, "uke-repaquetar")
+GPU_CHECK = os.path.join(LIB, "uke-gpu-check")
+OMARCHY_UPDATE = os.environ.get("UKE_OMARCHY_UPDATE", "/usr/bin/omarchy-update")
+SUDO = os.environ.get("UKE_SUDO", "/usr/bin/sudo")
+SCRIPT = os.environ.get("UKE_SCRIPT", "script")
+CHECKUPDATES = os.environ.get("UKE_CHECKUPDATES", "checkupdates")
+PACMAN = os.environ.get("UKE_PACMAN", "pacman")
+PACMAN_CONF = os.environ.get("UKE_PACMAN_CONF", "/etc/pacman.conf")
+HOLD_CONF = os.environ.get("UKE_HOLD_CONF", "/etc/pacman.d/uke-hold.conf")
+CACHE = os.environ.get("UKE_CACHE", "/var/cache/pacman/pkg")
+TURNO = os.environ.get("UKE_TURNO_DIR", "/run/uke-turno-sistema.d")
+TURNO_OLD = "/run/uke-turno.d"
+POWER = os.environ.get("UKE_POWER_SUPPLY", "/sys/class/power_supply")
+PATCH_STATUS = os.environ.get("UKE_PATCH_STATUS", "/var/lib/uke/omarchy-parches/status.json")
+OMARCHY_PATH = os.environ.get("OMARCHY_PATH") or "/usr/share/omarchy"
+MIN_BATTERY = int(os.environ.get("UKE_MIN_BATTERY", "30"))
+MIN_FREE = 10 * 1024 ** 3  # omarchy-update-requires-free-space's limit
+OMARCHY_LOG = "/tmp/omarchy-update.log"
+
+# Held for good: the uke boots its own kernel and carries its own firmware.
+HELD = ("linux-aarch64", "linux-firmware*")
+NEVER = re.compile(r"^(linux-firmware.*|qbootctl)$")
+# Kernels, bootloaders, initramfs and boot-image tools (--permitir-arranque).
+# android-tools (adb/fastboot) is NOT here since 10-dic-2026: on the tablet it only serves adb for scrcpy; the boot.img
+# is always flashed from the PC (build/gates), never from the tablet. It blocked the whole update for nothing.
+BOOT = re.compile(
+    r"^(linux|linux-(aarch64|lts|zen|hardened|rt|omarchy.*|rpi.*)(-headers)?|limine(-.*)?|grub|"
+    r"efibootmgr|sbctl|snapper|snap-pac|mkinitcpio|dracut|booster|ukify|systemd-ukify|fwupd|"
+    r"mkbootimg|uboot-tools)$")
+# quickshell is built against Qt's private API: a Qt version change needs Omarchy's new quickshell.
+QT_CORE = ("qt6-base", "qt6-declarative", "qt6-wayland", "qt6-svg", "qt6-shadertools")
+# What gets a copy in pacman's cache before the update, so it can go back (uke-repaquetar).
+CRITICAL = re.compile(r"^(mesa|vulkan-.*|libva-mesa-driver|quickshell|omarchy.*|hyprland|hyprpm|aquamarine|"
+                      r"hypr(utils|lang|cursor|graphics|wire|land-guiutils|land-qt-support)|"
+                      r"xdg-desktop-portal-hyprland|qt6-.*|claude-desktop|walker|elephant.*)$")
+MESA = re.compile(r"^(mesa|vulkan-.*|libva-mesa-driver|opencl-mesa)$")
+# Never left behind by a deferral: holding one of these back while the rest moves is a partial upgrade
+# of the desktop's core, so pacman's refusal stands and nothing is installed.
+NOT_DEFERRABLE = re.compile(r"^(omarchy.*|uke-.*|quickshell|qt6-.*|glibc|gcc-libs|systemd.*|pacman.*|"
+                            r"mesa|vulkan-.*|libva-mesa-driver|linux.*)$")
+DEFER_ROUNDS = 6
+# Hyprland's own libraries and tools move together: Arch Linux ARM rebuilds them all for its Hyprland, and a
+# rebuild may link the new libraries without saying so in its dependencies. When any of them has to wait,
+# they all wait for the Hyprland Omarchy pins.
+HYPR_STACK = re.compile(r"^(aquamarine|hypr.*|xdg-desktop-portal-hyprland)$")
+
+
+def now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def load_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".new"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def read_sys(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def heading(text):
+    print("\x1b[32m\n%s\x1b[0m" % text, flush=True)
+
+
+# ---------------------------------------------------------------- checks
+
+
+def battery():
+    """{"present", "percent", "charging"}. qcom-battmgr's current_now has the
+    wrong sign, so charging comes from status and the chargers' online."""
+    present, percent, charging = False, -1, False
+    try:
+        supplies = sorted(os.listdir(POWER))
+    except OSError:
+        supplies = []
+    for name in supplies:
+        d = os.path.join(POWER, name)
+        kind = read_sys(os.path.join(d, "type"))
+        if kind == "Battery" and read_sys(os.path.join(d, "present")) != "0" and not present:
+            cap = read_sys(os.path.join(d, "capacity"))
+            if cap.isdigit():
+                present, percent = True, int(cap)
+            if read_sys(os.path.join(d, "status")) in ("Charging", "Full"):
+                charging = True
+        elif kind in ("Mains", "USB", "USB_C", "USB_PD", "Wireless") and read_sys(os.path.join(d, "online")) == "1":
+            charging = True
+    return {"present": present, "percent": percent, "charging": charging}
+
+
+def battery_blocker(bat):
+    if bat["present"] and not bat["charging"] and bat["percent"] < MIN_BATTERY:
+        return "Batería al %d%%: carga hasta el %d%% o enchufa el cargador" % (bat["percent"], MIN_BATTERY)
+    return ""
+
+
+def hold_blocker():
+    """"" when pacman.conf includes uke-hold.conf in [options], the hold names
+    the kernel and the firmware, and [omarchy] is the stable channel listed
+    before Arch Linux ARM's repositories."""
+    try:
+        with open(PACMAN_CONF) as f:
+            conf = f.read()
+    except OSError as e:
+        return "no puedo leer %s: %s" % (PACMAN_CONF, e.strerror)
+    options = re.search(r"^\s*\[options\][^\n]*\n(.*?)(?=^\s*\[|\Z)", conf, re.M | re.S)
+    if not options or not re.search(r"^\s*Include\s*=\s*%s\s*$" % re.escape(HOLD_CONF), options.group(1), re.M):
+        return "%s no incluye %s en [options]: sin él, pacman subiría el kernel y el firmware" % (PACMAN_CONF, HOLD_CONF)
+    try:
+        with open(HOLD_CONF) as f:
+            hold = f.read()
+    except OSError as e:
+        return "no puedo leer %s: %s" % (HOLD_CONF, e.strerror)
+    ignored = set()
+    for m in re.finditer(r"^\s*IgnorePkg\s*=\s*(.*)$", hold, re.M):
+        ignored.update(m.group(1).split())
+    missing = [p for p in HELD if p not in ignored]
+    if missing:
+        return "%s no retiene %s" % (HOLD_CONF, ", ".join(missing))
+    repos = [r for r in re.findall(r"^\s*\[([^\]]+)\]", conf, re.M) if r != "options"]
+    if "omarchy" not in repos:
+        return "%s no tiene el repositorio [omarchy] (stable/aarch64): sin él, quickshell y Hyprland no van a la par" % PACMAN_CONF
+    later = [r for r in ("core", "extra", "alarm", "aur") if r in repos and repos.index(r) < repos.index("omarchy")]
+    if later:
+        return "%s debe poner [omarchy] antes de [%s]" % (PACMAN_CONF, later[0])
+    section = re.search(r"^\s*\[omarchy\][^\n]*\n(.*?)(?=^\s*\[|\Z)", conf, re.M | re.S).group(1)
+    if not re.search(r"^\s*Server\s*=\s*https://pkgs\.omarchy\.org/stable/", section, re.M):
+        return "[omarchy] no es el canal stable de Omarchy (la uke solo sigue stable)"
+    return ""
+
+
+def turno_blocker():
+    for d in (TURNO, TURNO_OLD):
+        if os.path.isdir(d):
+            owner = read_sys(os.path.join(d, "dueno")).splitlines()
+            who = owner[0] if owner else "?"
+            what = owner[2] if len(owner) > 2 else ""
+            return "la sesión '%s' tiene el turno 'sistema' de la tablet (%s): espera a que lo suelte" % (who, what)
+    return ""
+
+
+def free_bytes(path="/"):
+    try:
+        s = os.statvfs(path)
+        return s.f_bavail * s.f_frsize
+    except OSError:
+        return -1
+
+
+def installed():
+    out = subprocess.run([PACMAN, "-Q"], capture_output=True, text=True)
+    return dict(l.split()[:2] for l in out.stdout.splitlines() if len(l.split()) >= 2)
+
+
+def upstream(version):
+    """1:26.2.5-1 -> 26.2.5 (no epoch, no pkgrel)."""
+    return version.split(":", 1)[-1].rsplit("-", 1)[0]
+
+
+def sup_plan(db, ignore=()):
+    """pacman -Sup on checkupdates' databases: ([(repo, name, version)], pacman's error lines)."""
+    cmd = [PACMAN, "-Sup", "--dbpath", db, "--logfile", "/dev/null", "--print-format", "%r %n %v"]
+    if ignore:
+        cmd += ["--ignore", ",".join(sorted(ignore))]
+    try:
+        plan = subprocess.run(cmd, capture_output=True, text=True, timeout=120, env=dict(os.environ, LC_ALL="C"))
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [], ["pacman -Sup: %s" % e]
+    targets = []
+    for l in plan.stdout.splitlines():
+        parts = l.split()
+        if len(parts) == 3 and not l.startswith(("::", "warning", "error")):
+            targets.append((parts[0], parts[1], parts[2]))
+    errors = [l.strip() for l in (plan.stderr + plan.stdout).splitlines()
+              if l.startswith(("error", ":: ")) and "ignoring package" not in l]
+    return targets, errors
+
+
+BREAKS = re.compile(r"installing (\S+) \(.*\) breaks dependency '.*' required by (\S+)")
+UNSATISFIED = re.compile(r"unable to satisfy dependency '.*' required by (\S+)")
+
+
+def defer_for(errors, pending):
+    """Packages to leave for a later update so pacman's plan resolves: a new package that would break an
+    installed one waits, and so does a new package whose dependency is waiting. None when the refusal is
+    of another kind, or would hold back something NOT_DEFERRABLE."""
+    out = set()
+    for e in errors:
+        m = BREAKS.search(e) or UNSATISFIED.search(e)
+        if not m:
+            continue
+        name = m.group(1)
+        if name not in pending or NOT_DEFERRABLE.match(name):
+            return None
+        out.add(name)
+    return out or None
+
+
+def pending_updates(offline=False, details=None):
+    """(lines "name old -> new", [(repo, name, version)] pacman would install, error).
+    The plan comes from pacman -Sup on checkupdates' fresh copy of the
+    databases, so it honours IgnorePkg and repository order; the raw lines don't.
+    When pacman refuses because some new packages break installed ones (Arch Linux ARM moving the
+    Hyprland libraries before Omarchy rebuilds its Hyprland), those packages and the ones that need them
+    are left for a later update and the rest goes ahead; details["deferred"] lists them and
+    details["pacman"] has pacman's own words."""
+    details = {} if details is None else details
+    details.setdefault("deferred", [])
+    details.setdefault("pacman", [])
+    if offline:
+        return [], [], ""
+    try:
+        out = subprocess.run([CHECKUPDATES, "--nocolor"], capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return [], [], "checkupdates: %s" % e
+    if out.returncode not in (0, 2):  # 2: nothing to update
+        return [], [], "no pude comprobar las actualizaciones (¿sin red?): %s" % (out.stderr.strip()[-200:] or out.returncode)
+    lines = [l for l in out.stdout.splitlines() if l.strip()]
+    db = os.environ.get("CHECKUPDATES_DB") or os.path.join(os.environ.get("TMPDIR") or "/tmp", "checkup-db-%d" % os.getuid())
+    targets = []
+    if lines:
+        pending = {l.split()[0] for l in lines}
+        deferred = set()
+        targets, errors = sup_plan(db)
+        first = errors
+        for _ in range(DEFER_ROUNDS):
+            if targets or not errors:
+                break
+            more = defer_for(errors, pending)
+            if not more or more <= deferred:
+                break
+            deferred |= more
+            targets, errors = sup_plan(db, deferred)
+        if any(HYPR_STACK.match(n) for n in deferred):
+            whole = deferred | {n for n in pending if HYPR_STACK.match(n)}
+            if whole != deferred:
+                deferred = whole
+                targets, errors = sup_plan(db, deferred)
+        if not targets:
+            details["pacman"] = (errors or first)[:6]
+            why = "; ".join(details["pacman"][:3]) or "sin mensaje"
+            return lines, [], "pacman -Sup no dio un plan, no actualizo a ciegas. pacman dice: %s" % why
+        if deferred:
+            details["deferred"] = sorted(deferred)
+            details["pacman"] = first[:6]
+    return lines, targets, ""
+
+
+def package_blockers(targets, allow_boot, allow_desktop, have=None):
+    have = installed() if have is None else have
+    names = sorted({n for _, n, _ in targets})
+    never = [n for n in names if NEVER.match(n)]
+    boot = [n for n in names if BOOT.match(n)]
+    qt = ["%s %s -> %s" % (n, upstream(have[n]), upstream(v)) for _, n, v in targets
+          if n in QT_CORE and n in have and upstream(have[n]) != upstream(v)]
+    hypr = ["hyprland de [%s]" % r for r, n, _ in targets if n == "hyprland" and r != "omarchy"]
+    out = []
+    if never:
+        out.append("la actualización instalaría %s, que la uke retiene siempre (uke-hold.conf); "
+                   "¿se cayó IgnorePkg?" % ", ".join(never))
+    if boot and not allow_boot:
+        out.append("instalaría %s: la uke arranca su propio boot.img (build/gates); revísalo y usa "
+                   "--permitir-arranque" % ", ".join(boot))
+    if qt and "quickshell" not in names and not allow_desktop:
+        out.append("Qt cambia de versión (%s) y Omarchy aún no ha publicado un quickshell para ella: la barra no "
+                   "arrancaría. Espera unos días a que salga (o --permitir-escritorio)" % "; ".join(qt))
+    if hypr and not allow_desktop:
+        out.append("%s: Hyprland debe venir del repositorio de Omarchy, que lo fija a su versión "
+                   "(¿falta [omarchy] o va detrás?)" % ", ".join(hypr))
+    return out, {"never": never, "boot": boot, "qt": qt, "hyprland": hypr}
+
+
+def patch_summary():
+    s = load_json(PATCH_STATUS) or {}
+    return {"result": s.get("result", "never"), "omarchy": s.get("omarchy"), "applied": s.get("applied") or [],
+            "failed": (s.get("failed") or {}).get("patch"), "message": s.get("message", ""),
+            "log": s.get("log", "/var/log/uke/omarchy-parches.log")}
+
+
+def local_blockers(ignore_battery=False, ignore_turno=False):
+    """The checks that need no network."""
+    out = []
+    if os.geteuid() == 0:
+        out.append("no como root: Omarchy guarda el estado de las migraciones por usuario y el de root está "
+                   "vacío (se ejecutarían todas). Usa el icono de la barra o lánzalo como omarchy")
+    if not ignore_battery:
+        b = battery_blocker(battery())
+        if b:
+            out.append(b)
+    h = hold_blocker()
+    if h:
+        out.append(h)
+    if not ignore_turno:
+        t = turno_blocker()
+        if t:
+            out.append(t)
+    free = free_bytes()
+    if 0 <= free < MIN_FREE:
+        out.append("solo hay %.1f GiB libres; el update de Omarchy pide 10 GiB" % (free / 1024 ** 3))
+    return out
+
+
+def check(offline=False, allow_boot=False, allow_desktop=False):
+    bat = battery()
+    blockers = [b for b in local_blockers() if not b.startswith("no como root")]
+    details = {}
+    lines, targets, err = pending_updates(offline, details)
+    pkg, kinds = package_blockers(targets, allow_boot, allow_desktop)
+    blockers += pkg
+    if err:
+        blockers.append(err)
+    free = free_bytes()
+    have = installed()
+    return {
+        "battery": bat, "min_battery": MIN_BATTERY, "hold": hold_blocker() or "ok", "turno": turno_blocker() or "libre",
+        "free_gib": round(free / 1024 ** 3, 1) if free >= 0 else None,
+        "omarchy": have.get("omarchy", ""), "updates": lines,
+        "plan": ["%s/%s %s" % t for t in targets], "update_count": len(targets),
+        "held_by_pacman": sorted({l.split()[0] for l in lines} - {n for _, n, _ in targets} - set(details["deferred"])),
+        "deferred": details["deferred"], "pacman_says": details["pacman"],
+        "kinds": kinds, "patches": patch_summary(), "checked_offline": offline,
+        "blockers": blockers, "ok": not blockers,
+    }
+
+
+# ---------------------------------------------------------------- going back
+
+
+def cache_file(name, version):
+    for f in sorted(os.listdir(CACHE)):
+        if f.startswith("%s-%s-" % (name, version)) and ".pkg.tar" in f and not f.endswith((".sig", ".part")):
+            rest = f[len("%s-%s-" % (name, version)):]
+            if "-" not in rest.split(".pkg.tar")[0]:  # just the arch: not a longer name or version
+                return os.path.join(CACHE, f)
+    return None
+
+
+def changed_since(before, after):
+    return sorted(n for n in set(before) | set(after) if before.get(n) != after.get(n))
+
+
+def put_back(names, before):
+    """pacman -U the previous versions of names (those that existed before).
+    Returns (ok, missing names)."""
+    files, missing = [], []
+    for n in names:
+        if n not in before:
+            continue  # new in this update: left in place
+        f = cache_file(n, before[n])
+        if f:
+            files.append(f)
+        else:
+            missing.append("%s %s" % (n, before[n]))
+    if not files:
+        return not missing, missing
+    say("Volviendo a: %s" % ", ".join("%s %s" % (n, before[n]) for n in names if n in before and n not in
+                                         [m.split()[0] for m in missing]))
+    r = subprocess.run([SUDO, "env", "OMARCHY_ALLOW_DIRECT_PACMAN=1", PACMAN, "-U", "--noconfirm"] + files)
+    return r.returncode == 0 and not missing, missing
+
+
+def rollback(_args):
+    before = (load_json(os.path.join(STATE, "before.json")) or {}).get("packages")
+    if not before:
+        say("No hay un update anterior registrado (falta %s)" % os.path.join(STATE, "before.json"))
+        return 1
+    names = changed_since(before, installed())
+    if not names:
+        say("Nada que deshacer: los paquetes están como antes del último update")
+        return 0
+    added = [n for n in names if n not in before]
+    if added:
+        say("Paquetes nuevos de ese update que se quedan: %s" % " ".join(added))
+    ok, missing = put_back(names, before)
+    if missing:
+        say("Sin copia en la caché (no se pueden devolver): %s" % ", ".join(missing))
+    say("Vuelta atrás %s. Reinicia la barra (omarchy-restart-shell) o la tablet si cambió Hyprland o mesa."
+        % ("hecha" if ok else "INCOMPLETA"))
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- after the update
+
+
+def post_checks(before):
+    """Problems after the update ([] = all good). mesa goes back by itself when
+    a new process can't get the hardware GPU."""
+    after = installed()
+    changed = changed_since(before, after)
+    problems = []
+    if any(MESA.match(n) for n in changed):
+        heading("Comprobando la GPU con la mesa nueva")
+        r = subprocess.run([sys.executable, "-I", GPU_CHECK], capture_output=True, text=True)
+        say(r.stdout.strip() or r.stderr.strip())
+        if r.returncode != 0:
+            say("La GPU no responde con la mesa nueva: vuelvo a la anterior")
+            ok, missing = put_back([n for n in changed if MESA.match(n)], before)
+            r2 = subprocess.run([sys.executable, "-I", GPU_CHECK], capture_output=True, text=True)
+            say(r2.stdout.strip())
+            problems.append("mesa nueva sin GPU; %s" % ("devuelta a la anterior" if ok and r2.returncode == 0
+                                                        else "NO se pudo devolver: " + ", ".join(missing)))
+    if "quickshell" in changed or any(n in QT_CORE for n in changed) or any(n.startswith("omarchy") for n in changed):
+        heading("Comprobando la barra")
+        alive = False
+        for _ in range(15):
+            if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "quickshell"], capture_output=True).returncode == 0:
+                alive = True
+                break
+            time.sleep(1)
+        say("barra: %s" % ("en marcha" if alive else "NO arranca"))
+        if not alive:
+            problems.append("la barra (quickshell) no arranca tras el update")
+    if any(n.startswith(("hyprland", "aquamarine", "hyprutils", "hyprlang")) for n in changed):
+        heading("Comprobando Hyprland")
+        r = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True)
+        text = r.stdout.strip()
+        bad = r.returncode != 0 or (text and "no errors" not in text.lower())
+        say("configuración: %s" % (text if bad else "sin errores"))
+        if bad:
+            problems.append("Hyprland da errores de configuración")
+        say("Hyprland nuevo: se usa al reiniciar la tablet")
+    return problems, changed
+
+
+# ---------------------------------------------------------------- the run
+
+
+def run(args):
+    ignore_battery = ignore_turno = allow_boot = allow_desktop = False
+    while args:
+        a = args.pop(0)
+        if a in ("-y", "--yes"):
+            pass  # sudo is the confirmation; kept for "omarchy update -y"
+        elif a == "--ignorar-bateria":
+            ignore_battery = True
+        elif a == "--ignorar-turno":
+            ignore_turno = True
+        elif a == "--permitir-arranque":
+            allow_boot = True
+        elif a == "--permitir-escritorio":
+            allow_desktop = True
+        else:
+            print("uke-update: argumento desconocido %s" % a, file=sys.stderr)
+            return 2
+    os.makedirs(STATE, exist_ok=True)
+    result = {"started": now(), "omarchy_before": installed().get("omarchy", ""),
+              "log": os.path.join(STATE, "update.log"), "omarchy_log": OMARCHY_LOG}
+
+    def finish(kind, message, code):
+        last = load_json(os.path.join(STATE, "inner.json")) or {}
+        result.update(result=kind, message=message, exit=code, finished=now(),
+                      omarchy_after=installed().get("omarchy", ""), patches=patch_summary(),
+                      problems=last.get("problems", []), changed=last.get("changed", []))
+        restart = load_json(os.path.join(STATE, "restart.json")) or {}
+        result["needs_reboot"] = bool(restart.get("needs_reboot"))
+        result["reasons"] = restart.get("reasons", [])
+        held = os.path.join(STATE, "held-now")
+        result["held"] = []
+        if os.path.exists(held):
+            with open(held) as f:
+                result["held"] = [l.rstrip("\n").split("\t") for l in f if l.strip()]
+        if kind == "ok" and result["patches"]["result"] == "failed":
+            result["result"] = "patches-failed"
+            result["message"] = ("Actualizado, pero los parches de la uke no se pudieron reaplicar. Ver %s"
+                                 % result["patches"]["log"])
+        if kind == "ok" and result["problems"]:
+            result["result"] = "problems"
+            result["message"] = "Actualizado con problemas: %s. Para volver atrás: uke-update rollback" % "; ".join(result["problems"])
+        write_json(os.path.join(STATE, "last.json"), result)
+        print()
+        say("uke-update: %s" % result["message"])
+        if result["needs_reboot"]:
+            say("Para terminar hace falta reiniciar la tablet (%s)." % "; ".join(result["reasons"]))
+        elif kind == "ok":
+            # Omarchy 4.6.0 runs its own omarchy-update-restart --reboot-only by absolute path (not our stand-in) and,
+            # since pacman owns no modules of the uke's boot.img kernel, always says the kernel changed.
+            say("No hace falta reiniciar: el aviso de «kernel actualizado» de Omarchy no aplica (la uke arranca su boot.img).")
+        for h in result["held"]:
+            say("Migración retenida %s (%s): uke-update run-migration %s" % (h[0], h[1], h[0]))
+        subprocess.run(["omarchy-shell", "uke.actualizar", "refresh"], capture_output=True)
+        return code
+
+    for leftover in ("restart.json", "held-now", "refused", "inner.json"):
+        try:
+            os.unlink(os.path.join(STATE, leftover))
+        except OSError:
+            pass
+    blockers = local_blockers(ignore_battery, ignore_turno=True)
+    other = "" if ignore_turno else turno_blocker()
+    if other and not blockers:
+        if sys.stdin.isatty():
+            say("Aviso: " + other)
+            try:
+                answer = input("¿Actualizar igualmente? Esa sesión puede notarlo. [s/N] ").strip().lower()
+            except EOFError:
+                answer = ""
+            if answer not in ("s", "si", "sí", "y", "yes"):
+                return finish("refused", other, 5)
+            say("De acuerdo: actualizo aunque la otra sesión tenga el turno.")
+        else:
+            blockers.append(other)
+    if blockers:
+        say("No actualizo:")
+        for b in blockers:
+            say("  - " + b)
+        return finish("refused", "; ".join(blockers), 5)
+
+    inner = [sys.executable, "-I", os.path.abspath(__file__), "__inner"]
+    inner += [a for a, on in (("--permitir-arranque", allow_boot), ("--permitir-escritorio", allow_desktop)) if on]
+    code = subprocess.run([SCRIPT, "-qefc", shlex.join(inner), OMARCHY_LOG]).returncode
+    try:
+        shutil.copyfile(OMARCHY_LOG, result["log"])
+    except OSError:
+        pass
+    if code == 0:
+        return finish("ok", "Actualizado", 0)
+    if code == 3:
+        return finish("auth-failed", "sudo no aceptó la contraseña", 3)
+    if code == 4:
+        return finish("nothing", "El sistema ya estaba al día", 0)
+    if code == 5:
+        return finish("refused", read_sys(os.path.join(STATE, "refused")) or "No actualizado", 5)
+    return finish("failed", "El update se paró (salida %d). Registro: %s. Para volver atrás: uke-update rollback"
+                  % (code, result["log"]), code)
+
+
+def inner(args):
+    """Inside script's pty: sudo once, the plan, copies, Omarchy's update, the checks."""
+    allow_boot = "--permitir-arranque" in args
+    allow_desktop = "--permitir-escritorio" in args
+    say("Actualizar el sistema: sudo pide tu contraseña una vez.")
+    if subprocess.run([SUDO, "-v"]).returncode != 0:
+        return 3
+    heading("Qué trae la actualización")
+    details = {}
+    lines, targets, err = pending_updates(details=details)
+    have = installed()
+    pkg, _ = package_blockers(targets, allow_boot, allow_desktop, have)
+    refusal = "; ".join(([err] if err else []) + pkg)
+    if refusal:
+        say("No actualizo: " + refusal)
+        with open(os.path.join(STATE, "refused"), "w") as f:
+            f.write(refusal + "\n")
+        return 5
+    if not targets:
+        say("No hay nada que actualizar.")
+        return 4
+    for repo, n, v in targets:
+        say("  %-28s %s -> %s  [%s]" % (n, have.get(n, "(nuevo)"), v, repo))
+    held = sorted({l.split()[0] for l in lines} - {n for _, n, _ in targets} - set(details["deferred"]))
+    if held:
+        say("Retenidos (kernel/firmware de la uke, no se tocan): %s" % " ".join(held))
+    if details["deferred"]:
+        say("Para otro día (aún no casan con lo instalado): %s" % " ".join(details["deferred"]))
+        for l in details["pacman"][:3]:
+            say("  pacman: " + l)
+    say("%d paquete(s)." % len(targets))
+
+    write_json(os.path.join(STATE, "before.json"), {"time": now(), "packages": have})
+    critical = sorted({n for _, n, _ in targets if n in have and CRITICAL.match(n)})
+    if critical:
+        heading("Copia de las versiones actuales (para poder volver atrás)")
+        r = subprocess.run([SUDO, sys.executable, "-I", REPACK] + critical)
+        if r.returncode != 0:
+            say("No pude copiar todas: el update sigue, pero la vuelta atrás de esas no será posible")
+
+    env = dict(os.environ, PATH=SHIMS + ":" + os.environ.get("PATH", "/usr/bin"), OMARCHY_UPDATE_LOGGED="1",
+               UKE_UPDATE="1", UKE_UPDATE_DIR=STATE, UKE_UPDATE_IGNORE=",".join(details["deferred"]))
+    took = take_turno()
+    try:
+        code = subprocess.run(["systemd-inhibit", "--what=sleep:idle", "--who=uke-update", "--why=actualizando",
+                               OMARCHY_UPDATE, "-y"], env=env).returncode
+        problems, changed = post_checks(have)
+    finally:
+        if took:
+            release_turno()
+    write_json(os.path.join(STATE, "inner.json"), {"problems": problems, "changed": changed, "omarchy_exit": code})
+    return code
+
+
+TURNO_OWNER = "uke-update (dueño)"
+
+
+def take_turno():
+    """The tablet's 'sistema' turn for the update, so agent sessions wait (uke-turno). Only when nobody has it."""
+    if os.path.isdir(TURNO) or os.path.isdir(TURNO_OLD):
+        return False
+    script = 'mkdir "$1" && printf "%s\\n%s\\nactualizar el sistema (icono de la barra)\\n" "$2" "$(date +%s)" > "$1/dueno"'
+    return subprocess.run([SUDO, "-n", "sh", "-c", script, "sh", TURNO, TURNO_OWNER],
+                          capture_output=True).returncode == 0
+
+
+def release_turno():
+    if read_sys(os.path.join(TURNO, "dueno")).split("\n")[0] == TURNO_OWNER:
+        subprocess.run([SUDO, "-n", "rm", "-rf", TURNO], capture_output=True)
+
+
+def available(_args):
+    """For the bar's icon: exit 0 with one line when there is anything to update."""
+    if os.geteuid() == 0:
+        return 1
+    _, targets, err = pending_updates()
+    if err or not targets:
+        say("El sistema está al día" if not err else err)
+        return 1
+    blockers, _ = package_blockers(targets, False, False)
+    say("%d actualizaciones del sistema%s" % (len(targets), " (con avisos)" if blockers else ""))
+    return 0
+
+
+def status(args):
+    last = load_json(os.path.join(STATE, "last.json"))
+    if "--json" in args:
+        print(json.dumps({"last": last, "patches": patch_summary()}, sort_keys=True, ensure_ascii=False))
+        return 0
+    if last:
+        say("último: %s %s (%s)" % (last.get("result"), last.get("finished", ""), last.get("message", "")))
+    else:
+        say("último: nunca")
+    say("parches: %s" % patch_summary()["result"])
+    return 0
+
+
+def run_migration(args):
+    if len(args) != 1 or not re.match(r"^[0-9]+\.sh$", args[0]):
+        print("uso: uke-update run-migration <número>.sh", file=sys.stderr)
+        return 2
+    name = args[0]
+    path = os.path.join(OMARCHY_PATH, "migrations", name)
+    if not os.path.isfile(path):
+        print("no existe %s" % path, file=sys.stderr)
+        return 1
+    code = subprocess.run(["bash", "-euo", "pipefail", path], env=dict(os.environ, OMARCHY_PATH=OMARCHY_PATH)).returncode
+    held = os.path.join(STATE, "held-migrations")
+    if code == 0 and os.path.exists(held):
+        with open(held) as f:
+            keep = [l for l in f if not l.startswith(name + "\t")]
+        with open(held, "w") as f:
+            f.writelines(keep)
+    return code
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd = argv[0] if argv and not argv[0].startswith("-") else "run"
+    args = argv[1:] if argv and not argv[0].startswith("-") else list(argv)
+    if cmd == "check":
+        result = check(offline="--offline" in args, allow_boot="--permitir-arranque" in args,
+                       allow_desktop="--permitir-escritorio" in args)
+        if "--json" in args:
+            print(json.dumps(result, sort_keys=True, ensure_ascii=False))
+        else:
+            bat = result["battery"]
+            say("Omarchy %s; %d paquete(s) a actualizar" % (result["omarchy"] or "?", result["update_count"]))
+            for p in result["plan"]:
+                say("  " + p)
+            if result["held_by_pacman"]:
+                say("Retenidos: %s" % " ".join(result["held_by_pacman"]))
+            if result["deferred"]:
+                say("Para otro día (aún no casan con lo instalado): %s" % " ".join(result["deferred"]))
+                for l in result["pacman_says"][:3]:
+                    say("  pacman: " + l)
+            say("Batería: %s" % ("%d%%%s" % (bat["percent"], ", cargando" if bat["charging"] else "") if bat["present"] else "no"))
+            say("pacman.conf/uke-hold: %s · turno sistema: %s · libre: %s GiB" % (result["hold"], result["turno"], result["free_gib"]))
+            say("Parches de la uke: %s" % result["patches"]["result"])
+            for b in result["blockers"]:
+                say("Bloqueado: " + b)
+        return 0 if result["ok"] else 1
+    handlers = {"run": run, "__inner": inner, "available": available, "rollback": rollback,
+                "status": status, "run-migration": run_migration}
+    if cmd in handlers:
+        return handlers[cmd](args)
+    print("uke-update: orden desconocida %s (ver --help)" % cmd, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

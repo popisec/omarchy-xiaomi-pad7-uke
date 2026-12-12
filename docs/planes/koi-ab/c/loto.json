@@ -1,0 +1,12 @@
+{
+ "id": "loto",
+ "titulo": "Loto",
+ "c": "loto-c.png",
+ "c2": null,
+ "tira": "loto-tira.png",
+ "cambio": "Flor de 9 px en tres capas: seis pétalos rosas en estrella con la punta más subida de color, otros seis más oscuros que asoman por detrás, una corona interior casi blanca y un corazón amarillo con su luz y su sombra. Tiene capullo, dos pasos de apertura, flor abierta y bulbo cerrado.",
+ "porque": "A era una cruz y B una mancha rosa redonda de tonos casi iguales: en ninguna se podían contar los pétalos. En C se ven las puntas una a una, hay seis rosas del casi blanco al magenta (A tenía dos y B cuatro), el amarillo ocupa 5 píxeles en vez de 1 y la flor da sombra sobre la hoja. Sola en el agua lleva su sombra en el fondo y un reflejo rosa pegado debajo.",
+ "riesgo": "Mide 9 px de punta a punta (B medía 7) y tapa más hoja; por eso va 1 px más hacia el centro que en A y B. El capullo está dibujado algo inclinado, no justo desde arriba, para que se reconozca. La brasa que late de noche en el loto de recuerdo es un añadido mío: se puede quitar sin tocar nada más.",
+ "animacion": "Se abre al amanecer en cuatro dibujos (capullo, estrella pequeña, casi abierta, abierta), uno cada 1–2 s, y se cierra al revés hasta el bulbo al anochecer o a mediodía si hace calor. Abierta, se mece con la hoja y cada ~8 s le cruza un destello de rocío de 3 fotogramas; el loto de recuerdo, cerrado de noche, late con una brasa de dos tonos cada ~4 s.",
+ "shader": "Cinco sprites de 9×9 con una paleta de 11 colores (las rejillas están en loto.py); de noche, la misma mezcla fija hacia el azul del agua que ya usa A. La sombra es la silueta corrida (+1,+1) que oscurece la hoja con un factor fijo; en el agua, la sombra del fondo usa el tramado Bayer de siempre y el reflejo es una regla de vecindad (¿la casilla de arriba es flor?)."
+}

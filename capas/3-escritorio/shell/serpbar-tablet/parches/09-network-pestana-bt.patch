@@ -1,0 +1,26 @@
+--- a/dist/quickshell/network/NetworkPopup.qml	2026-11-09 00:19:25.398759584 +0100
++++ b/dist/quickshell/network/NetworkPopup.qml	2026-11-09 00:19:25.408681452 +0100
+@@ -157,6 +157,9 @@
+     onVisibleChanged: {
+         if (visible) {
+             modeFile.reload();
++            // uke-tablet (9-nov-2026): el primer apertura tras arrancar llega antes de que Bluetooth este enumerado,
++            // asi que el modo del fichero se pierde y el panel cae en wifi. Se reintenta a los 350 ms.
++            modeApplyTimer.restart();
+             forceActiveFocus();
+             focusTimer.restart();
+             resetAndPlayIntro();
+@@ -587,6 +590,13 @@
+ 
+     property bool ignoreNextModeFileUpdate: false
+ 
++    Timer {
++        id: modeApplyTimer
++        interval: 350
++        repeat: false
++        onTriggered: popupWindowRoot.gotoTab(modeFile.text().trim())
++    }
++
+     FileView {
+         id: modeFile
+         path: popupWindowRoot.modeFilePath

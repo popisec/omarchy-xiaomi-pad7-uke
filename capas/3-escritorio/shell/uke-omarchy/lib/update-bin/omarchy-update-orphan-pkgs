@@ -1,0 +1,9 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): orphans are listed, never removed:
+# removal is a decision for a human. Adapted from derekross/omarchy-mobile (MIT).
+mapfile -t orphans < <(pacman -Qtdq 2>/dev/null)
+(( ${#orphans[@]} )) || exit 0
+echo
+echo "Huérfanos que se quedan: ${orphans[*]}"
+echo "  (quítalos a mano tras mirarlos: sudo pacman -Rns <nombre>)"

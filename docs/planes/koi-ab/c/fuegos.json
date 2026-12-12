@@ -1,0 +1,12 @@
+{
+ "id": "fuegos",
+ "titulo": "Fuegos artificiales",
+ "c": "fuegos-c.png",
+ "c2": null,
+ "tira": "fuegos-tira.png",
+ "cambio": "Los fuegos de B, pero ahora cada estallido ilumina el estanque con su color (rosa, oro, azul): fuerte cerca, más flojo lejos, y se apaga en cuatro fotogramas. Además cada uno nace, se abre, cae y deja ascuas, y hay tres tipos: peonía, palmera y anillo.",
+ "porque": "En A y en B los fuegos eran un dibujo pegado sobre agua negra. Aquí el agua, el koi y el nenúfar cambian de color con cada estallido: se nota que algo ha estallado encima del estanque. Los rayos siguen siendo los de B (limpios), con puntas encendidas y tres formas distintas.",
+ "riesgo": "Es lo más llamativo del estanque: durante medio segundo todo se pone rosa o dorado. Solo ocurre diez minutos al año; si cansa, se baja la fuerza con un número. La luz dorada sobre el agua azul tira a teja, no a oro puro.",
+ "animacion": "A 8 fotogramas por segundo: sube una estela, fogonazo blanco (el estanque entero se tiñe), se abren los rayos, se vacía el centro, caen las puntas y quedan ascuas; un segundo en total. La luz dura cuatro fotogramas (100, 60, 32 y 12 %) y los estallidos salen escalonados.",
+ "shader": "Cada estallido son rayos desde un centro con tres números que dependen de su edad (alcance, hueco, caída); nada de texturas. La luz es la función común iluminar() de luz.py: distancia al centro, tres escalones con tramado fijo y mezcla hacia el color; de un fotograma a otro solo cambia la fuerza."
+}

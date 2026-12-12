@@ -1,0 +1,15 @@
+#!/bin/sh
+# uke-reposo atenuar|restaurar — listener de atenuado de hypridle (26-oct-2026). Hace lo de antes (brightnessctl -sd ... set 5% /
+# -rd) y ademas deja el marcador $XDG_RUNTIME_DIR/uke-reposo mientras la pantalla esta atenuada (y uke-reposo.fin = cuando se
+# quito, en ns). Lo leen uke-power-button (con la pantalla en reposo el boton solo enciende) y uke-pantalla-encender.
+R=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+case $1 in
+atenuar) touch "$R/uke-reposo"; exec brightnessctl -sd uke-backlight set 5% ;;
+restaurar)
+	# Sin marcador no se atenuo (cafeina, 27-oct): restaurar traeria un brillo guardado viejo.
+	[ -e "$R/uke-reposo" ] || exit 0
+	date +%s%N > "$R/uke-reposo.fin"
+	rm -f "$R/uke-reposo"
+	exec brightnessctl -rd uke-backlight ;;
+*) echo "uso: uke-reposo atenuar|restaurar" >&2; exit 2 ;;
+esac

@@ -1,0 +1,689 @@
+// cycle-a.dtso — GENERADO por gen-dtso.py (no editar a mano). Ciclo A: termico CPU + ramoops.
+// Se compila solo (dtc -@) para el gate standalone y su cuerpo se anade al payload del dtbo stock.
+/dts-v1/;
+/plugin/;
+
+/ {
+
+	fragment@300 {
+		target-path = "/thermal-zones/cpu-2-0-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu200_a0: uke-cpu7-alert0 {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu200_a1: uke-cpu7-alert1 {
+					temperature = <95000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu200_a2: uke-cpu7-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu7-map0 {
+					trip = <&uke_cpu200_a0>;
+					cooling-device = <0x22 0 5>;
+				};
+
+				uke-cpu7-map1 {
+					trip = <&uke_cpu200_a1>;
+					cooling-device = <0x22 5 10>;
+				};
+
+				uke-cpu7-map2 {
+					trip = <&uke_cpu200_a2>;
+					cooling-device = <0x22 10 15>;
+				};
+
+				cpu200_cdev {
+					cooling-device = <0x22 15 15>;
+				};
+			};
+		};
+	};
+
+	fragment@301 {
+		target-path = "/thermal-zones/cpu-2-0-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu201_a0: uke-cpu7-alert0 {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu201_a1: uke-cpu7-alert1 {
+					temperature = <95000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu201_a2: uke-cpu7-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu7-map0 {
+					trip = <&uke_cpu201_a0>;
+					cooling-device = <0x22 0 5>;
+				};
+
+				uke-cpu7-map1 {
+					trip = <&uke_cpu201_a1>;
+					cooling-device = <0x22 5 10>;
+				};
+
+				uke-cpu7-map2 {
+					trip = <&uke_cpu201_a2>;
+					cooling-device = <0x22 10 15>;
+				};
+
+				cpu201_cdev {
+					cooling-device = <0x22 15 15>;
+				};
+			};
+		};
+	};
+
+	fragment@302 {
+		target-path = "/thermal-zones/cpu-2-0-2";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu202_a0: uke-cpu7-alert0 {
+					temperature = <85000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu202_a1: uke-cpu7-alert1 {
+					temperature = <95000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu202_a2: uke-cpu7-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu7-map0 {
+					trip = <&uke_cpu202_a0>;
+					cooling-device = <0x22 0 5>;
+				};
+
+				uke-cpu7-map1 {
+					trip = <&uke_cpu202_a1>;
+					cooling-device = <0x22 5 10>;
+				};
+
+				uke-cpu7-map2 {
+					trip = <&uke_cpu202_a2>;
+					cooling-device = <0x22 10 15>;
+				};
+
+				cpu202_cdev {
+					cooling-device = <0x22 15 15>;
+				};
+			};
+		};
+	};
+
+	fragment@303 {
+		target-path = "/thermal-zones/cpu-1-0-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu100_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu100_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu100_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu100_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu100_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu100_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu100_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@304 {
+		target-path = "/thermal-zones/cpu-1-0-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu101_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu101_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu101_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu101_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu101_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu101_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu101_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@305 {
+		target-path = "/thermal-zones/cpu-1-1-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu110_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu110_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu110_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu110_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu110_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu110_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu110_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@306 {
+		target-path = "/thermal-zones/cpu-1-1-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu111_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu111_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu111_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu111_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu111_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu111_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu111_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@307 {
+		target-path = "/thermal-zones/cpu-1-2-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu120_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu120_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu120_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu120_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu120_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu120_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu120_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@308 {
+		target-path = "/thermal-zones/cpu-1-2-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu121_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu121_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu121_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu121_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu121_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu121_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu121_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@309 {
+		target-path = "/thermal-zones/cpu-1-3-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu130_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu130_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu130_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu130_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu130_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu130_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu130_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@310 {
+		target-path = "/thermal-zones/cpu-1-3-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu131_a0: uke-cpu3-alert0 {
+					temperature = <88000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu131_a1: uke-cpu3-alert1 {
+					temperature = <96000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+
+				uke_cpu131_a2: uke-cpu3-alert2 {
+					temperature = <105000>;
+					hysteresis = <3000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu3-map0 {
+					trip = <&uke_cpu131_a0>;
+					cooling-device = <0x1e 0 6>;
+				};
+
+				uke-cpu3-map1 {
+					trip = <&uke_cpu131_a1>;
+					cooling-device = <0x1e 6 12>;
+				};
+
+				uke-cpu3-map2 {
+					trip = <&uke_cpu131_a2>;
+					cooling-device = <0x1e 12 17>;
+				};
+
+				cpu131_cdev {
+					cooling-device = <0x1e 17 17>;
+				};
+			};
+		};
+	};
+
+	fragment@311 {
+		target-path = "/thermal-zones/cpu-0-0-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu000_a0: uke-cpu0-alert0 {
+					temperature = <92000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu0-map0 {
+					trip = <&uke_cpu000_a0>;
+					cooling-device = <0x1b 0 5>;
+				};
+			};
+		};
+	};
+
+	fragment@312 {
+		target-path = "/thermal-zones/cpu-0-1-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu010_a0: uke-cpu0-alert0 {
+					temperature = <92000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu0-map0 {
+					trip = <&uke_cpu010_a0>;
+					cooling-device = <0x1b 0 5>;
+				};
+
+				cpu010_cdev {
+					cooling-device = <0x1b 13 13>;
+				};
+			};
+		};
+	};
+
+	fragment@313 {
+		target-path = "/thermal-zones/cpu-0-2-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpu020_a0: uke-cpu0-alert0 {
+					temperature = <92000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpu0-map0 {
+					trip = <&uke_cpu020_a0>;
+					cooling-device = <0x1b 0 5>;
+				};
+
+				cpu020_cdev {
+					cooling-device = <0x1b 13 13>;
+				};
+			};
+		};
+	};
+
+	fragment@314 {
+		target-path = "/thermal-zones/cpuss-0";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpuss0_a0: uke-cpuss-alert0 {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpuss-gold {
+					trip = <&uke_cpuss0_a0>;
+					cooling-device = <0x1e 0 8>;
+				};
+
+				uke-cpuss-prime {
+					trip = <&uke_cpuss0_a0>;
+					cooling-device = <0x22 0 8>;
+				};
+			};
+		};
+	};
+
+	fragment@315 {
+		target-path = "/thermal-zones/cpuss-1";
+
+		__overlay__ {
+			polling-delay-passive = <100>;
+
+			trips {
+				uke_cpuss1_a0: uke-cpuss-alert0 {
+					temperature = <90000>;
+					hysteresis = <5000>;
+					type = "passive";
+				};
+			};
+
+			cooling-maps {
+				uke-cpuss-gold {
+					trip = <&uke_cpuss1_a0>;
+					cooling-device = <0x1e 0 8>;
+				};
+
+				uke-cpuss-prime {
+					trip = <&uke_cpuss1_a0>;
+					cooling-device = <0x22 0 8>;
+				};
+			};
+		};
+	};
+
+	fragment@316 {
+		target-path = "/reserved-memory/ramoops_region";
+
+		__overlay__ {
+			record-size = <0x40000>;
+			console-size = <0x200000>;
+			pmsg-size = <0x00>;
+		};
+	};
+};

@@ -1,0 +1,7 @@
+[Unit]
+Description=uke: no suspender mientras haya sesion SSH (la pantalla si se atenua y apaga, 28-oct)
+[Service]
+ExecStart=/usr/local/bin/uke-idle-guard
+Restart=always
+[Install]
+WantedBy=multi-user.target

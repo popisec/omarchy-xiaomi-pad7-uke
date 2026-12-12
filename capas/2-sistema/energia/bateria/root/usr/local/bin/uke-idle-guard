@@ -1,0 +1,18 @@
+#!/bin/bash
+# uke-idle-guard — mientras haya una sesion SSH establecida (puerto 22), inhibe el reposo (pantalla/DPMS/suspension)
+# para que el trabajo remoto no corte la conexion. Al cerrar el SSH, el reposo normal vuelve en <=10 s. 20-oct-2026.
+# 23-oct (ram-optim): UN solo inhibidor mientras dure el SSH (antes se soltaba y se volvia a coger cada 15 s:
+# ~50 lineas de hypridle cada 10 min y un systemd-inhibit nuevo cada 15 s).
+# 28-oct: solo --what=sleep. Antes tambien bloqueaba idle: con cualquier SSH abierto (el 44 % del tiempo del registro semanal)
+# la pantalla nunca se atenuaba ni apagaba. Apagar la pantalla no corta el SSH; suspender si.
+# Desactivar a mano: touch /run/uke-idle-guard.off   (o systemctl stop uke-idle-guard)
+ssh_abierta() { [ ! -e /run/uke-idle-guard.off ] && [ -n "$(ss -Htn state established '( sport = :22 )' 2>/dev/null)" ]; }
+export -f ssh_abierta
+while true; do
+	if ssh_abierta; then
+		systemd-inhibit --what=sleep --who=uke-idle-guard --why="sesion SSH abierta" --mode=block \
+			bash -c 'while ssh_abierta; do sleep 10; done'
+	else
+		sleep 10
+	fi
+done

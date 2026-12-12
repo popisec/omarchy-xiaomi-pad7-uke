@@ -1,0 +1,905 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""uke-actualizador — actualizar la uke en segundo plano, «como Android» (6-dic-2026).
+
+  uke-actualizador check        ¿hay algo? (lo lanza un timer cada 6 h); no instala nada
+  uke-actualizador run          actualizar todo ahora, sin terminal (lo lanza el toque en la barra vía
+                                systemctl --user start uke-actualizador.service)
+  uke-actualizador estado       el estado que lee la barra (JSON)
+  uke-actualizador cancelar     parar mientras solo comprueba o descarga
+  uke-actualizador reparar      lanzar a mano la reparación por IA sobre el último fallo
+  uke-actualizador simular [GUION]
+                                recorre las fases en estado.json sin tocar nada (para probar el widget).
+                                GUION: ok | reinicio | error-claude | error-otro | arreglado | rendido | bloqueado
+
+Todo lo de root va por `sudo -n /usr/lib/uke-omarchy/uke-update-root ORDEN` (la única regla sin contraseña,
+/etc/sudoers.d/uke-actualizador). Nunca reinicia: si hace falta, deja ~/.local/state/omarchy/reboot-required y
+«reinicio» en el estado. Si falla y está activada, una sesión de Claude Code (claude -p, modelo en
+~/.config/uke/actualizador.toml) mira los registros con permisos acotados, escribe un informe y dice si reintentar.
+
+Estado para la barra: $XDG_RUNTIME_DIR/uke-actualizador/estado.json. Histórico, registros e informes:
+~/.local/state/uke/actualizador/. Plan: docs/planes/PLAN-ACTUALIZADOR-20261206.md (repo omarchy-uke).
+"""
+import fcntl
+import glob
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+try:
+    import tomllib
+except ImportError:  # pragma: no cover
+    tomllib = None
+
+HOME = os.path.expanduser("~")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+STATE_FILE = os.path.join(RUNTIME, "uke-actualizador", "estado.json")
+DIR = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "uke/actualizador")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "uke/actualizador.toml")
+LIB = os.environ.get("UKE_OMARCHY_LIB", "/usr/lib/uke-omarchy")
+ROOT = os.environ.get("UKE_ROOT_CMD", "/usr/bin/sudo -n " + LIB + "/uke-update-root").split()
+UKE_UPDATE = os.environ.get("UKE_UPDATE_CMD", "/usr/bin/uke-update")
+SHIMS = os.path.join(LIB, "update-bin")
+GPU_CHECK = os.path.join(LIB, "uke-gpu-check")
+IA_SETTINGS = os.path.join(LIB, "actualizador-ia.settings.json")
+OMARCHY_REBOOT = os.path.join(HOME, ".local/state/omarchy/reboot-required")
+# El actualizador hace los pasos de omarchy-update él mismo; se revisaron contra Omarchy 4.6 (plan §8). Con otra
+# versión mayor.menor de Omarchy sale un aviso para que una sesión revise si su update trae pasos nuevos.
+OMARCHY_REVIEWED = "4.6"
+PATCH_STATUS = "/var/lib/uke/omarchy-parches/status.json"
+
+DEFAULTS = {
+    "descarga_previa": "nunca",  # cargando | siempre | nunca (lo decide el dueño: plan §11.2)
+    "avisos": "errores",            # errores | todo | nada
+    "ia": {"activa": True, "motor": "claude-code", "modelo": "claude-sonnet-5-5", "binario": "",
+           "token_fichero": "~/.config/uke/claude-token",
+           "minutos": 20, "max_turnos": 40, "por_dia": 2, "presupuesto_usd": 3.0},
+}
+MESA = re.compile(r"^(mesa|vulkan-.*|libva-mesa-driver|opencl-mesa)$")
+REBOOT = re.compile(r"^(systemd|systemd-libs|glibc|dbus|dbus-broker.*|hyprland|aquamarine|hyprutils|hyprgraphics|"
+                    r"mesa|vulkan-freedreno|linux.*|pipewire|wireplumber)$")
+SHELL_RESTART = re.compile(r"^(omarchy.*|quickshell|qt6-.*)$")
+WORK = ("comprobando", "descargando", "preparando", "instalando", "configurando", "apps", "extras", "verificando",
+        "reparando", "volviendo")
+STEPS = ["comprobando", "descargando", "preparando", "instalando", "configurando", "apps", "extras", "verificando"]
+CLAUDE_ALIASES = ("sonnet", "opus", "haiku", "fable", "default", "best")
+
+
+def now():
+    """ISO 8601 with the offset as +01:00 (what JavaScript's Date.parse in the bar's widget reads)."""
+    import datetime
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def load_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".%d.new" % os.getpid()
+    with open(tmp, "w") as f:
+        json.dump(data, f, ensure_ascii=False, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def config():
+    conf = json.loads(json.dumps(DEFAULTS))
+    if tomllib and os.path.exists(CONFIG):
+        try:
+            with open(CONFIG, "rb") as f:
+                user = tomllib.load(f)
+        except (OSError, ValueError) as e:
+            print("aviso: %s no se puede leer (%s); uso los valores por defecto" % (CONFIG, e), file=sys.stderr)
+            user = {}
+        for k, v in user.items():
+            if isinstance(v, dict) and isinstance(conf.get(k), dict):
+                conf[k].update(v)
+            else:
+                conf[k] = v
+    return conf
+
+
+def family(model):
+    m = (model or "").lower()
+    return "claude" if m.startswith("claude-") or m in CLAUDE_ALIASES else "otro"
+
+
+def boot_id():
+    try:
+        with open("/proc/sys/kernel/random/boot_id") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+# ---------------------------------------------------------------- estado.json
+
+
+class State:
+    """What the bar reads. Written atomically on every change; the widget watches the file."""
+
+    def __init__(self):
+        old = load_json(STATE_FILE) or {}
+        self.s = {"v": 1, "fase": old.get("fase", "al-dia"), "pendientes": old.get("pendientes", 0),
+                  "comprobado": old.get("comprobado"), "reinicio": False, "motivos_reinicio": [], "aviso": None,
+                  "error": None, "ia": None, "paso": 0, "pasos": len(STEPS), "hechos": 0, "total": 0,
+                  "actual": "", "progreso": 0.0, "mensaje": old.get("mensaje", ""), "actualizado": now(),
+                  "ensayo": old.get("ensayo", False), "detalle": old.get("detalle") or {}}
+        self.reboot_flag()
+
+    def reboot_flag(self):
+        r = load_json(os.path.join(DIR, "reinicio.json"))
+        if r and r.get("boot_id") == boot_id():
+            self.s["reinicio"], self.s["motivos_reinicio"] = True, r.get("motivos", [])
+        elif r:
+            os.unlink(os.path.join(DIR, "reinicio.json"))  # rebooted since: done
+
+    def set(self, **kw):
+        self.s.update(kw)
+        if "fase" in kw and kw["fase"] in STEPS:
+            self.s["paso"] = STEPS.index(kw["fase"]) + 1
+        t, h = self.s.get("total") or 0, self.s.get("hechos") or 0
+        self.s["progreso"] = round(min(1.0, h / t), 3) if t else 0.0
+        self.s["actualizado"] = now()
+        write_json(STATE_FILE, self.s)
+
+    def get(self, k):
+        return self.s.get(k)
+
+
+def history(entry):
+    os.makedirs(DIR, exist_ok=True)
+    entry = dict(entry, fecha=now())
+    with open(os.path.join(DIR, "historial.jsonl"), "a") as f:
+        f.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def notify(conf, st, kind, title, body):
+    """Desktop notice; never for an ensayo: nothing really happened, and a drill must not alarm."""
+    want = conf.get("avisos", "errores")
+    # «errores» (lo de por defecto, decisión del dueño 10-dic): solo fallos y el reinicio pendiente; lo rutinario
+    # se queda en el obrerito de la barra.
+    if st.get("ensayo") or want == "nada" or (want == "errores" and kind not in ("error", "reinicio")):
+        return
+    rc(["notify-send", "-a", "Actualizador", "-u", "critical" if kind == "error" else "normal", title, body])
+
+
+def warnings():
+    out = []
+    r = subprocess.run(["pacman", "-Q", "omarchy"], capture_output=True, text=True)
+    ver = r.stdout.split()[1] if r.returncode == 0 and len(r.stdout.split()) > 1 else ""
+    if ver and ".".join(ver.split(":")[-1].split(".")[:2]) != OMARCHY_REVIEWED:
+        out.append("Omarchy %s: el actualizador se revisó con %s; que una sesión mire si su update trae pasos nuevos"
+                   % (ver, OMARCHY_REVIEWED))
+    p = load_json(PATCH_STATUS) or {}
+    if p and p.get("result") not in ("ok", None):
+        out.append("parches de la uke en «%s»: «omarchy update» de terminal podría no pasar por uke-update" % p.get("result"))
+    return out
+
+
+# ---------------------------------------------------------------- check
+
+
+def count_flatpak():
+    if not shutil.which("flatpak"):
+        return 0, []
+    names = []
+    for scope in ("--system", "--user"):
+        r = subprocess.run(["flatpak", "remote-ls", "--updates", scope, "--columns=application"],
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode == 0:
+            names += [l.strip() for l in r.stdout.splitlines() if l.strip() and l.strip() != "Application ID"]
+    return len(names), names
+
+
+def count_mise():
+    if not shutil.which("mise"):
+        return 0, []
+    r = subprocess.run(["mise", "outdated", "--json"], capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, MISE_MINIMUM_RELEASE_AGE="0"))
+    try:
+        data = json.loads(r.stdout or "{}")
+    except ValueError:
+        return 0, []
+    return len(data), sorted(data)
+
+
+def foreign():
+    try:
+        r = subprocess.run(["pacman", "-Qm"], capture_output=True, text=True)
+    except OSError:
+        return []
+    return [l.split()[0] for l in r.stdout.splitlines() if l.strip()]
+
+
+def is_running():
+    try:
+        fd = os.open(os.path.join(RUNTIME, "uke-actualizador", "lock"), os.O_RDONLY)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return True
+    finally:
+        os.close(fd)
+
+
+def check(args):
+    if is_running():
+        print("hay una actualización en marcha: no compruebo")
+        return 0
+    conf = config()
+    st = State()
+    st.set(fase="comprobando", mensaje="Comprobando", error=None, ia=None)
+    r = subprocess.run([UKE_UPDATE, "check", "--json"], capture_output=True, text=True, timeout=600)
+    try:
+        c = json.loads(r.stdout)
+    except ValueError:
+        st.set(fase="error", mensaje="no pude comprobar", error=(r.stderr or r.stdout)[-300:])
+        return 1
+    nf, flat = count_flatpak()
+    nm, mise = count_mise()
+    total = c.get("update_count", 0) + nf + nm
+    blockers = c.get("blockers", [])
+    offline = any("sin red" in b for b in blockers)
+    detail = {"pacman": c.get("plan", []), "flatpak": flat, "mise": mise, "para_otro_dia": c.get("deferred", []),
+              "retenidos": c.get("held_by_pacman", []), "del_pc": foreign(), "bloqueos": blockers,
+              "bateria": c.get("battery"), "avisos": warnings()}
+    if offline:
+        fase, msg = "sin-red", "Sin red: lo intento en 15 min"
+        if "--reintento" not in args:
+            rc(["systemd-run", "--user", "--on-active=15min", "--unit=uke-actualizador-check-reintento",
+                "--collect", "/usr/bin/uke-actualizador", "check", "--reintento"])
+    elif total == 0 and not blockers:
+        fase, msg = "al-dia", "Todo al día"
+    elif blockers and c.get("update_count", 0):
+        fase, msg = "bloqueado", blockers[0]
+    else:
+        fase, msg = "disponible", "%d actualizaciones" % total
+    if st.get("reinicio") and fase == "al-dia":
+        fase, msg = "reinicio", "Reinicia cuando quieras"
+    st.set(fase=fase, pendientes=total, mensaje=msg, comprobado=now(), detalle=detail,
+           aviso=(detail["avisos"] or [None])[0], total=0, hechos=0, actual="")
+    history({"tipo": "check", "fase": fase, "pendientes": total})
+    print(json.dumps(st.s, ensure_ascii=False, indent=1))
+    if fase == "disponible" and "--sin-descarga" not in args and want_predownload(conf, c.get("battery") or {}):
+        subprocess.run(ROOT + ["descargar"], capture_output=True, text=True, timeout=3600)
+        history({"tipo": "descarga-previa"})
+    return 0
+
+
+def want_predownload(conf, battery):
+    mode = conf.get("descarga_previa", "cargando")
+    if mode == "nunca":
+        return False
+    metered = subprocess.run(["busctl", "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
+                              "org.freedesktop.NetworkManager", "Metered"], capture_output=True, text=True).stdout
+    if metered.strip().endswith(("1", "3")):  # NM_METERED_YES / GUESS_YES
+        return False
+    return mode == "siempre" or bool(battery.get("charging"))
+
+
+# ---------------------------------------------------------------- run
+
+
+class Run:
+    def __init__(self, st, logf):
+        self.st, self.log, self.tail = st, logf, []
+
+    def line(self, text):
+        self.log.write(text + "\n")
+        self.log.flush()
+        self.tail = (self.tail + [text])[-200:]
+
+    def root(self, order, timeout=3600):
+        """sudo -n uke-update-root ORDER, following its events into estado.json."""
+        self.line("$ uke-update-root " + order)
+        p = subprocess.Popen(ROOT + [order], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                             stdin=subprocess.DEVNULL)
+        last = {}
+        deadline = time.time() + timeout
+        for raw in p.stdout:
+            raw = raw.rstrip("\n")
+            if raw.startswith("@@UKE "):
+                try:
+                    ev = json.loads(raw[6:])
+                except ValueError:
+                    continue
+                last = ev
+                self.event(ev)
+            else:
+                self.line(raw)
+            if time.time() > deadline:
+                p.kill()
+                self.line("uke-update-root %s: más de %d s, lo paro" % (order, timeout))
+        code = p.wait()
+        if code != 0 and "a password is required" in "\n".join(self.tail[-5:]):
+            last = {"ev": "error", "mensaje": "sudo pidió contraseña: falta /etc/sudoers.d/uke-actualizador"}
+        return code, last
+
+    def event(self, ev):
+        kind = ev.get("ev")
+        if kind == "fase":
+            self.st.set(fase=ev["fase"], total=ev.get("total", 0), hechos=0, actual="", mensaje=label(ev["fase"]))
+        elif kind == "progreso":
+            m = ev.get("m") or self.st.get("total")
+            self.st.set(hechos=ev.get("n", 0), total=m or 0, actual=ev.get("actual", ""),
+                        mensaje="%s %d/%d" % (label(ev.get("fase", self.st.get("fase"))), ev.get("n", 0), m or 0))
+
+
+LABELS = {"comprobando": "Comprobando", "descargando": "Descargando", "preparando": "Preparando la vuelta atrás",
+          "instalando": "Instalando", "configurando": "Configurando", "apps": "Apps", "extras": "Extras",
+          "verificando": "Verificando", "volviendo": "Volviendo atrás", "reparando": "Reparando"}
+
+
+def label(fase):
+    return LABELS.get(fase, fase)
+
+
+def run(args):
+    retry = "--reintento" in args
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    lockfd = os.open(os.path.join(os.path.dirname(STATE_FILE), "lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(lockfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("ya hay una actualización en marcha")
+        return 0
+    conf = config()
+    st = State()
+    os.makedirs(DIR, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    logpath = os.path.join(DIR, "run-%s.log" % stamp)
+    with open(logpath, "w") as logf:
+        r = Run(st, logf)
+        result = pipeline(r, conf)
+        result.update(log=logpath, reintento=retry)
+    history(dict(result, tipo="run"))
+    if result["fase"] == "error" and not retry:
+        verdict = repair(conf, st, result, logpath, r.tail)
+        if verdict == "reintentar":
+            os.close(lockfd)
+            return run(["--reintento"])
+        return 1
+    if result["fase"] == "error":
+        if once_today("fallo"):
+            notify(conf, st, "error", "Actualización fallida", result.get("error") or "")
+        return 1
+    return 0
+
+
+def pipeline(r, conf):
+    st = r.st
+    st.set(fase="comprobando", mensaje="Comprobando", error=None, ia=None, ia_sin_sesion=False, hechos=0, total=0, actual="", ensayo=False)
+    code, ev = r.root("plan", 900)
+    plan = load_plan(r.tail)
+    if plan is None:
+        return finish(r, "error", ev.get("mensaje") or "no pude hacer el plan (¿sudoers?)")
+    if not plan.get("ok") and any("sin red" in b for b in plan.get("blockers") or []):
+        st.set(fase="sin-red", mensaje="Sin red: lo intento luego", pendientes=st.get("pendientes"))
+        return {"fase": "sin-red", "mensaje": "sin red"}
+    if plan.get("ok") and plan.get("turno") and plan.get("count"):
+        plan["ok"], plan["blockers"] = False, [plan["turno"]]
+    if not plan.get("ok"):
+        blockers = plan.get("blockers") or ["bloqueado"]
+        st.set(fase="bloqueado", mensaje=blockers[0], detalle=dict(st.get("detalle") or {}, bloqueos=blockers))
+        return {"fase": "bloqueado", "mensaje": blockers[0]}
+    st.set(pendientes=plan.get("count", 0))
+    cambiados, ensayo = [], bool(plan.get("ensayo"))
+    st.set(ensayo=ensayo)
+    if plan.get("count"):
+        code, ev = r.root("descargar", 3600)
+        if code != 0:
+            return finish(r, "error", ev.get("mensaje") or "la descarga falló")
+        code, ev = r.root("instalar", 3600)
+        if code == 4:
+            pass
+        elif code != 0:
+            return finish(r, "error", ev.get("mensaje") or "la instalación falló", fase_fallo="instalando")
+        cambiados = ev.get("cambiados") or []
+        ensayo = bool(ev.get("ensayo"))
+        st.set(ensayo=ensayo)
+    # configurar (usuario): migraciones de Omarchy con el sustituto que retiene las de riesgo
+    st.set(fase="configurando", mensaje="Configurando", hechos=0, total=0)
+    if ensayo:  # nada cambió de verdad: ni migraciones, ni reinicios de la shell, ni hooks, ni mise
+        r.line("ensayo: me salto configurar, apps de usuario y extras")
+        time.sleep(1)
+        return after_install(r, conf, cambiados, ensayo)
+    env = dict(os.environ, PATH=SHIMS + ":" + os.environ.get("PATH", "/usr/bin"), UKE_UPDATE="1",
+               UKE_UPDATE_DIR=os.path.join(HOME, ".local/state/uke/update"), OMARCHY_UPDATE_UNATTENDED="1")
+    if rc(["omarchy-migrate", "--pending"], env) == 0:
+        # como omarchy-update: las migraciones hablan con la shell por IPC, que corra el código nuevo
+        rc(["omarchy-restart-shell"])
+        m = user_step(r, ["omarchy-migrate"], env, 1800)
+        if m != 0:
+            return finish(r, "error", "una migración de Omarchy falló (salida %d)" % m, fase_fallo="configurando")
+    if any(SHELL_RESTART.match(n) for n in cambiados):
+        user_step(r, ["omarchy-restart-shell"], None, 120)
+    if cambiados:
+        user_step(r, ["omarchy-hook", "post-update"], None, 600)
+        rc(["omarchy-shell", "-q", "omarchy.system-update", "clear"])
+    # apps
+    code, ev = r.root("flatpak", 3600)
+    if code != 0:
+        return finish(r, "error", ev.get("mensaje") or "flatpak falló", fase_fallo="apps")
+    if shutil.which("flatpak") and os.path.isdir(os.path.join(HOME, ".local/share/flatpak/app")):
+        user_step(r, ["flatpak", "update", "--user", "--noninteractive", "-y"], None, 3600)
+    # extras
+    st.set(fase="extras", mensaje="Extras", hechos=0, total=0)
+    if shutil.which("mise"):
+        if user_step(r, ["mise", "up"], dict(os.environ, MISE_MINIMUM_RELEASE_AGE="0"), 1800) != 0:
+            r.line("aviso: mise up falló (no para el update)")
+    return after_install(r, conf, cambiados, ensayo)
+
+
+def after_install(r, conf, cambiados, ensayo):
+    st = r.st
+    if ensayo:
+        code, ev = r.root("flatpak", 600)
+        if code != 0:
+            return finish(r, "error", ev.get("mensaje") or "flatpak falló", fase_fallo="apps")
+        st.set(fase="extras", mensaje="Extras", hechos=0, total=0)
+    # verificar
+    st.set(fase="verificando", mensaje="Verificando")
+    problems = verify(r, [] if ensayo else cambiados)
+    if problems:
+        return finish(r, "error", "; ".join(problems), fase_fallo="verificando")
+    reasons = sorted({n for n in cambiados if REBOOT.match(n)})
+    if reasons and ensayo:
+        st.set(reinicio=True, motivos_reinicio=reasons)  # solo en la barra: en un ensayo no hay que reiniciar
+    elif reasons:
+        write_json(os.path.join(DIR, "reinicio.json"), {"boot_id": boot_id(), "motivos": reasons, "fecha": now()})
+        try:
+            os.makedirs(os.path.dirname(OMARCHY_REBOOT), exist_ok=True)
+            open(OMARCHY_REBOOT, "a").close()
+        except OSError:
+            pass
+        st.set(reinicio=True, motivos_reinicio=reasons)
+    fase = "reinicio" if st.get("reinicio") else "hecho"
+    st.set(fase=fase, pendientes=0, actual="", hechos=0, total=0,
+           mensaje=("Reinicia cuando quieras" if fase == "reinicio" else "Actualizado (%d paquete%s)" % (
+               len(cambiados), "" if len(cambiados) == 1 else "s")) + (" [ensayo: nada instalado]" if ensayo else ""),
+           ensayo=ensayo)
+    if fase == "reinicio" and not ensayo:
+        notify(conf, st, "reinicio", "Reinicio pendiente",
+               "Se actualizó %s. Reinicia cuando quieras." % ", ".join(st.get("motivos_reinicio") or ["el sistema"]))
+    else:
+        notify(conf, st, "info", "Actualizado", st.get("mensaje"))
+    return {"fase": fase, "cambiados": cambiados, "reinicio": st.get("motivos_reinicio")}
+
+
+def rc(cmd, env=None, timeout=300):
+    """Exit code of a quiet command; 127 when it doesn't exist."""
+    try:
+        return subprocess.run(cmd, capture_output=True, env=env, timeout=timeout).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 127
+
+
+def load_plan(tail):
+    for line in reversed(tail):
+        if line.startswith("{") and '"targets"' in line:
+            try:
+                return json.loads(line)
+            except ValueError:
+                return None
+    return None
+
+
+def user_step(r, cmd, env, timeout):
+    r.line("$ " + " ".join(cmd))
+    try:
+        p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                           timeout=timeout, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        r.line("%s: %s" % (cmd[0], e))
+        return 124
+    for l in p.stdout.splitlines():
+        r.line(l)
+    return p.returncode
+
+
+def verify(r, changed):
+    problems = []
+    if any(MESA.match(n) for n in changed):
+        c = user_step(r, [sys.executable, "-I", GPU_CHECK], None, 120)
+        if c != 0:
+            r.st.set(fase="volviendo", mensaje="La GPU no responde: vuelvo atrás")
+            code, _ = r.root("volver", 1800)
+            problems.append("mesa nueva sin GPU; %s" % ("devuelto todo a lo anterior" if code == 0 else "la vuelta atrás falló"))
+    if any(SHELL_RESTART.match(n) for n in changed):
+        alive = any(rc(["pgrep", "-u", str(os.getuid()), "-x", "quickshell"]) == 0 or time.sleep(1) for _ in range(15))
+        if not alive:
+            problems.append("la barra (quickshell) no arranca tras el update")
+    if any(n.startswith(("hyprland", "aquamarine", "hyprutils", "hyprlang")) for n in changed):
+        try:
+            p = subprocess.run(["hyprctl", "configerrors"], capture_output=True, text=True)
+        except OSError:
+            p = subprocess.CompletedProcess([], 1, "", "")
+        if p.returncode != 0 or (p.stdout.strip() and "no errors" not in p.stdout.lower()):
+            problems.append("Hyprland da errores de configuración")
+    return problems
+
+
+def finish(r, fase, message, fase_fallo=None):
+    r.line("ERROR: " + message)
+    r.st.set(fase=fase, error=message, mensaje=message, fase_fallo=fase_fallo or r.st.get("fase"))
+    return {"fase": fase, "error": message, "fase_fallo": fase_fallo or r.st.get("fase")}
+
+
+# ---------------------------------------------------------------- repair with AI
+
+
+REPAIR_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "veredicto": {"type": "string", "enum": ["reintentar", "vuelto-atras", "rendirse"]},
+        "resumen": {"type": "string"},
+        "informe_md": {"type": "string", "description": "el informe entero en Markdown"},
+    },
+    "required": ["veredicto", "resumen", "informe_md"],
+}
+
+PROMPT = """Eres el reparador del actualizador automático de una tablet Arch Linux ARM (Xiaomi Pad 7 «uke», Omarchy).
+Una actualización acaba de fallar. Tu trabajo: entender por qué con los registros, arreglarlo SOLO con las
+herramientas que tienes permitidas y decir si el actualizador debe reintentar.
+
+Fallo: {error}
+Fase en la que falló: {fase}
+Registro de esta ejecución: {log}
+Registro de root del día: /var/log/uke/actualizador/ (y `sudo -n /usr/lib/uke-omarchy/uke-update-root estado`)
+Últimas líneas:
+{tail}
+
+Puedes: leer ficheros y registros (journalctl, pacman -Q/-Si/-Dk, uke-update status/check), y ejecutar
+`sudo -n /usr/lib/uke-omarchy/uke-update-root volver` (devuelve los paquetes de antes del último update) o
+`… plan` / `… estado`. No puedes instalar ni quitar paquetes a mano, ni tocar el kernel, el firmware,
+/etc/pacman.conf o /etc/pacman.d/uke-hold.conf, ni reiniciar: no lo intentes. Si el arreglo necesita algo de
+eso, ríndete y explica qué haría falta.
+
+Escribe un informe corto en Markdown en {informe} con la herramienta Write (Bash no puede escribir ficheros:
+se te negará), y pon el mismo texto en el campo informe_md de tu respuesta (qué pasó, qué miraste, qué hiciste,
+qué queda). Para leer registros usa Read (tail/cat por Bash están negados). Termina
+con el veredicto: «reintentar» si el siguiente intento debería funcionar (p. ej. fallo de red o de espejo, un
+bloqueo de pacman que ya no está), «vuelto-atras» si devolviste los paquetes y el sistema queda como antes,
+«rendirse» si no lo puedes arreglar. El resumen es una línea que verá el dueño en la barra."""
+
+
+def claude_binary(conf):
+    b = conf["ia"].get("binario") or ""
+    if b:
+        return b if os.access(b, os.X_OK) else ""
+    found = shutil.which("claude")
+    cands = glob.glob(os.path.join(HOME, ".config/Claude/claude-code/*/*/claude"))
+
+    def ver(p):
+        return [int(x) if x.isdigit() else 0 for x in p.split("/")[-3].split(".")]
+    cands = [c for c in cands if os.access(c, os.X_OK)]
+    if cands:
+        return sorted(cands, key=ver)[-1]
+    return found or ""
+
+
+def ia_env(ia):
+    """Claude Code's environment; with ia.token_fichero (a `claude setup-token` token, file 0600 of the user),
+    CLAUDE_CODE_OAUTH_TOKEN for unattended runs, since the desktop login expires."""
+    env = dict(os.environ)
+    path = os.path.expanduser(ia.get("token_fichero") or "~/.config/uke/claude-token")
+    try:
+        st = os.stat(path)
+        if st.st_uid == os.getuid() and not st.st_mode & 0o077:
+            with open(path) as f:
+                tok = f.read().strip()
+            if tok and token_ok(tok):
+                env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
+    except OSError:
+        pass
+    return env
+
+
+def token_ok(tok):
+    """A `claude setup-token` token: sk-ant-oat…, letters, digits, - and _ only (not the browser's code#state)."""
+    return bool(re.fullmatch(r"sk-ant-oat[0-9]{2}-[A-Za-z0-9_-]{20,}", tok))
+
+
+def token_problem(ia):
+    """Why the token file can't be used ("" when it's fine or there is none)."""
+    path = os.path.expanduser(ia.get("token_fichero") or "~/.config/uke/claude-token")
+    try:
+        st = os.stat(path)
+        with open(path) as f:
+            tok = f.read().strip()
+    except OSError:
+        return ""
+    if st.st_mode & 0o077:
+        return "%s lo pueden leer otros: chmod 600" % path
+    if not token_ok(tok):
+        return ("%s no tiene un token de Claude: el de `claude setup-token` empieza por sk-ant-oat01- "
+                "(lo que hay parece el código del navegador)" % path)
+    return ""
+
+
+def logged_in(binary, ia):
+    """`claude auth status` (JSON): loggedIn, with the token from ia.token_fichero when there is one."""
+    try:
+        r = subprocess.run([binary, "auth", "status"], capture_output=True, text=True, timeout=30, env=ia_env(ia))
+        return bool(json.loads(r.stdout).get("loggedIn"))
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return False
+
+
+def once_today(kind):
+    """True the first time today for this kind of notice (no repeats on every run)."""
+    mark = os.path.join(DIR, "aviso-" + kind)
+    today = time.strftime("%Y-%m-%d")
+    try:
+        with open(mark) as f:
+            if f.read().strip() == today:
+                return False
+    except OSError:
+        pass
+    os.makedirs(DIR, exist_ok=True)
+    with open(mark, "w") as f:
+        f.write(today + "\n")
+    return True
+
+
+def repairs_today():
+    n = 0
+    today = time.strftime("%Y-%m-%d")
+    try:
+        with open(os.path.join(DIR, "historial.jsonl")) as f:
+            for l in f:
+                if '"tipo": "ia"' in l and today in l:
+                    n += 1
+    except OSError:
+        pass
+    return n
+
+
+def repair(conf, st, result, logpath, tail):
+    ia = conf["ia"]
+    model = ia.get("modelo", "claude-sonnet-5-5")
+    fam = family(model)
+    why_not = ""
+    binary = claude_binary(conf)
+    if not ia.get("activa"):
+        why_not = "la reparación por IA está desactivada"
+    elif ia.get("motor") != "claude-code":
+        why_not = "motor de IA «%s» sin soporte todavía" % ia.get("motor")
+    elif not binary:
+        why_not = "no encuentro Claude Code en la tablet"
+    elif repairs_today() >= int(ia.get("por_dia", 2)):
+        why_not = "ya van %d reparaciones hoy" % repairs_today()
+    else:
+        bat = ((st.get("detalle") or {}).get("bateria") or {})
+        if bat.get("present") and not bat.get("charging") and bat.get("percent", 100) < 30:
+            why_not = "batería baja"
+    bad_token = token_problem(ia) if not why_not else ""
+    if not why_not and (bad_token or not logged_in(binary, ia)):
+        # no mascot: nobody is going to try. Say what is missing and how, once a day.
+        why = (bad_token + ", así que no se intentó reparar") if bad_token else (
+               "Claude Code no tiene sesión en la tablet, así que no se intentó reparar. Para activarlo: en la tablet, "
+               "«claude setup-token» y guarda el token en %s (chmod 600), o abre Claude y vuelve a entrar"
+               % (ia.get("token_fichero") or "~/.config/uke/claude-token"))
+        st.set(fase="error", ia=None, ia_sin_sesion=True, ia_motivo=why, mensaje=result.get("error", "error"),
+               error=result.get("error", "error"))
+        history({"tipo": "ia-sin-sesion"})
+        if once_today("sin-sesion"):
+            notify(conf, st, "error", "Actualización fallida (sin reparación)", "%s\n%s" % (result.get("error", ""), why))
+        return "sin-sesion"
+    if why_not:
+        st.set(fase="error", ia=None, mensaje=result.get("error", "error") + " (" + why_not + ")")
+        if once_today("fallo"):
+            notify(conf, st, "error", "Actualización fallida", result.get("error", ""))
+        return "rendirse"
+    os.makedirs(os.path.join(DIR, "informes"), exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    informe = os.path.join(DIR, "informes", stamp + ".md")
+    ia_state = {"familia": fam, "modelo": model, "intento": 1, "max": 1, "haciendo": "llegando", "resultado": None}
+    st.set(fase="reparando", ia=ia_state, mensaje="Reparando con %s" % model)
+    prompt = PROMPT.format(error=result.get("error"), fase=result.get("fase_fallo"), log=logpath,
+                           tail="\n".join(tail[-60:]), informe=informe)
+    cmd = [binary, "-p", prompt, "--model", model, "--output-format", "stream-json", "--verbose",
+           "--permission-mode", "dontAsk", "--settings", IA_SETTINGS, "--safe-mode",
+           "--max-turns", str(ia.get("max_turnos", 40)), "--json-schema", json.dumps(REPAIR_SCHEMA),
+           "--max-budget-usd", str(ia.get("presupuesto_usd", 3.0)), "--add-dir", DIR]
+    history({"tipo": "ia", "modelo": model, "familia": fam, "informe": informe})
+    final = None
+    deadline = time.time() + 60 * int(ia.get("minutos", 20))
+    try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd=DIR,
+                             stdin=subprocess.DEVNULL, start_new_session=True, env=ia_env(ia))
+        signal.signal(signal.SIGALRM, lambda *_: os.killpg(p.pid, signal.SIGTERM))
+        signal.alarm(max(1, int(deadline - time.time())))
+        for line in p.stdout:
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                continue
+            doing = describe(ev)
+            if doing and doing != ia_state["haciendo"]:
+                ia_state["haciendo"] = doing
+                st.set(ia=ia_state)
+            if ev.get("type") == "result":
+                final = ev
+        p.wait()
+        signal.alarm(0)
+    except OSError as e:
+        final = {"is_error": True, "result": str(e)}
+    out = (final or {}).get("structured_output") or {}
+    if not out and final and isinstance(final.get("result"), str):
+        try:
+            out = json.loads(final["result"])
+        except ValueError:
+            text = final["result"]
+            if final.get("is_error") and re.search(r"401|invalid bearer", text, re.I):
+                text = "Claude rechazó el token (401): hay que crear otro con «claude setup-token». " + text[:120]
+            elif final.get("is_error") and re.search(r"authenticat|log ?in|token", text, re.I):
+                text = ("Claude Code no tiene sesión en la tablet (caducó): hay que iniciarla o poner un token "
+                        "(ver actualizador.toml, ia.token_fichero). " + text[:160])
+            out = {"veredicto": "rendirse", "resumen": text[:300]}
+    verdict = out.get("veredicto", "rendirse") if final else "rendirse"
+    if not os.path.exists(informe):  # Claude didn't write it: from its answer, or at least what we know
+        with open(informe, "w") as f:
+            f.write(out.get("informe_md") or "# Reparación sin informe\n\nFallo: %s\n\nRespuesta: %s\n" % (
+                result.get("error"), json.dumps(final or {}, ensure_ascii=False)[:2000]))
+        history({"tipo": "ia-informe", "escrito_por": "uke-actualizador", "informe": informe})
+    summary = out.get("resumen") or ("la IA no terminó (tiempo agotado)" if not final else "sin resumen")
+    ia_state.update(haciendo="fin", resultado=verdict, resumen=summary, informe=informe)
+    history({"tipo": "ia-fin", "veredicto": verdict, "resumen": summary, "informe": informe})
+    if verdict == "reintentar":
+        st.set(ia=ia_state, mensaje="Arreglado: reintento", fase="reparando")
+        time.sleep(3)
+        return verdict
+    st.set(fase="error", ia=ia_state, mensaje=summary, error=summary)
+    if once_today("ia-" + verdict):
+        notify(conf, st, "error", "Actualización: %s" % ("vuelta atrás hecha" if verdict == "vuelto-atras" else "no se pudo arreglar"),
+               "%s\nInforme: %s" % (summary, informe))
+    return verdict
+
+
+def describe(ev):
+    """stream-json event -> what the mascot is doing (leyendo, ejecutando, escribiendo, pensando)."""
+    if ev.get("type") != "assistant":
+        return None
+    for c in (ev.get("message") or {}).get("content") or []:
+        if c.get("type") == "tool_use":
+            name = c.get("name", "")
+            if name in ("Read", "Grep", "Glob"):
+                return "leyendo"
+            if name == "Bash":
+                cmd = (c.get("input") or {}).get("command", "")
+                return "volviendo" if "uke-update-root volver" in cmd else "ejecutando"
+            if name in ("Write", "Edit"):
+                return "escribiendo"
+        if c.get("type") == "text":
+            return "pensando"
+    return None
+
+
+def reparar(args):
+    conf = config()
+    st = State()
+    last = None
+    try:
+        with open(os.path.join(DIR, "historial.jsonl")) as f:
+            for l in f:
+                e = json.loads(l)
+                if e.get("tipo") == "run":
+                    last = e
+    except (OSError, ValueError):
+        pass
+    if not last or last.get("fase") != "error":
+        print("el último update no falló")
+        return 1
+    tail = open(last["log"]).read().splitlines()[-200:] if os.path.exists(last.get("log", "")) else []
+    v = repair(conf, st, last, last.get("log", ""), tail)
+    print(v)
+    return 0 if v in ("reintentar", "vuelto-atras") else 1
+
+
+# ---------------------------------------------------------------- the rest
+
+
+def estado(args):
+    s = load_json(STATE_FILE) or State().s
+    print(json.dumps(s, ensure_ascii=False, sort_keys=True, indent=None if "--json" in args else 1))
+    return 0
+
+
+def cancelar(args):
+    s = load_json(STATE_FILE) or {}
+    if s.get("fase") not in ("comprobando", "descargando"):
+        print("no se puede parar en la fase «%s»" % s.get("fase"))
+        return 1
+    subprocess.run(["systemctl", "--user", "stop", "uke-actualizador.service"])
+    st = State()
+    st.set(fase="disponible" if s.get("pendientes") else "al-dia", mensaje="Cancelado", hechos=0, total=0)
+    return 0
+
+
+SCRIPTS = {
+    "ok": [("comprobando", 0, 0), ("descargando", 26, 26), ("preparando", 4, 4), ("instalando", 26, 26),
+           ("configurando", 0, 0), ("apps", 2, 2), ("extras", 0, 0), ("verificando", 0, 0), ("hecho", 0, 0)],
+}
+SCRIPTS["reinicio"] = SCRIPTS["ok"][:-1] + [("reinicio", 0, 0)]
+SCRIPTS["error-claude"] = SCRIPTS["ok"][:3] + [("instalando", 11, 26), ("error", 0, 0), ("reparando:claude", 0, 0)]
+SCRIPTS["error-otro"] = SCRIPTS["ok"][:3] + [("instalando", 11, 26), ("error", 0, 0), ("reparando:otro", 0, 0)]
+SCRIPTS["arreglado"] = SCRIPTS["error-claude"] + SCRIPTS["ok"]
+SCRIPTS["rendido"] = SCRIPTS["error-claude"] + [("error", 0, 0)]
+SCRIPTS["bloqueado"] = [("comprobando", 0, 0), ("bloqueado", 0, 0)]
+PKGS = ["qt6-base", "mesa", "omarchy", "hyprland", "glib2", "firefox", "pipewire", "app.grayjay.Grayjay"]
+
+
+def simular(args):
+    """Walk estado.json through a script without touching anything (for the widget)."""
+    name = args[0] if args else "ok"
+    if name not in SCRIPTS:
+        print("guiones: %s" % " ".join(SCRIPTS))
+        return 2
+    speed = float(os.environ.get("UKE_SIMULAR_PASO", "0.5"))
+    st = State()
+    st.set(fase="disponible", pendientes=28, mensaje="28 actualizaciones", ia=None, error=None, reinicio=False)
+    time.sleep(speed * 4)
+    for fase, n, m in SCRIPTS[name]:
+        if fase.startswith("reparando"):
+            fam = fase.split(":")[1]
+            ia = {"familia": fam, "modelo": "claude-sonnet-5-5" if fam == "claude" else "qwen3-coder", "intento": 1,
+                  "max": 1, "haciendo": "llegando", "resultado": None}
+            for doing in ("llegando", "leyendo", "ejecutando", "pensando", "escribiendo"):
+                ia["haciendo"] = doing
+                st.set(fase="reparando", ia=ia, mensaje="Reparando")
+                time.sleep(speed * 6)
+            ia.update(haciendo="fin", resultado="reintentar" if name == "arreglado" else "rendirse")
+            st.set(ia=ia)
+            time.sleep(speed * 4)
+            continue
+        if fase == "error":
+            st.set(fase="error", error="pacman: conflicting files (simulado)", mensaje="Falló al instalar (simulado)")
+            time.sleep(speed * 4)
+            continue
+        if not m:
+            st.set(fase=fase, hechos=0, total=0, actual="", mensaje=label(fase),
+                   reinicio=fase == "reinicio", ia=None if fase in ("hecho", "reinicio") else st.get("ia"))
+            time.sleep(speed * 4)
+            continue
+        for i in range(1, n + 1):
+            st.set(fase=fase, hechos=i, total=m, actual=PKGS[i % len(PKGS)], mensaje="%s %d/%d" % (label(fase), i, m))
+            time.sleep(speed)
+    time.sleep(speed * 6)
+    return 0
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    cmd, args = (argv[0], argv[1:]) if argv else ("estado", [])
+    handlers = {"check": check, "run": run, "estado": estado, "cancelar": cancelar, "reparar": reparar,
+                "simular": simular}
+    if cmd not in handlers:
+        print("uke-actualizador: orden desconocida %s (ver --help)" % cmd, file=sys.stderr)
+        return 2
+    if os.geteuid() == 0:
+        print("uke-actualizador: como el usuario del escritorio, no como root", file=sys.stderr)
+        return 2
+    return handlers[cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

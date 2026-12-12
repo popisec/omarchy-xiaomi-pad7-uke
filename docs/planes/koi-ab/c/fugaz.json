@@ -1,0 +1,12 @@
+{
+ "id": "fugaz",
+ "titulo": "Estrella fugaz",
+ "c": "fugaz-c.png",
+ "c2": null,
+ "tira": "fugaz-tira.png",
+ "cambio": "La cabeza es una estrellita blanca de cuatro puntas con resplandor; detrás deja una estela que empieza limpia y se va partiendo en guiones, como cualquier reflejo en agua que se mueve, hasta deshacerse en chispas doradas. Al llegar al final estalla en un destello y se apaga. Mide unos 27 px.",
+ "porque": "A eran cuatro puntos sueltos y B una rayita gris: ninguna decía «estrella». C se reconoce al instante por la cabeza en forma de estrella, cuenta una pequeña historia (cruza, estalla, quedan ascuas), mezcla blanco frío con oro cálido y además da luz: el agua de alrededor se aclara y las ondas cercanas brillan a su paso.",
+ "riesgo": "Es más vistosa: quien prefiera una estrella fugaz casi subliminal puede verla recargada. Las chispas doradas recuerdan a la purpurina del pez fantasma. Y como dura un segundo, parte del detalle se percibirá como brillo más que como dibujo.",
+ "animacion": "Un segundo a 12 fotogramas: en ocho cruza 24 px en diagonal suave (la cabeza alterna estrella abierta y recogida, como un parpadeo), después un destello grande que se encoge en tres fotogramas soltando un abanico de chispas hacia delante, y las últimas ascuas se apagan. La estela rota tiembla al ritmo lento del agua, no más deprisa.",
+ "shader": "Todo sale de la distancia de cada píxel a la cabeza a lo largo de una línea en escalera: el tono, dónde se parte y cuándo se apaga (un número fijo por tramo, sin azar en el tiempo). La cabeza y el destello son seis sprites pequeños (el mayor, 9×9), las chispas dos tablas cortas de posiciones, y el resplandor solo sube un tono el agua que ya hay."
+}

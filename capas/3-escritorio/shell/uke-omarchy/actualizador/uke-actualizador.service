@@ -1,0 +1,11 @@
+[Unit]
+Description=Actualizar la uke en segundo plano (uke-actualizador)
+Documentation=file:///usr/share/doc/uke-omarchy/README.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-inhibit --what=sleep:idle --who=uke-actualizador --why=actualizando /usr/bin/uke-actualizador run
+# la reparación por IA va dentro (20 min); con todo, nunca más de 2 h y media
+TimeoutStartSec=2h30min
+Nice=5
+IOSchedulingClass=idle

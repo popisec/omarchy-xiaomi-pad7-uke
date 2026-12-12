@@ -1,0 +1,16 @@
+[Unit]
+Description=Comprobar actualizaciones de la uke cada 6 h (y al despertar si se saltó alguna)
+
+[Timer]
+# Reloj de pared, no tiempo despierta: con OnUnitActiveSec (monotónico) las horas de suspensión no cuentan y
+# Persistent= no se aplica, así que una tablet que pasa días dormida no comprobaba nunca (6→10-dic: 4 días sin
+# comprobar con «5 h 35 min» según systemd). Con OnCalendar, una hora que pasó mientras dormía se dispara nada más
+# reanudar, y Persistent=true recupera la que se perdió con la tablet apagada (al arrancar). 10-dic-2026.
+OnCalendar=*-*-* 00/6:00:00
+Persistent=true
+OnStartupSec=10min
+RandomizedDelaySec=10min
+# No despierta la tablet para esto (WakeSystem=false por defecto).
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,278 @@
+--- a/src/device.h
++++ b/src/device.h
+@@ -56,6 +56,9 @@
+ const struct media_v2_pad *mp_device_get_pad(const MPDevice *device, uint32_t id);
+ const struct media_v2_pad *mp_device_get_pads(const MPDevice *device);
+ size_t mp_device_get_num_pads(const MPDevice *device);
++/* uke: enlace auxiliar (sensor -> lente/flash) que sale de una entidad; NULL si no hay */
++const struct media_v2_link *mp_device_find_ancillary_link(const MPDevice *device,
++                                                          uint32_t source_entity_id);
+ const struct media_v2_link *mp_device_find_entity_link(const MPDevice *device,
+                                                        uint32_t entity_id);
+ const struct media_v2_link *mp_device_find_link_from(const MPDevice *device,
+--- a/src/device.c
++++ b/src/device.c
+@@ -296,11 +296,15 @@
+ mp_device_find_entity_interface(const MPDevice *device, uint32_t entity_id)
+ {
+         // Find the interface through the link
+-        const struct media_v2_link *link = mp_device_find_link_to(device, entity_id);
+-        if (!link) {
+-                return NULL;
++        /* uke: solo enlaces de INTERFAZ; una lente tiene ademas un enlace auxiliar (sensor -> lente) que llega a la misma
++         * entidad y, si salia primero, se devolvia el sensor como «interfaz» (NULL): la lente no se encontraba */
++        for (size_t i = 0; i < device->num_links; ++i) {
++                const struct media_v2_link *link = &device->links[i];
++                if (link->sink_id == entity_id &&
++                    (link->flags & MEDIA_LNK_FL_LINK_TYPE) == MEDIA_LNK_FL_INTERFACE_LINK)
++                        return mp_device_get_interface(device, link->source_id);
+         }
+-        return mp_device_get_interface(device, link->source_id);
++        return NULL;
+ }
+ 
+ const struct media_v2_interface *
+@@ -373,6 +377,17 @@
+ }
+ 
+ const struct media_v2_link *
++mp_device_find_ancillary_link(const MPDevice *device, uint32_t source_entity_id)
++{
++        for (size_t i = 0; i < device->num_links; ++i) {
++                if ((device->links[i].flags & MEDIA_LNK_FL_LINK_TYPE) == MEDIA_LNK_FL_ANCILLARY_LINK &&
++                    device->links[i].source_id == source_entity_id)
++                        return &device->links[i];
++        }
++        return NULL;
++}
++
++const struct media_v2_link *
+ mp_device_find_link_from(const MPDevice *device, uint32_t source)
+ {
+         for (int i = 0; i < device->num_links; ++i) {
+--- a/src/io_pipeline.c
++++ b/src/io_pipeline.c
+@@ -13,6 +13,8 @@
+ #include <stdio.h>
+ #include <string.h>
+ #include <sys/ioctl.h>
++#include <stdlib.h>
++#include <linux/videodev2.h>
+ 
+ struct media_link_info {
+         unsigned int source_entity_id;
+@@ -40,6 +42,7 @@
+         bool has_auto_focus_start;
+ 
+         bool soft_ae; /* uke: sin EXPOSURE_AUTO en el sensor -> AE por software */
++        int lens_fd; /* uke: subdev de la lente (enlace auxiliar), -1 si no hay; AF por contraste por software */
+ 
+         // unsigned int entity_id;
+         // enum v4l2_buf_type type;
+@@ -95,6 +98,8 @@
+ static struct control_state desired_controls = {};
+ static struct control_state current_controls = {};
+ static float uke_wb_r = 1.6f, uke_wb_b = 1.6f; /* uke: AWB por software (gris medio por canal), ganancias R y B sobre G */
++struct camera_info;
++static void uke_af_start(struct camera_info *info);
+ 
+ static bool flash_enabled = false;
+ 
+@@ -256,6 +261,20 @@
+                         exit(EXIT_FAILURE);
+                 }
+ 
++                /* uke: lente asociada al sensor por un enlace auxiliar (dw9714 en la trasera) */
++                info->lens_fd = -1;
++                {
++                        const struct media_v2_link *al =
++                                mp_device_find_ancillary_link(dev_info->device, entity->id);
++                        const struct media_v2_interface *li =
++                                al ? mp_device_find_entity_interface(dev_info->device, al->sink_id) : NULL;
++                        char lpath[260];
++                        if (li && mp_find_device_path(li->devnode, lpath, 260)) {
++                                info->lens_fd = open(lpath, O_RDWR);
++                                printf("uke: lente de %s en %s (fd %d)\n", config->dev_name, lpath, info->lens_fd);
++                        }
++                }
++
+                 info->fd = open(info->dev_fname, O_RDWR);
+                 if (info->fd == -1) {
+                         g_printerr("Could not open %s: %s\n",
+@@ -301,6 +320,8 @@
+                             info->camera, V4L2_CID_AUTO_FOCUS_START, NULL)) {
+                         info->has_auto_focus_start = true;
+                 }
++                if (info->lens_fd >= 0)
++                        info->has_auto_focus_start = true; /* uke: el toque en el preview lanza el AF por software */
+ 
+                 /* uke: OV13B10/OV08D10 no tienen 3A; el modo «auto» de Megapixels no hacia nada (fotos de interior oscuras) */
+                 info->soft_ae = !mp_camera_query_control(info->camera, V4L2_CID_EXPOSURE_AUTO, NULL);
+@@ -537,7 +558,10 @@
+         struct camera_info *info = &cameras[camera->index];
+ 
+         if (want_focus) {
+-                start_focus(info);
++                if (info->lens_fd >= 0)
++                        uke_af_start(info); /* uke: AF por software con la lente */
++                else
++                        start_focus(info);
+                 want_focus = false;
+         }
+ 
+@@ -579,12 +603,141 @@
+  */
+ static int uke_ae_frame;
+ 
++/*
++ * uke (0007): autofoco por contraste por software con la lente del enlace auxiliar (VCM CN3927V, subdev dw9714, focus_absolute 0..1023).
++ * Barrido grueso (13 posiciones) + fino (+-64 en 6), 2 tramas de espera tras cada movimiento; contraste de pixeles del mismo color en el
++ * 50 % central, normalizado por el brillo. La AE se pausa durante el barrido. Se lanza al abrir la camara (cuando la AE se ha asentado)
++ * y al tocar el preview.
++ */
++static int uke_af_state; /* 0 parado, 1 grueso, 2 fino */
++static int uke_af_idx, uke_af_wait, uke_af_best, uke_af_lo, uke_af_pending = -1;
++static double uke_af_bestv, uke_af_minv;
++static int uke_af_last_cam = -1;
++
+ static void
+-uke_soft_ae(const MPBuffer *buffer)
++uke_set_focus(int fd, int pos)
++{
++        struct v4l2_control c = { .id = V4L2_CID_FOCUS_ABSOLUTE, .value = pos };
++        if (ioctl(fd, VIDIOC_S_CTRL, &c) == -1)
++                printf("uke-af: VIDIOC_S_CTRL %d: %s\n", pos, strerror(errno));
++}
++
++static double
++uke_sharpness(const MPBuffer *buffer)
++{
++        /* bloques de 8x8 px (media de los bytes altos; en RAW10P se salta el byte de bits bajos) en el 80 % central; contraste = suma de
++         * diferencias AL CUADRADO entre bloques vecinos / brillo medio^2. Medido en raw el 22-oct-2026 (botella a 40 cm): con bloques de
++         * 26 px y |dif| la curva iba de 11,7 a 13,3 (plana); con 8 px y cuadrados, de 32 a 96 (foco 1023 vs 450) */
++        uint32_t row_bytes = mp_pixel_format_width_to_bytes(mode.pixel_format, mode.width);
++        uint32_t bpl = row_bytes + mp_pixel_format_width_to_padding(mode.pixel_format, mode.width);
++        int packed = row_bytes == (uint32_t)mode.width * 5 / 4; /* RAW10P: 4 px en 5 bytes */
++        enum { K = 8, MAXW = 512 };
++        static double prev[MAXW], cur[MAXW];
++        uint32_t px0 = mode.width / 10 / K * K, nbx = mode.width * 8 / 10 / K, nby = mode.height * 8 / 10 / K, y0 = mode.height / 10;
++        if (nbx > MAXW)
++                nbx = MAXW;
++        if (nbx < 4 || nby < 4)
++                return 0;
++        double tot = 1, c = 0;
++        for (uint32_t by = 0; by < nby; by++) {
++                for (uint32_t bx = 0; bx < nbx; bx++) {
++                        uint32_t p0 = px0 + bx * K;
++                        uint32_t o0 = packed ? p0 / 4 * 5 : p0, o1 = packed ? (p0 + K) / 4 * 5 : p0 + K;
++                        double s = 0;
++                        for (uint32_t y = y0 + by * K; y < y0 + (by + 1) * K; y++) {
++                                const uint8_t *r = buffer->data + (size_t)y * bpl;
++                                for (uint32_t o = o0; o < o1; o++)
++                                        if (!packed || o % 5 != 4)
++                                                s += r[o];
++                        }
++                        cur[bx] = s;
++                        tot += s;
++                        if (bx > 0)
++                                c += (s - cur[bx - 1]) * (s - cur[bx - 1]);
++                        if (by > 0)
++                                c += (s - prev[bx]) * (s - prev[bx]);
++                }
++                memcpy(prev, cur, sizeof(double) * nbx);
++        }
++        double n = (double)nbx * nby, m = tot / n;
++        return c / n / (m * m) * 1e4;
++}
++
++static void
++uke_af_start(struct camera_info *info)
++{
++        if (info->lens_fd < 0)
++                return;
++        uke_af_state = 1;
++        uke_af_idx = 0;
++        uke_af_bestv = -1;
++        uke_af_minv = 1e30;
++        uke_af_best = 0;
++        uke_af_wait = 3;
++        uke_set_focus(info->lens_fd, 0);
++        printf("uke-af: barrido\n");
++}
++
++static void
++uke_soft_af(const MPBuffer *buffer)
+ {
+         struct camera_info *info = &cameras[camera->index];
+-        if (!info->soft_ae || ++uke_ae_frame % 3)
++        if (info->lens_fd < 0)
+                 return;
++        if (camera->index != uke_af_last_cam) { /* camara recien abierta: AF cuando la AE se asiente (~1,5 s) */
++                uke_af_last_cam = camera->index;
++                uke_af_pending = 45;
++                uke_af_state = 0;
++        }
++        if (uke_af_pending > 0 && --uke_af_pending == 0)
++                uke_af_start(info);
++        if (!uke_af_state)
++                return;
++        if (uke_af_wait > 0) {
++                uke_af_wait--;
++                return;
++        }
++        int pos = uke_af_state == 1 ? uke_af_idx * 1023 / 12 : uke_af_lo + uke_af_idx * 128 / 5;
++        double v = uke_sharpness(buffer);
++        printf("uke-af: %d %.4f\n", uke_af_state == 1 ? uke_af_idx * 1023 / 12 : uke_af_lo + uke_af_idx * 128 / 5, v);
++        if (v > uke_af_bestv) {
++                uke_af_bestv = v;
++                uke_af_best = pos;
++        }
++        if (uke_af_state == 1 && v < uke_af_minv)
++                uke_af_minv = v;
++        uke_af_idx++;
++        int n = uke_af_state == 1 ? 13 : 6;
++        if (uke_af_idx >= n) {
++                if (uke_af_state == 1 && uke_af_bestv < uke_af_minv * 1.10) {
++                        /* escena sin detalle (pared lisa, oscuridad): la diferencia es ruido; foco por defecto ~1-2 m */
++                        uke_af_state = 0;
++                        uke_set_focus(info->lens_fd, 200);
++                        printf("uke-af: sin contraste (%.4f..%.4f): foco por defecto 200\n", uke_af_minv, uke_af_bestv);
++                        return;
++                }
++                if (uke_af_state == 1) {
++                        uke_af_state = 2;
++                        uke_af_idx = 0;
++                        uke_af_lo = uke_af_best - 64 < 0 ? 0 : (uke_af_best + 64 > 1023 ? 1023 - 128 : uke_af_best - 64);
++                } else {
++                        uke_af_state = 0;
++                        uke_set_focus(info->lens_fd, uke_af_best);
++                        printf("uke-af: foco %d (contraste %.4f)\n", uke_af_best, uke_af_bestv);
++                        return;
++                }
++        }
++        pos = uke_af_state == 1 ? uke_af_idx * 1023 / 12 : uke_af_lo + uke_af_idx * 128 / 5;
++        uke_set_focus(info->lens_fd, pos);
++        uke_af_wait = 3;
++}
++
++static void
++uke_soft_ae(const MPBuffer *buffer)
++{
++        struct camera_info *info = &cameras[camera->index];
++        if (!info->soft_ae || ++uke_ae_frame % 3 || uke_af_state)
++                return; /* sin AE durante el barrido de AF */
+ 
+         uint32_t row_bytes = mp_pixel_format_width_to_bytes(mode.pixel_format, mode.width);
+         uint32_t bpl = row_bytes + mp_pixel_format_width_to_padding(mode.pixel_format, mode.width);
+@@ -720,8 +873,10 @@
+                 blank_frame_count = 0;
+         }
+ 
+-        if (captures_remaining == 0)
++        if (captures_remaining == 0) {
++                uke_soft_af(&buffer);
+                 uke_soft_ae(&buffer);
++        }
+ 
+         // Send the image off for processing
+         mp_process_pipeline_process_image(buffer);

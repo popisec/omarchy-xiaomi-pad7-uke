@@ -1,0 +1,12 @@
+{
+ "id": "agua-noche",
+ "titulo": "Agua de noche",
+ "c": "agua-noche-c.png",
+ "c2": null,
+ "tira": null,
+ "cambio": "Agua azul muy oscura en cinco tonos, casi negra en lo hondo, sin red de sol; solo unas pocas rayas largas de plata que aparecen y se van despacio en las pozas. Si hay luna, las rayas se juntan alrededor de su reflejo.",
+ "porque": "A tenía de noche los mismos brillos que de día (sin sentido) y B se quedó vacía. C es tranquila pero no muerta: se nota la hondura y hay un brillo frío y lento que dice «noche con algo de luz». Con la luna encima forma un claro de luna de verdad.",
+ "riesgo": "Sigue siendo la más sobria de las tres, a propósito. En una noche sin luna puede saber a poco; se podría añadir el reflejo de alguna estrella, pero el diseño lo reserva para la luna nueva.",
+ "animacion": "Todo a la mitad de velocidad que de día: las pozas casi no se mueven y cada raya de plata dura unos 8 segundos (nace corta, se estira, se apaga). De un paso al siguiente cambia el 1,4 % de los píxeles.",
+ "shader": "El mismo código con la red apagada, rayas más largas (casillas de 13 en vez de 9) y reloj más lento. El claro de luna es el mismo «foco» de la tarde, pequeño y centrado donde el shader ya pinta el reflejo de la luna."
+}

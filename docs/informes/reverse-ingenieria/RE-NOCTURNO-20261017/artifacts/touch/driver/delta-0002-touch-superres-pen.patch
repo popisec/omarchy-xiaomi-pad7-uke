@@ -1,0 +1,32 @@
+--- 0001-touch-nt36532.patch (H3, nodo &spi4/touchscreen@0) — DELTA propuesto
++++ 0001-touch-nt36532.patch (H3 revisado por RE-TOUCH-NT36532 17-oct-2026)
+@@ H3: touchscreen@0 — cambios:
+-		/* abs_x_max=2136, abs_y_max=3200 (dmesg vendor); el IC
+-		 * reporta records de 12 bits. Si evtest muestra ejes
+-		 * permutados, intercambiar size-x/size-y. */
+-		touchscreen-size-x = <2136>;
+-		touchscreen-size-y = <3200>;
++		/* Coordenadas SUPERRESOLUCION x10 (HECHO vivo 17-oct-2026:
++		 * getevent event11: ABS_MT_POSITION_X max 21359,
++		 * ABS_MT_POSITION_Y max 31999; dmesg vendor
++		 * "super_resolution_factor=10", "stylus-resol-double=1").
++		 * El IC envia unidades x10; con 2136/3200 el rango se
++		 * recorta 10:1. Fijar el rango nativo del vendor. */
++		touchscreen-size-x = <21360>;
++		touchscreen-size-y = <32000>;
++
++		/* Stylus presente en el vendor (HECHO: novatek,pen-support
++		 * booleano en DT vendor + 2 input devices
++		 * NVTCapacitivePenM80p/P81c). El driver solo avisa;
++		 * declararlo documenta el HW y activa el warn. */
++		novatek,pen-support;
+
+ 		status = "okay";
+ 	};
+ };
++
++/* NOTA IRQ (sin cambio de codigo): int_trigger_type=1 vivo en dmesg
++ * (nvt_ts_probe 5351) = IRQ_TYPE_EDGE_RISING; request_threaded_irq con
++ * flags|0x2000 (IRQF_ONESHOT) => 0x2001. RISING queda CONFIRMADO;
++ * la alternativa FALLING de 1 linea puede retirarse (o quedarse como
++ * ultimo recurso si un lote de panel TM se comporta distinto). */

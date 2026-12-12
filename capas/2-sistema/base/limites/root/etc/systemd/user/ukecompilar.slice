@@ -1,0 +1,8 @@
+# ukecompilar.slice (usuario: uid 1001, manager de usuario) — tope COMUN de las compilaciones lanzadas con uke-compilar como uid 1001 (1-nov-2026). Pieza 4, opcional.
+# Solo agrupa los scopes de uke-compilar: NO toca user-1001.slice ni el escritorio. Quitar: ./deploy-compilar.sh revert slice
+[Unit]
+Description=uke: compilaciones (tope comun de uke-compilar)
+[Slice]
+MemoryHigh=2500M
+MemoryMax=3000M
+MemorySwapMax=1G

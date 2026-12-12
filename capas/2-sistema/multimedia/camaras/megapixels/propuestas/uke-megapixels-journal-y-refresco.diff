@@ -1,0 +1,14 @@
+--- a/deploy/camaras/megapixels/uke-megapixels
++++ b/deploy/camaras/megapixels/uke-megapixels
+@@ -4,4 +4,10 @@
+ [ -e /dev/media0 ] || { notify-send "Cámara" "Las cámaras no están cargadas (uke-camaras)" 2>/dev/null; exit 1; }
+ media-ctl -d /dev/media0 -r 2>/dev/null
+ [ -w /sys/bus/platform/devices/acb6000.isp/power/control ] && echo on > /sys/bus/platform/devices/acb6000.isp/power/control
+-exec /usr/local/bin/megapixels "$@"
++# 1-nov-2026 (PROPUESTA): stderr/stdout al journal con etiqueta «megapixels». Hoy se pierden (uwsm/systemd-run --scope), y el mensaje de
++# libwayland que precede al abort (que interfaz/opcode) no queda en ningun sitio. systemd-cat hace exec del programa: mismo PID, el volcado sigue igual.
++# Ya no se hace exec del binario para poder reaplicar el refresco de pantalla al cerrar (uke-refresco se salta el cambio mientras la camara esta abierta).
++systemd-cat -t megapixels /usr/local/bin/megapixels "$@"
++rc=$?
++/usr/local/bin/uke-refresco auto >/dev/null 2>&1 || true
++exit $rc

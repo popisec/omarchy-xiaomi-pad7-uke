@@ -1,0 +1,34 @@
+#!/bin/bash
+# omamobile-voice (uke): sustituto del plugin omamobile.voice de upstream, que va con
+# Voxtype (no está en la uke). Aquí el dictado es Hex (`deploy/dictado/hex/`), el mismo
+# que el botón pequeño del lápiz (uke-hex-toggle). Lo llaman:
+#   - omamobile.launcher: mantener pulsada la píldora  -> start (press/release/toggle)
+#   - omamobile.quicksettings: tile de micro           -> start / done; chevron -> settings
+#
+#   omamobile-voice start|done|toggle|cancel|settings|press|release|status
+#
+# Hex se para solo tras 5 min sin dictar (hex-idle.timer): si no corre, se arranca su
+# servicio de usuario y se espera a que conteste (como uke-hex-toggle).
+set -u
+HEX="$HOME/.local/bin/hex"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/hex-last-use"
+[ -x "$HEX" ] || { echo "omamobile-voice: Hex no está instalado ($HEX)" >&2; exit 1; }
+
+running() { "$HEX" status >/dev/null 2>&1; }
+ensure() {
+  running && return 0
+  systemctl --user start hex.service || return 1
+  for _ in $(seq 1 100); do running && return 0; sleep 0.1; done
+  echo "omamobile-voice: Hex no contesta" >&2; return 1
+}
+used() { mkdir -p "${STATE%/*}" && date +%s > "$STATE"; }
+
+case "${1:-toggle}" in
+  start|press) ensure && "$HEX" dictation start; used ;;
+  done|stop|release) running || exit 0; "$HEX" dictation stop; used ;;
+  toggle) ensure && "$HEX" dictation toggle; used ;;
+  cancel) running || exit 0; "$HEX" dictation cancel ;;
+  settings|openSettings) ensure && "$HEX" window show ;;
+  status) running && "$HEX" status --json || echo '{"status":"not-running"}' ;;
+  *) echo "uso: omamobile-voice start|done|toggle|cancel|settings|status" >&2; exit 2 ;;
+esac

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: MIT
+# The patches go on from the pacman hook (95-uke-omarchy-parches), which runs
+# after this package is installed or upgraded.
+_actualizador() {
+  # the sudoers rule must parse, or sudo would refuse every rule (visudo -c checks all of them)
+  if ! visudo -cqf /etc/sudoers.d/uke-actualizador; then
+    echo "uke-omarchy: /etc/sudoers.d/uke-actualizador no pasa visudo: lo quito" >&2
+    rm -f /etc/sudoers.d/uke-actualizador
+  fi
+  systemctl --global enable uke-actualizador-check.timer >/dev/null 2>&1 || true
+  echo "uke-omarchy: actualizador automático: comprobación cada 6 h (uke-actualizador-check.timer, usuario);"
+  echo "  la barra lo arranca con un toque; sin contraseña solo /usr/lib/uke-omarchy/uke-update-root (sudoers)."
+  echo "  Para activar el timer en la sesión ya abierta: systemctl --user daemon-reload && systemctl --user start uke-actualizador-check.timer"
+}
+post_install() {
+  echo "uke-omarchy: 'omarchy update' pasa ahora por uke-update (comprobaciones de la uke);"
+  echo "  UKE_UPDATE=1 omarchy-update ejecuta el de Omarchy tal cual. Registro: /var/log/uke/omarchy-parches.log"
+  _actualizador
+}
+post_upgrade() {
+  _actualizador
+}
+pre_remove() {
+  systemctl --global disable uke-actualizador-check.timer >/dev/null 2>&1 || true
+  # Omarchy's own files back, so removing the package doesn't strand patched copies
+  /usr/bin/uke-omarchy-parches restore >/dev/null 2>&1 || true
+}

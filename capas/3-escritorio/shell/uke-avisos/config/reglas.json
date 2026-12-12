@@ -1,0 +1,11 @@
+{
+  "_nota": "Reglas de uke.avisos (diseño final, decisiones del dueño 10-dic-2026). deploy.sh reglas solo lo copia si en la tablet no hay ninguno.",
+  "apps": {
+    "Batería": { "unaFila": true, "saltaNoMolestar": true },
+    "omarchy-action": { "callar": ["Hora de recargar", "Time to recharge"] },
+    "Grayjay": { "emergente": false, "historial": false },
+    "Feishin": { "emergente": false, "historial": false },
+    "Supersonic": { "emergente": false, "historial": false },
+    "Navidrome": { "emergente": false, "historial": false }
+  }
+}

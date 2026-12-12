@@ -1,0 +1,4 @@
+#!/bin/sh
+# Workaround NOTA-COPIA-CEROS-20261022: volcar los ficheros de origen antes de copiarlos.
+for a in "$@"; do [ -f "$a" ] && sync -f "$a"; done
+exec /usr/bin/install "$@"

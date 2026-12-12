@@ -1,0 +1,158 @@
+{
+ "en": {
+  "guide": {
+   "bar": {
+    "modules": {
+     "workspaces": {
+      "style": {
+       "pills": "Minimal pill indicators",
+       "numbers": "Numbered indices",
+       "pacman": "Animated arcade dots"
+      }
+     },
+     "timedate": {
+      "style": {
+       "classic": "Clean stacked time and date",
+       "material": "Diagonal bold accent numbers",
+       "badge": "Pill-capsule segmented cards"
+      }
+     },
+     "apps": {
+      "name": "Open windows"
+     }
+    },
+    "height": {
+     "title": "Bar height",
+     "desc": "Bar thickness when it is docked on the left or right edge"
+    }
+   },
+   "theme_editor": {
+    "edit_title": "Edit Custom Theme"
+   },
+   "dock": {
+    "apps": {
+     "desc": "Configure and organize applications displayed on the dock"
+    }
+   }
+  },
+  "applauncher": {
+   "calc_result": "Calculation result (Enter to copy)",
+   "command_hint": "Type a command to execute",
+   "command_run": "Execute command: {cmd}",
+   "no_emojis_found": "No emojis found"
+  },
+  "notifications": {
+   "types": {
+    "weather": {
+     "title": "Weather"
+    }
+   },
+   "time": {
+    "just_now": "Just now",
+    "minutes_ago": "{n} min ago",
+    "yesterday": "Yesterday {t}"
+   },
+   "just_now": "Just now",
+   "minutes_ago": "{n} min ago",
+   "yesterday": "Yesterday"
+  },
+  "wallpaper": {
+   "filters": {
+    "history": "History"
+   }
+  }
+ },
+ "es": {
+  "guide": {
+   "bar": {
+    "modules": {
+     "workspaces": {
+      "style": {
+       "pills": "Indicadores de píldora minimalistas",
+       "numbers": "Índices numerados",
+       "pacman": "Puntos arcade animados"
+      }
+     },
+     "timedate": {
+      "style": {
+       "classic": "Hora y fecha apiladas y limpias",
+       "material": "Números diagonales en negrita con acento",
+       "badge": "Tarjetas segmentadas tipo cápsula"
+      }
+     },
+     "apps": {
+      "name": "Ventanas abiertas"
+     }
+    },
+    "height": {
+     "title": "Altura de la barra",
+     "desc": "Grosor de la barra cuando está anclada en el borde izquierdo o derecho"
+    }
+   },
+   "theme_editor": {
+    "edit_title": "Editar tema personalizado"
+   },
+   "dock": {
+    "apps": {
+     "desc": "Configura y organiza las aplicaciones que se muestran en el dock"
+    },
+    "window_menu": {
+     "new_window": "Nueva ventana",
+     "pin": "Anclar al dock",
+     "unpin": "Desanclar del dock"
+    },
+    "background": {
+     "title": "Dibujar un fondo detrás de las apps",
+     "desc": "Mostrar el panel del dock detrás de los iconos"
+    }
+   }
+  },
+  "applauncher": {
+   "calc_result": "Resultado del cálculo (Intro para copiar)",
+   "command_hint": "Escribe un comando para ejecutar",
+   "command_run": "Ejecutar comando: {cmd}",
+   "no_emojis_found": "No se han encontrado emojis"
+  },
+  "notifications": {
+   "types": {
+    "weather": {
+     "title": "Tiempo"
+    }
+   },
+   "time": {
+    "just_now": "Ahora mismo",
+    "minutes_ago": "hace {n} min",
+    "yesterday": "Ayer {t}"
+   },
+   "just_now": "Ahora mismo",
+   "minutes_ago": "hace {n} min",
+   "yesterday": "Ayer"
+  },
+  "quickactions": {
+   "draw": {
+    "hex": "Hex",
+    "palette": "Paleta",
+    "palette_default": "Predeterminada"
+   }
+  },
+  "wallpaper": {
+   "filters": {
+    "history": "Historial"
+   }
+  },
+  "widgets": {
+   "variants": {
+    "circle": "Círculo"
+   },
+   "settings": {
+    "lineThickness": "Grosor",
+    "usageStyle": "Estilo",
+    "visualizerStyle": "Estilo del visualizador"
+   },
+   "style": {
+    "circle": "Círculo",
+    "wave": "Onda"
+   }
+  }
+ }
+}

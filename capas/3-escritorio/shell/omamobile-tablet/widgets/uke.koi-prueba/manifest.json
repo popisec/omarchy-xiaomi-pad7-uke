@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.koi-prueba",
+  "name": "Koi (prueba G0)",
+  "version": "0.0.1",
+  "author": "uke",
+  "license": "MIT",
+  "description": "Prueba G0 del plan del koi: agua pixel-art y un pez dibujados por un ShaderEffect a resolucion de pixel de arte (variante a: lienzo pequeno escalado sin suavizado; variante b: tamano completo cuantizado en el shader). Se elige con config.variant en home.json.",
+  "kinds": ["home-widget"],
+  "entryPoints": { "homeWidget": "Widget.qml" },
+  "homeWidget": {
+    "icon": "󰈸",
+    "size": [4, 2],
+    "min": [2, 2],
+    "max": [6, 3],
+    "capabilities": []
+  }
+}

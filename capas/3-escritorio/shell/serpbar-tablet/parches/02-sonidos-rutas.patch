@@ -1,0 +1,163 @@
+--- a/dist/quickshell/singletons/audio/Sounds.qml
++++ b/dist/quickshell/singletons/audio/Sounds.qml
+@@ -9,6 +9,10 @@
+ 
+     readonly property string soundsDir: Caching.qsDir + "/../assets/sounds/"
+ 
++    // Último recurso cuando ni la ruta pedida ni los assets del plugin existen:
++    // un sonido del tema freedesktop que está en cualquier Arch.
++    readonly property string systemFallback: "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
++
+     property var activeHandles: ({})
+     property int nextHandleId: 1
+ 
+@@ -28,9 +32,53 @@
+         }
+     }
+ 
++    // Lista de rutas candidatas, en orden de preferencia.
++    // Motivo: settings.json puede traer una ruta absoluta de una instalación
++    // vieja (p. ej. ~/.local/share/serpantinum/src/assets/sounds/…), que ya no
++    // existe. En ese caso reintentamos por nombre de fichero dentro de los
++    // assets del plugin y, si tampoco, el sonido del sistema. Antes se lanzaba
++    // pw-play contra una ruta inexistente y el aviso quedaba en silencio.
++    function candidates(filePath) {
++        if (filePath === undefined || filePath === null) return [];
++        let p = String(filePath).trim();
++        if (p === "") return [];
++        if (p.startsWith("file://")) p = p.substring(7);
++
++        let list = [];
++        if (p.startsWith("/")) {
++            list.push(p);
++            let slash = p.lastIndexOf("/");
++            let base = slash >= 0 ? p.substring(slash + 1) : p;
++            if (base !== "") {
++                let dir = slash > 0 ? p.substring(0, slash) : "";
++                let sub = dir !== "" ? dir.substring(dir.lastIndexOf("/") + 1) : "";
++                if (sub !== "" && sub !== "sounds") list.push(root.soundsDir + sub + "/" + base);
++                list.push(root.soundsDir + "notifications/" + base);
++                list.push(root.soundsDir + base);
++            }
++        } else {
++            list.push(root.soundsDir + p);
++            list.push(root.soundsDir + "notifications/" + p);
++        }
++        list.push(root.systemFallback);
++
++        let out = [];
++        for (let i = 0; i < list.length; i++) {
++            if (out.indexOf(list[i]) === -1) out.push(list[i]);
++        }
++        return out;
++    }
++
++    // Entrecomilla para sh de comillas simples.
++    function shq(s) {
++        return "'" + String(s).replace(/'/g, "'\\''") + "'";
++    }
++
++    readonly property string sfxProps: "{\"application.id\":\"serpantinum-sfx\",\"application.name\":\"serpantinum-sfx\",\"media.role\":\"event\"}"
++
+     function play(filePath, volume, duration, overrideSfxBlock) {
+         if ((root.isMuted || root.masterVolume <= 0.0) && overrideSfxBlock !== true) return;
+-        if (!filePath || filePath.trim() === "") return;
++        if (!filePath || String(filePath).trim() === "") return;
+         let vol = volume === undefined ? 1.0 : Math.max(0.0, Math.min(2.0, volume));
+         let finalVol = overrideSfxBlock === true ? vol : (vol * root.masterVolume);
+         let dur = duration === undefined ? 0 : duration;
+@@ -39,7 +87,7 @@
+     }
+ 
+     function playSfx(filename, volume, duration, overrideSfxBlock) {
+-        root.play(root.soundsDir + filename, volume, duration, overrideSfxBlock);
++        root.play(filename, volume, duration, overrideSfxBlock);
+     }
+ 
+     function _drainQueue() {
+@@ -50,17 +98,22 @@
+         }
+     }
+ 
++    // Reproduce el primer candidato que exista. La comprobación la hace sh
++    // (-f) para no depender de IO síncrona en QML.
++    function playScript(filePath, volume, duration) {
++        let cands = root.candidates(filePath);
++        if (cands.length === 0) return "";
++        let list = cands.map(root.shq).join(" ");
++        let play = "pw-play -P " + root.shq(root.sfxProps) + " --volume=" + volume + " \"$f\"";
++        let cmd = (duration > 0) ? ("timeout " + duration + " " + play) : play;
++        return "for f in " + list + "; do [ -f \"$f\" ] || continue; exec " + cmd + "; done";
++    }
++
+     function _reallyPlay(filePath, vol, dur) {
+-        let cleanPath = filePath.startsWith("file://") ? filePath.substring(7) : filePath;
+-        let propsJson = "{\"application.id\":\"serpantinum-sfx\",\"application.name\":\"serpantinum-sfx\",\"media.role\":\"event\"}";
++        let script = root.playScript(filePath, vol, dur);
++        if (script === "") return;
+         try {
+-            if (dur > 0) {
+-                let escaped = cleanPath.replace(/'/g, "'\\''");
+-                Quickshell.execDetached(["sh", "-c",
+-                    "exec timeout " + dur + " pw-play -P '" + propsJson + "' --volume=" + vol + " '" + escaped + "' >/dev/null 2>&1"]);
+-            } else {
+-                Quickshell.execDetached(["pw-play", "-P", propsJson, "--volume=" + vol.toString(), cleanPath]);
+-            }
++            Quickshell.execDetached(["sh", "-c", script]);
+         } catch(e) {}
+     }
+ 
+@@ -77,23 +130,23 @@
+         let vol = Math.max(0.0, Math.min(2.0, volume === undefined ? 1.0 : volume));
+         let finalVol = overrideSfxBlock === true ? vol : (vol * root.masterVolume);
+         let doLoop = loop === true;
+-        let cleanPath = (filenameOrPath.startsWith("/") || filenameOrPath.startsWith("file://")) ?
+-            (filenameOrPath.startsWith("file://") ? filenameOrPath.substring(7) : filenameOrPath) :
+-            (root.soundsDir + filenameOrPath);
+-        let volFlag = "--volume=" + finalVol;
+ 
+-        let id = root.nextHandleId++;
+-        let sfxProps = "-P '{\"application.id\":\"serpantinum-sfx\",\"application.name\":\"serpantinum-sfx\",\"media.role\":\"event\"}' ";
++        let cands = root.candidates(filenameOrPath);
++        if (cands.length === 0) return -1;
++        let list = cands.map(root.shq).join(" ");
++        let play = "pw-play -P " + root.shq(root.sfxProps) + " --volume=" + finalVol + " \"$f\"";
+ 
+-        let script;
++        let body;
+         if (doLoop) {
+-            script =
++            body =
+                 "trap 'kill $CPID 2>/dev/null; exit' TERM; " +
+-                "while :; do pw-play " + sfxProps + volFlag + " '" + cleanPath + "' & CPID=$!; wait $CPID; done";
++                "while :; do " + play + " & CPID=$!; wait $CPID; done";
+         } else {
+-            script = "exec pw-play " + sfxProps + volFlag + " '" + cleanPath + "'";
++            body = "exec " + play;
+         }
++        let script = "for f in " + list + "; do [ -f \"$f\" ] || continue; " + body + "; done";
+ 
++        let id = root.nextHandleId++;
+         let proc = stoppableProcess.createObject(root, {
+             "command": ["sh", "-c", script],
+             "handleId": id
+--- a/dist/quickshell/network/NetworkPopup.qml
++++ b/dist/quickshell/network/NetworkPopup.qml
+@@ -217,7 +217,7 @@
+                 popupWindowRoot.busyTasks = Object.assign({}, bt);
+                 popupWindowRoot.failedId = targetId;
+                 failClearTimer.restart();
+-                Sounds.playSfx("network/error.wav");
++                Sounds.playSfx("network/disconnect.wav");   // assets: no hay error.wav, se usa disconnect
+             }
+             popupWindowRoot.connectingId = "";
+         }
+@@ -360,7 +360,7 @@
+                     function onConnectionFailed(reason) {
+                         popupWindowRoot.failedId = network.name || "";
+                         failClearTimer.restart();
+-                        Sounds.playSfx("network/error.wav");
++                        Sounds.playSfx("network/disconnect.wav");   // assets: no hay error.wav, se usa disconnect
+                         let bt = popupWindowRoot.busyTasks;
+                         if (network.name) delete bt[network.name];
+                         popupWindowRoot.busyTasks = Object.assign({}, bt);

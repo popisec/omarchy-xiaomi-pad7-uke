@@ -1,0 +1,172 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Pruebas sin tablet del actualizador automático (0.3.0): sudoers, uke-update-root con pacman/checkupdates falsos
+# (plan, descarga, instalar en ensayo, fallo simulado, vuelta atrás), uke-actualizador de punta a punta con el
+# ayudante en fixture (estado.json por fases, error -> IA desactivada) y el guion de simulación.
+set -uo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fail=0
+ok() { echo "ok    $*"; }
+ko() { echo "FALLA $*"; fail=1; }
+
+python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' bin/uke-actualizador && ok "sintaxis uke-actualizador" || ko "sintaxis uke-actualizador"
+python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' lib/uke-update-root && ok "sintaxis uke-update-root" || ko "sintaxis uke-update-root"
+python3 -I -c 'import json,sys; json.load(open(sys.argv[1]))' actualizador/actualizador-ia.settings.json && ok "ajustes de la IA son JSON" || ko "ajustes de la IA son JSON"
+if command -v visudo >/dev/null; then
+  visudo -cqf actualizador/sudoers && ok "sudoers pasa visudo" || ko "sudoers pasa visudo"
+fi
+grep -qE '^#1001 ALL=\(root\) NOPASSWD: UKE_ACTUALIZADOR$' actualizador/sudoers \
+  && grep -qE '^Cmnd_Alias UKE_ACTUALIZADOR = /usr/lib/uke-omarchy/uke-update-root \^\([a-z|-]+\)\$$' actualizador/sudoers \
+  && ! grep -qE 'ALL *$|\*' actualizador/sudoers && ok "sudoers: una ruta, órdenes cerradas, sin comodines" || ko "sudoers: una ruta, órdenes cerradas, sin comodines"
+# las órdenes de sudoers son las del ayudante
+s=$(sed -n 's/.*\^(\(.*\))\$.*/\1/p' actualizador/sudoers | tr '|' '\n' | sort | tr '\n' ' ')
+h=$(python3 -I -c 'import ast,sys
+t=ast.parse(open(sys.argv[1]).read())
+for n in t.body:
+    if isinstance(n,ast.Assign) and getattr(n.targets[0],"id","")=="ORDERS": print(" ".join(sorted(ast.literal_eval(n.value))))' lib/uke-update-root)
+[[ "$s" == "$h " ]] && ok "sudoers y ayudante tienen las mismas órdenes" || ko "sudoers ($s) y ayudante ($h)"
+
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+mkdir -p "$t/bin" "$t/fx" "$t/ps/bat" "$t/cache" "$t/run" "$t/home"
+printf 'Battery\n' > "$t/ps/bat/type"; printf '1\n' > "$t/ps/bat/present"; printf '80\n' > "$t/ps/bat/capacity"; printf 'Charging\n' > "$t/ps/bat/status"
+printf '[options]\nInclude = %s/hold.conf\n[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n[core]\n' "$t" > "$t/pacman.conf"
+printf 'IgnorePkg = linux-aarch64 linux-firmware*\n' > "$t/hold.conf"
+printf '#!/bin/sh\nprintf "firefox 159.0-1 -> 159.0.1-1\\nmesa 1:26.2.4-1 -> 1:26.2.5-1\\n"\n' > "$t/bin/checkupdates"
+cat > "$t/bin/pacman" <<'SH'
+#!/bin/sh
+case "$1" in
+  -Q) [ "$2" = omarchy ] && { echo "omarchy 4.6.0-1"; exit 0; }; [ "$2" = -m ] && exit 0
+      printf "firefox 159.0-1\nmesa 1:26.2.4-1\nomarchy 4.6.0-1\n"; exit 0;;
+  -Sup) printf "extra firefox 159.0.1-1\nextra mesa 1:26.2.5-1\n"; exit 0;;
+  -Suw) [ -n "$FALLA_DESCARGA" ] && { echo "error: failed retrieving file"; exit 1; }
+        echo " firefox-159.0.1-1-aarch64.pkg.tar.zst downloading..."; echo " mesa-1:26.2.5-1-aarch64.pkg.tar.zst downloading..."; exit 0;;
+esac
+echo "pacman falso: $*" >&2; exit 1
+SH
+printf '#!/bin/sh\ncase "$1" in remote-ls) exit 0;; esac\necho "flatpak falso $*"\n' > "$t/bin/flatpak"
+# notify-send falso desde el principio: las pruebas nunca avisan al escritorio de verdad
+printf '#!/bin/sh\necho "$*" >> %s/avisos\n' "$t" > "$t/bin/notify-send"
+chmod +x "$t/bin/"*
+export UKE_ROOT_FIXTURE="$t/fx" UKE_ROOT_UKE_UPDATE="$PWD/bin/uke-update" UKE_CHECKUPDATES="$t/bin/checkupdates" \
+  UKE_PACMAN="$t/bin/pacman" UKE_FLATPAK="$t/bin/flatpak" UKE_PACMAN_CONF="$t/pacman.conf" UKE_HOLD_CONF="$t/hold.conf" \
+  UKE_POWER_SUPPLY="$t/ps" UKE_TURNO_DIR="$t/fx/turno" UKE_PATCH_STATUS="$t/none" UKE_CACHE="$t/cache"
+R() { python3 -I -B lib/uke-update-root "$@"; }
+
+R plan > "$t/out" && grep -q '"count": 2' "$t/out" && ok "plan: 2 paquetes" || ko "plan: 2 paquetes ($(tail -c 300 "$t/out"))"
+R instalar x > /dev/null 2>&1; [[ $? == 2 ]] && ok "dos argumentos se rechazan" || ko "dos argumentos se rechazan"
+R 'plan;id' > /dev/null 2>&1 && ko "orden rara aceptada" || ok "orden rara rechazada"
+R descargar > "$t/out" && grep -q '"actual": "mesa", "ev": "progreso"' "$t/out" && ok "descargar emite progreso" || ko "descargar emite progreso"
+if FALLA_DESCARGA=1 R descargar > "$t/out"; then ko "descarga fallida da 0"
+elif grep -q '"ev": "error"' "$t/out"; then ok "descarga fallida da evento de error"; else ko "descarga fallida da evento de error"; fi
+echo ensayo > "$t/fx/simular"; chmod 644 "$t/fx/simular"
+R instalar > "$t/out"; c=$?
+grep -q '"fase": "instalando"' "$t/out" && grep -q '(2/2) upgrading mesa' "$t/out" && [[ $c == 0 ]] && [[ ! -d "$t/fx/turno" ]] \
+  && ok "instalar en ensayo: fases, progreso y turno soltado" || ko "instalar en ensayo ($c)"
+printf 'ensayo\nfalla=instalar\n' > "$t/fx/simular"
+R instalar > "$t/out" && ko "falla=instalar da 0" || { grep -q 'conflicting files' "$t/out" && grep -q '"ev": "error"' "$t/out" && [[ ! -d "$t/fx/turno" ]] && ok "fallo simulado al instalar" || ko "fallo simulado al instalar"; }
+mkdir -p "$t/fx/turno"; printf 'otra\n0\nalgo\n' > "$t/fx/turno/dueno"; echo ensayo > "$t/fx/simular"
+R instalar > "$t/out" && ko "instala con turno ajeno" || { grep -q "otra" "$t/out" && [[ -f "$t/fx/turno/dueno" ]] && ok "turno ajeno: no instala ni lo toca" || ko "turno ajeno"; }
+rm -rf "$t/fx/turno"
+chmod 666 "$t/fx/simular"; R plan > "$t/out" || true; grep -q 'lo ignoro' "$t/out" && ok "simulación escribible por otros se ignora" || ko "simulación escribible por otros se ignora"
+chmod 644 "$t/fx/simular"
+touch "$t/cache/mesa-1:26.2.3-1-aarch64.pkg.tar.zst"
+printf '{"packages": {"firefox": "158-1", "mesa": "1:26.2.3-1"}}' > "$t/fx/var/antes.json"
+R volver > "$t/out"; grep -q 'pacman -U .*mesa-1:26.2.3-1' "$t/out" && grep -q 'sin copia: firefox 158-1' "$t/out" \
+  && ok "volver: usa la caché y dice lo que falta" || ko "volver ($(cat "$t/out"))"
+
+# uke-actualizador de punta a punta con el ayudante en fixture
+cat > "$t/bin/uke-update" <<SH
+#!/bin/sh
+echo '{"update_count": 2, "plan": ["extra/firefox 159.0.1-1", "extra/mesa 1:26.2.5-1"], "blockers": [], "battery": {"present": true, "percent": 80, "charging": true}, "deferred": [], "held_by_pacman": []}'
+SH
+printf '#!/bin/sh\nexit 0\n' > "$t/bin/gpu"; chmod +x "$t/bin/"*
+A() { env HOME="$t/home" XDG_RUNTIME_DIR="$t/run" XDG_STATE_HOME="$t/home/state" XDG_CONFIG_HOME="$t/home/conf" \
+      PATH="$t/bin:/usr/bin" UKE_UPDATE_CMD="$t/bin/uke-update" UKE_ROOT_CMD="python3 -I -B $PWD/lib/uke-update-root" \
+      UKE_OMARCHY_LIB="$t/lib" python3 -I -B bin/uke-actualizador "$@"; }
+mkdir -p "$t/lib" "$t/home/usuario/uke"; cp "$t/bin/gpu" "$t/lib/uke-gpu-check"
+printf 'descarga_previa = "nunca"\n[ia]\nactiva = false\n' > "$t/home/usuario/uke/actualizador.toml"
+A check > /dev/null && grep -q '"fase": "disponible"' "$t/run/uke-actualizador/estado.json" && grep -q '"pendientes": 2' "$t/run/uke-actualizador/estado.json" \
+  && ok "check: disponible, 2" || ko "check ($(cat "$t/run/uke-actualizador/estado.json"))"
+echo ensayo > "$t/fx/simular"
+A run > /dev/null 2>&1; grep -q '"fase": "reinicio"' "$t/run/uke-actualizador/estado.json" && [[ ! -e "$t/home/usuario/uke/actualizador/reinicio.json" ]] \
+  && ok "run en ensayo: acaba en reinicio (mesa) sin marcarlo de verdad" || ko "run en ensayo ($(cat "$t/run/uke-actualizador/estado.json"))"
+grep -q '"tipo": "run"' "$t/home/usuario/uke/actualizador/historial.jsonl" && ok "historial" || ko "historial"
+printf 'ensayo\nfalla=instalar\n' > "$t/fx/simular"
+A run > /dev/null 2>&1 && ko "run con fallo da 0" || { grep -q '"fase": "error"' "$t/run/uke-actualizador/estado.json" \
+  && grep -q 'desactivada' "$t/run/uke-actualizador/estado.json" && ok "run con fallo: error y la IA desactivada no entra" || ko "run con fallo ($(cat "$t/run/uke-actualizador/estado.json"))"; }
+# sin sesión de Claude Code: ni mascota ni intento; en ensayo tampoco aviso, pero el motivo dice el remedio
+printf '#!/bin/sh\n[ "$1 $2" = "auth status" ] && { echo "{\\"loggedIn\\": false}"; exit 0; }\necho llamado >> %s/claude-llamado; exit 1\n' "$t" > "$t/bin/claude"; chmod +x "$t/bin/claude"
+printf 'descarga_previa = "nunca"\n[ia]\nactiva = true\nbinario = "%s/bin/claude"\n' "$t" > "$t/home/usuario/uke/actualizador.toml"
+printf 'ensayo\nfalla=instalar\n' > "$t/fx/simular"
+: > "$t/avisos"
+A run > /dev/null 2>&1; A run > /dev/null 2>&1
+E="$t/run/uke-actualizador/estado.json"
+if grep -q '"ia": null' "$E" && grep -q '"ia_sin_sesion": true' "$E" && grep -q 'setup-token' "$E" && [[ ! -e "$t/claude-llamado" ]] \
+   && [[ ! -s "$t/avisos" ]]; then
+  ok "sin sesión de Claude: sin mascota, ningún aviso en ensayo, motivo con el remedio"
+else ko "sin sesión de Claude ($(cat "$E"); avisos: $(cat "$t/avisos" 2>/dev/null))"; fi
+UKE_SIMULAR_PASO=0 A simular error-otro > /dev/null && grep -q '"familia": "otro"' "$t/run/uke-actualizador/estado.json" && ok "simular error-otro" || ko "simular error-otro"
+python3 -I -B - <<'PY' && ok "familia del modelo" || ko "familia del modelo"
+import importlib.machinery, importlib.util
+l = importlib.machinery.SourceFileLoader("a", "bin/uke-actualizador")
+s = importlib.util.spec_from_loader("a", l); a = importlib.util.module_from_spec(s); l.exec_module(a)
+assert a.family("claude-sonnet-5-5") == "claude" and a.family("sonnet") == "claude" and a.family("opus") == "claude"
+assert a.family("qwen3-coder") == "otro" and a.family("gpt-5.4") == "otro" and a.family("") == "otro"
+assert a.describe({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read"}]}}) == "leyendo"
+assert a.describe({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+       "input": {"command": "sudo -n /usr/lib/uke-omarchy/uke-update-root volver"}}]}}) == "volviendo"
+import tempfile
+a.DIR = tempfile.mkdtemp()
+assert a.once_today("prueba") and not a.once_today("prueba")
+PY
+# simulaciones de la noche (solo con ensayo): batería baja, sin red, turno cogido, paquetes que piden reinicio
+printf 'descarga_previa = "nunca"\n[ia]\nactiva = false\n' > "$t/home/usuario/uke/actualizador.toml"
+printf 'ensayo\nbateria=12\n' > "$t/fx/simular"; A run > /dev/null 2>&1
+grep -q '"fase": "bloqueado"' "$E" && grep -q 'Batería al 12%' "$E" && ok "batería baja simulada: bloqueado" || ko "batería baja simulada ($(cat "$E"))"
+printf 'bateria=12\n' > "$t/fx/simular"; R plan > "$t/out"; grep -q '"ok": true' "$t/out" && ok "sin ensayo, bateria= se ignora" || ko "sin ensayo, bateria= se ignora"
+printf 'ensayo\nred=no\n' > "$t/fx/simular"; A run > /dev/null 2>&1
+grep -q '"fase": "sin-red"' "$E" && ok "sin red simulado: sin-red (sin IA)" || ko "sin red simulado ($(cat "$E"))"
+printf 'ensayo\n' > "$t/fx/simular"; mkdir -p "$t/fx/turno"; printf 'otra-sesion\n0\npacman\n' > "$t/fx/turno/dueno"; A run > /dev/null 2>&1
+grep -q '"fase": "bloqueado"' "$E" && grep -q 'otra-sesion' "$E" && [[ -f "$t/fx/turno/dueno" ]] && ok "turno cogido: bloqueado, turno intacto" || ko "turno cogido ($(cat "$E"))"
+rm -rf "$t/fx/turno"
+printf 'ensayo\ncambiados=systemd\n' > "$t/fx/simular"; A run > /dev/null 2>&1
+grep -q '"fase": "reinicio"' "$E" && grep -q '"systemd"' "$E" && ok "reinicio pendiente simulado (systemd)" || ko "reinicio simulado ($(cat "$E"))"
+python3 -I -B - <<'PY2' && ok "token: sk-ant-oat sí, código del navegador no" || ko "token: sk-ant-oat sí, código del navegador no"
+import importlib.machinery, importlib.util
+l = importlib.machinery.SourceFileLoader("a", "bin/uke-actualizador")
+s = importlib.util.spec_from_loader("a", l); a = importlib.util.module_from_spec(s); l.exec_module(a)
+assert a.token_ok("sk-ant-oat01-" + "Ab_c-9" * 15)
+assert not a.token_ok("HM2Ujlm" + "x" * 40 + "#" + "y" * 40) and not a.token_ok("") and not a.token_ok("sk-ant-api03-" + "a" * 40)
+PY2
+# el widget: cada escena que puede elegir BarItem.qml tiene su tira, y Sprites.js coincide con las PNG
+python3 -I -B - <<'PY2' && ok "widget: escenas, tiras y Sprites.js coinciden" || ko "widget: escenas, tiras y Sprites.js coinciden"
+import json, os, re
+d = "actualizador/widget"
+S = json.loads(re.search(r"var S = (\{.*\});", open(d + "/Sprites.js").read()).group(1))
+qml = open(d + "/BarItem.qml").read()
+need = {"al-dia", "comprobando", "disponible", "sin-red", "bloqueado", "descargando", "preparando", "instalando",
+        "configurando", "apps", "extras", "verificando", "hecho", "reinicio", "error"}
+need |= {a + "-" + f for a in ("reparando", "reparado", "rendido", "llegada") for f in ("claude", "otro")}
+assert need <= set(S), need - set(S)
+from PIL import Image
+for n, m in S.items():
+    im = Image.open("%s/sprites/%s.png" % (d, n))
+    assert im.size == (32 * m["frames"], 16), (n, im.size)
+for f in re.findall(r'"([a-z]+(?:-[a-z]+)?)"', qml):
+    pass
+PY2
+# avisos (decisión del dueño 10-dic): con «errores» solo salen los fallos y el reinicio pendiente
+python3 -I -B - "$PWD/bin/uke-actualizador" <<'PY3' && ok "avisos: errores = fallos + reinicio pendiente" || ko "avisos: errores = fallos + reinicio pendiente"
+import importlib.machinery, importlib.util, sys
+loader = importlib.machinery.SourceFileLoader("ua", sys.argv[1])
+spec = importlib.util.spec_from_loader("ua", loader); m = importlib.util.module_from_spec(spec); loader.exec_module(m)
+sent = []
+m.rc = lambda cmd, *a, **k: sent.append(cmd[5]) or 0
+st = {}
+for kind in ("info", "error", "reinicio"):
+    m.notify({"avisos": "errores"}, st, kind, kind, "")
+assert sent == ["error", "reinicio"], sent
+sent.clear(); m.notify({"avisos": "errores"}, {"ensayo": True}, "reinicio", "x", ""); assert sent == []
+sent.clear(); m.notify({"avisos": "todo"}, st, "info", "i", ""); assert sent == ["i"]
+PY3
+exit $fail

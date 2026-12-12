@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""uke-fugas: una muestra (la lanza uke-fugas.timer cada 10 min de tablet DESPIERTA) de la memoria por proceso, para detectar fugas.
+
+Solo lectura de /proc. Por cada proceso con Pss >= UKE_FUGAS_MIN_MIB (20) escribe una fila con PID y arranque, de modo que una fuga
+se ve como Pss_Anon creciendo dentro del MISMO (boot, pid). Fichero: /var/log/uke-fugas/AAAA-MM-DD.csv (rota: gzip > 2 dias, borra > 30).
+Analisis: uke-fugas-informe (o deploy/optimizacion/fugas/informe.py en el PC).
+"""
+import gzip, os, shutil, time
+
+D = "/var/log/uke-fugas"
+MIN_KIB = int(os.environ.get("UKE_FUGAS_MIN_MIB", "20")) * 1024
+HDR = "ts,uptime_s,boot,pid,comm,pss_kib,pss_anon_kib,pss_file_kib,swap_pss_kib,avail_kib\n"
+
+
+def rollup(pid):
+    v = {}
+    with open("/proc/%s/smaps_rollup" % pid) as f:
+        for l in f:
+            k, _, rest = l.partition(":")
+            if k in ("Pss", "Pss_Anon", "Pss_File", "SwapPss"):
+                v[k] = int(rest.split()[0])
+    return v
+
+
+def rotar(now):
+    for n in os.listdir(D):
+        p = os.path.join(D, n)
+        age = now - os.path.getmtime(p)
+        if n.endswith(".csv") and age > 2 * 86400:
+            with open(p, "rb") as i, gzip.open(p + ".gz", "wb") as o:
+                shutil.copyfileobj(i, o)
+            os.unlink(p)
+        elif n.endswith(".csv.gz") and age > 30 * 86400:
+            os.unlink(p)
+
+
+def main():
+    os.makedirs(D, exist_ok=True)
+    now = time.time()
+    boot = open("/proc/sys/kernel/random/boot_id").read().strip()[:8]
+    up = open("/proc/uptime").read().split()[0].split(".")[0]
+    avail = next(l.split()[1] for l in open("/proc/meminfo") if l.startswith("MemAvailable"))
+    rows = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            v = rollup(pid)
+            if v.get("Pss", 0) < MIN_KIB:
+                continue
+            comm = open("/proc/%s/comm" % pid).read().strip().replace(",", "_")
+        except (OSError, ValueError, StopIteration):
+            continue
+        rows.append("%d,%s,%s,%s,%s,%d,%d,%d,%d,%s\n" % (now, up, boot, pid, comm, v.get("Pss", 0), v.get("Pss_Anon", 0),
+                                                       v.get("Pss_File", 0), v.get("SwapPss", 0), avail))
+    f = os.path.join(D, time.strftime("%Y-%m-%d") + ".csv")
+    new = not os.path.exists(f)
+    with open(f, "a") as o:
+        if new:
+            o.write(HDR)
+        o.writelines(rows)
+    rotar(now)
+
+
+if __name__ == "__main__":
+    main()

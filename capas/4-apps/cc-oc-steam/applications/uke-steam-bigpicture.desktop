@@ -1,0 +1,15 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Steam Big Picture
+GenericName=Steam a pantalla completa (táctil)
+Comment=Steam arm64 en modo Big Picture, pensado para dedo y mando
+Exec=/home/omarchy/.local/bin/uke-steam --bigpicture
+Path=/home/omarchy
+Terminal=false
+Icon=/home/omarchy/.local/share/icons/uke-steam.svg
+Categories=Game;
+Keywords=steam;bigpicture;juegos;
+StartupNotify=true
+StartupWMClass=steam
+# uke-cc-oc-steam

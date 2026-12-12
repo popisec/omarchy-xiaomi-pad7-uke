@@ -1,0 +1,24 @@
+# uke: "omarchy update" (la orden, el menú Update y el botón de la barra) pasa por
+# uke-update, que comprueba batería, uke-hold.conf, el turno 'sistema' y lo que se
+# va a instalar antes de ejecutar el omarchy-update de siempre con los sustitutos
+# de la tablet. Adaptado de derekross/omarchy-mobile, parche 0012 (MIT).
+#
+# Contra Omarchy 4.6.0 (4.6.0-1, 5-dic-2026). Antes 4.0.6; desde 4.5.0 tras "set -e" viene authorize_update
+# y el registro con script/omarchy-update-lock va más abajo: el desvío sigue yendo justo tras "set -e".
+--- i/bin/omarchy-update
++++ w/bin/omarchy-update
+@@ -8,6 +8,14 @@
+ 
+ set -e
+ 
++# uke (Xiaomi Pad 7): "omarchy update" goes through uke-update (package
++# uke-omarchy), which checks battery, uke-hold.conf, the session lock and the
++# packages first, then runs this same script back with UKE_UPDATE=1 and the
++# tablet's stand-ins on PATH. Escape hatch: UKE_UPDATE=1 omarchy-update.
++if [[ -z ${UKE_UPDATE:-} && -x /usr/bin/uke-update ]]; then
++  exec /usr/bin/uke-update "$@"
++fi
++
+ update_stay_awake_stopped=0
+ sudo_keepalive_pid=""
+ 

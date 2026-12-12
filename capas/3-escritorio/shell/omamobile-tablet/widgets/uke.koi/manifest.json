@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.koi",
+  "name": "Koi",
+  "version": "0.1.0",
+  "author": "uke",
+  "license": "MIT",
+  "description": "Estanque de koi en pixel-art dibujado por un ShaderEffect a resolucion de pixel de arte (agua con tramado Bayer, dos koi que nadan, pienso al tocar, nenufares). Inspirado en «koi pond» de Simon Schubert (MIT).",
+  "kinds": ["home-widget"],
+  "entryPoints": { "homeWidget": "Widget.qml" },
+  "homeWidget": {
+    "icon": "󰈸",
+    "size": [4, 2],
+    "min": [2, 2],
+    "max": [6, 3],
+    "capabilities": []
+  }
+}

@@ -1,0 +1,6 @@
+# Claves de ~/.config/uke-gestures.conf que omamobile-tablet vacía (fase 4: prioridad Omamobile).
+# Atrás por los lados -> omamobile.back; borde inferior -> píldora; 3 dedos arriba -> cajón de Omamobile.
+edge_left
+edge_right
+edge_bottom
+three_up

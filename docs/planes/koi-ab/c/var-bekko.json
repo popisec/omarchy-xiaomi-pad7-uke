@@ -1,0 +1,12 @@
+{
+ "id": "var-bekko",
+ "titulo": "Bekko",
+ "c": "var-bekko-c.png",
+ "c2": null,
+ "tira": "var-bekko-tira.png",
+ "cambio": "Piel de porcelana (casi blanca donde le da la luz, crema en la sombra) con tres piedras negras bien separadas: una grande en el lomo y dos más pequeñas, una a cada lado, como piedras de paso. La cabeza y el arranque de la cola quedan limpios.",
+ "porque": "A eran dos manchones que parecían agujeros y B cuatro puntitos en fila sobre un pez color arena. C es el pez más luminoso del estanque y sus piedras, de tamaños distintos, se ven de lejos: no tiene rojo como el sanke, no es oscuro como el showa y no es liso como el ogon. El negro azulea donde le da la luz, al joven las piedras aún le están saliendo (grises) y el viejo tiene más, más grandes, y pecas.",
+ "riesgo": "A alguien puede recordarle a una vaca o a un dálmata. La base crema se ve ahora casi blanca (el crema queda solo en la sombra). Todos los bekko llevan una piedra grande y dos pequeñas: entre sí se distinguen menos que dos kohaku.",
+ "animacion": "Las piedras van pintadas en el cuerpo y se doblan con él: la grande apenas se mueve y las de atrás siguen el coleteo. La luz no gira con el pez: cuando vira, el brillo azulado pasa de unas piedras a otras.",
+ "shader": "Es el mismo cálculo de manchas que ya existe: tres o cuatro óvalos de borde irregular por pez, sacados de su semilla, y una regla de tres tonos de piel según el lado de la luz. Sin texturas ni tramados; cuatro colores nuevos."
+}

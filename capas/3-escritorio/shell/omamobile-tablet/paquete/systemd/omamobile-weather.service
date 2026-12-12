@@ -1,0 +1,8 @@
+# omamobile-tablet
+[Unit]
+Description=El tiempo de omamobile (weather.json) para el koi y el bloqueo
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/omamobile-weather
+TimeoutStartSec=150

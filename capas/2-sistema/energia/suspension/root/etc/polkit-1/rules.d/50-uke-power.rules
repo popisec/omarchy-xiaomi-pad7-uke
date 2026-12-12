@@ -1,0 +1,13 @@
+// uke (26-oct-2026): el boton de encendido (uke-power-button, corre como omarchy desde Hyprland) suspende con
+// `systemctl suspend --check-inhibitors=no`. Sin esta regla, login1.suspend-ignore-inhibit pide auth_admin_keep y, sin
+// agente de polkit ni teclado, la pulsacion falla en silencio en cuanto hay un inhibidor «block» (SSH abierto, benchs…).
+// Las protecciones de verdad (pacman, flash, medidas) las mira uke-suspension-critica antes de pedir la suspension.
+// Informe: docs/informes/bateria-energia/BOTON-ENCENDIDO-20261026.md (repo omarchy-uke).
+polkit.addRule(function(action, subject) {
+    if ((subject.user == "omarchy" || subject.user == "usuario-uke") &&
+        (action.id == "org.freedesktop.login1.suspend" ||
+         action.id == "org.freedesktop.login1.suspend-ignore-inhibit" ||
+         action.id == "org.freedesktop.login1.suspend-multiple-sessions")) {
+        return polkit.Result.YES;
+    }
+});

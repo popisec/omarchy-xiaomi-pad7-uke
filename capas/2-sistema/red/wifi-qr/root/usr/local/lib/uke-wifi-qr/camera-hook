@@ -1,0 +1,31 @@
+#!/bin/sh
+# camera-hook OUT.jpg [ESPERA_S] — una foto de la camara para leer un QR de Wi-Fi (22-oct-2026).
+# La camara de la uke funciona con Megapixels (sesion de camaras): la app guarda IMG*.dng y el postproceso
+# (uke-dng2jpg) deja IMG*.jpg en ~/Pictures. El hook abre Megapixels si no esta abierto, espera la primera foto NUEVA
+# (hasta ESPERA_S, 180 por defecto), la copia a OUT y sale 0. Los /dev/video* de camss dan Bayer en bruto: no sirven
+# para ffmpeg. Solo lo llama uke-wifi-qr cuando /etc/uke/wifi-qr.conf tiene CAMERA=1.
+out=${1:?uso: camera-hook OUT.jpg [espera_s]}
+espera=${2:-180}
+dir=$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")
+[ -d "$dir" ] || dir="$HOME/Pictures"
+command -v megapixels >/dev/null 2>&1 || { echo "camera-hook: no hay megapixels" >&2; exit 1; }
+marca=$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/uke-qr-cam.XXXXXX")
+trap 'rm -f "$marca"' EXIT
+if ! pgrep -u "$(id -u)" -x megapixels >/dev/null 2>&1; then
+	if command -v uwsm-app >/dev/null 2>&1; then uwsm-app -- megapixels >/dev/null 2>&1 &
+	else setsid megapixels >/dev/null 2>&1 & fi
+else
+	# ya abierta (quiza en otro escritorio): traerla al frente (Hyprland 0.56: dispatch via Lua)
+	hyprctl eval 'hl.dispatch(hl.dsp.focus({ window = "class:org.postmarketos.Megapixels" }))' >/dev/null 2>&1 || true
+fi
+t=0
+while [ "$t" -lt "$espera" ]; do
+	nuevo=$(find "$dir" -maxdepth 1 -name 'IMG*.jpg' -newer "$marca" -size +10k 2>/dev/null | sort | tail -1)
+	if [ -n "$nuevo" ]; then
+		s1=$(stat -c %s "$nuevo"); sleep 1; s2=$(stat -c %s "$nuevo")   # el postproceso puede seguir escribiendo
+		[ "$s1" = "$s2" ] && cp -f "$nuevo" "$out" && exit 0
+	fi
+	sleep 1; t=$((t + 1))
+done
+echo "camera-hook: sin foto nueva en ${espera}s" >&2
+exit 1

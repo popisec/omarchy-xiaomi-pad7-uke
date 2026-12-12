@@ -1,0 +1,15 @@
+#!/bin/sh
+# uke-megapixels — lanzador de Megapixels en la uke. Version «bajo demanda» (26-oct-2026, ram-optim; PREPARADA, NO INSTALADA):
+# la camara trasera (lente/VCM y raíles del sensor) y el ISP ya no se mantienen encendidos desde el arranque. Se encienden al abrir
+# Megapixels y se sueltan al cerrarlo. Base: la version del 22-oct (grafo de camss limpio + ISP activo para la frontal).
+# Requiere: polkit 50-uke-camaras.rules (omarchy puede start/stop uke-camaras-lente.service) y la regla udev que ya da escritura en
+# acb6000.isp/power/control (si no hay escritura, el ISP se queda como este).
+[ -e /dev/media0 ] || { notify-send "Cámara" "Las cámaras no están cargadas (uke-camaras)" 2>/dev/null; exit 1; }
+ISP=/sys/bus/platform/devices/acb6000.isp/power/control
+media-ctl -d /dev/media0 -r 2>/dev/null
+[ -w "$ISP" ] && echo on > "$ISP"
+systemctl start uke-camaras-lente.service 2>/dev/null           # enfoca y mantiene el VCM mientras la app esta abierta
+/usr/local/bin/megapixels "$@"; rc=$?
+systemctl stop uke-camaras-lente.service 2>/dev/null            # suelta la lente: el runtime PM apaga el VCM y el sensor
+[ -w "$ISP" ] && echo auto > "$ISP"                              # el ISP vuelve a runtime PM (se reactiva en el proximo arranque de la app)
+exit $rc

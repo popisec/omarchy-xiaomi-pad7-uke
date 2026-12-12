@@ -1,0 +1,102 @@
+--- linux-7.2.9/drivers/interconnect/core.c	2026-10-03 12:43:16.000000000 +0200
++++ linux-7.2.9-v8d/drivers/interconnect/core.c	2026-10-27 01:01:00.387845971 +0100
+@@ -13,6 +13,7 @@
+ #include <linux/interconnect.h>
+ #include <linux/interconnect-provider.h>
+ #include <linux/list.h>
++#include <linux/moduleparam.h>
+ #include <linux/mutex.h>
+ #include <linux/slab.h>
+ #include <linux/of.h>
+@@ -1200,6 +1201,22 @@
+ 	{}
+ };
+ 
++/*
++ * UKE (v8d, 27-oct-2026): el DT de Xiaomi declara pcie_anoc@16C0000 y nsp_noc@320C0000 con
++ * #interconnect-cells, pero qnoc-cliffs-usb no tiene driver para ellos: icc_sync_state() se queda
++ * en 12 de 14 y 39 nodos conservan el INT_MAX inicial en los tres buckets (sleep incluido), asi que
++ * la DDR no entra en autorrefresco (docs/informes/bateria-energia/SUSPENSION-PROFUNDA-20261026.md).
++ * icc_core.uke_sync_nodrv=1 en la cmdline no cuenta esos dos proveedores; escrito en caliente
++ * (/sys/module/icc_core/parameters/uke_sync_nodrv) completa el sync al momento, igual que el
++ * modulo uke_icc_sync. Por defecto 0: mismo comportamiento que v8c.
++ */
++static const struct of_device_id uke_nodrv_list[] = {
++	{ .compatible = "qcom,cliffs-pcie_anoc" },
++	{ .compatible = "qcom,cliffs-nsp_noc" },
++	{}
++};
++static bool uke_sync_nodrv;
++
+ static int of_count_icc_providers(struct device_node *np)
+ {
+ 	struct device_node *child;
+@@ -1207,7 +1224,8 @@
+ 
+ 	for_each_available_child_of_node(np, child) {
+ 		if (of_property_present(child, "#interconnect-cells") &&
+-		    likely(!of_match_node(ignore_list, child)))
++		    likely(!of_match_node(ignore_list, child)) &&
++		    !(uke_sync_nodrv && of_match_node(uke_nodrv_list, child)))
+ 			count++;
+ 		count += of_count_icc_providers(child);
+ 	}
+@@ -1215,16 +1233,10 @@
+ 	return count;
+ }
+ 
+-void icc_sync_state(struct device *dev)
++static void icc_sync_state_apply(void)
+ {
+ 	struct icc_provider *p;
+ 	struct icc_node *n;
+-	static int count;
+-
+-	count++;
+-
+-	if (count < providers_count)
+-		return;
+ 
+ 	mutex_lock(&icc_lock);
+ 	mutex_lock(&icc_bw_lock);
+@@ -1243,8 +1255,40 @@
+ 	mutex_unlock(&icc_bw_lock);
+ 	mutex_unlock(&icc_lock);
+ }
++
++void icc_sync_state(struct device *dev)
++{
++	static int count;
++
++	count++;
++
++	if (count < providers_count)
++		return;
++
++	icc_sync_state_apply();
++}
+ EXPORT_SYMBOL_GPL(icc_sync_state);
+ 
++static int uke_sync_nodrv_set(const char *val, const struct kernel_param *kp)
++{
++	bool was = uke_sync_nodrv;
++	int ret = param_set_bool(val, kp);
++
++	/* en la cmdline solo cambia la cuenta de icc_init(); en caliente fuerza el sync una vez */
++	if (ret || was || !uke_sync_nodrv || system_state < SYSTEM_RUNNING)
++		return ret;
++	pr_info("icc: uke_sync_nodrv: sync forzado (%d proveedores en el DT)\n", providers_count);
++	icc_sync_state_apply();
++	return 0;
++}
++
++static const struct kernel_param_ops uke_sync_nodrv_ops = {
++	.set = uke_sync_nodrv_set,
++	.get = param_get_bool,
++};
++module_param_cb(uke_sync_nodrv, &uke_sync_nodrv_ops, &uke_sync_nodrv, 0644);
++MODULE_PARM_DESC(uke_sync_nodrv, "uke: no esperar a pcie_anoc/nsp_noc (sin driver) para icc_sync_state");
++
+ static int __init icc_init(void)
+ {
+ 	struct device_node *root;

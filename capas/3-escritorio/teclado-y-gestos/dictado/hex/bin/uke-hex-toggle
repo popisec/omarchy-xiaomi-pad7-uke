@@ -1,0 +1,12 @@
+#!/bin/bash
+# uke-hex-toggle — dictado Hex a demanda (arranca el servicio si no corre).
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1001}"
+export HOME="${HOME:-/home/omarchy}"
+HEX="$HOME/.local/bin/hex"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/hex-last-use"
+if ! "$HEX" status >/dev/null 2>&1; then
+    systemctl --user start hex.service || exit 1
+    for _ in $(seq 1 100); do "$HEX" status >/dev/null 2>&1 && break; sleep 0.1; done
+fi
+"$HEX" dictation toggle
+mkdir -p "$(dirname "$STATE")" && date +%s > "$STATE"

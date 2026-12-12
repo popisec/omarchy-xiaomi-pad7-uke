@@ -1,0 +1,32 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke stand-in: Omarchy's omarchy-update-system-pkgs with the packages uke-update left for a later update
+# (UKE_UPDATE_IGNORE, comma-separated) passed to pacman --ignore. With nothing to leave it is Omarchy's own.
+# 6-dic-2026: in step with Omarchy 4.6.0, pacman goes through omarchy-update-pacman (sudo + OMARCHY_UPDATE_PACMAN=1
+# + its own systemd scope, so closing the terminal does not kill pacman midway).
+set -e
+
+if [[ -z ${UKE_UPDATE_IGNORE:-} ]]; then
+  exec /usr/bin/omarchy-update-system-pkgs "$@"
+fi
+ignore=(--ignore "$UKE_UPDATE_IGNORE")
+
+if [[ ${OMARCHY_UPDATE_CONFLICT:-} == 1 && ${OMARCHY_UPDATE_INTERACTIVE:-} == 1 ]]; then
+  exec omarchy-update-pacman -Syu "${ignore[@]}" --overwrite '/usr/share/omarchy/*'
+fi
+
+echo -e "\e[32m\nUpdate system packages\e[0m"
+echo "uke: para otro día: ${UKE_UPDATE_IGNORE//,/ }"
+
+errors=$(mktemp)
+trap 'rm -f "$errors"' EXIT
+
+if LC_ALL=C omarchy-update-pacman -Syu --noconfirm "${ignore[@]}" \
+  --overwrite '/usr/share/omarchy/*' 2>"$errors"; then
+  cat "$errors" >&2
+  exit 0
+fi
+cat "$errors" >&2
+
+[[ ${OMARCHY_UPDATE_RETRY:-} != 1 ]] || exit 1
+exec env OMARCHY_UPDATE_CONFLICT=1 omarchy-update-system-pkgs-when-conflicted "$errors"

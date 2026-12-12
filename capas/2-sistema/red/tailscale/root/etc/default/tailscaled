@@ -1,0 +1,10 @@
+# Set the port to listen on for incoming VPN packets.
+# Remote nodes will automatically be informed about the new port number,
+# but you might want to configure this in order to set external firewall
+# settings.
+PORT="41641"
+
+# Extra flags you might want to pass to tailscaled.
+# uke 22-oct: el kernel v7 ya trae CONFIG_NF_TABLES (=m, modulos instalados por --post-modules): tailscaled puede ir en modo TUN (tailscale0).
+# 23-oct (ram-optim): --no-logs-no-support = no subir logs de diagnostico a log.tailscale.io (menos despertares de red). Se aplica al reiniciar tailscaled.
+FLAGS="--outbound-http-proxy-listen=localhost:1055 --socks5-server=localhost:1055 --no-logs-no-support"

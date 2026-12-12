@@ -1,0 +1,15 @@
+[Unit]
+Description=uke-avisos: vigía de Bluetooth, red, Tailscale y disco (avisos que nadie manda)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/uke-avisos-vigia
+Restart=on-failure
+RestartSec=30
+Nice=10
+# Cada minuto unas pocas órdenes cortas: poco más que nada.
+MemoryMax=64M
+
+[Install]
+WantedBy=graphical-session.target

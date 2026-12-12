@@ -1,0 +1,26 @@
+node: soc/qcom,qupv3_0_geni_se@ac0000/spi@a90000/novatek@0
+compatible: novatek,NVT-ts-spi 
+status: ok 
+reg(raw):  00 00 00 00
+spi-max-frequency(raw BE u32):  01 24 f8 00 = 0x0124F800 = 19200000
+novatek,irq-gpio(raw BE 3 cells):  00 00 01 6b 00 00 00 36 00 00 20 01 = phandle 0x16b, gpio 54, flags 0x2001
+novatek,lcd_id-gpio(raw):  00 00 01 6b 00 00 00 1a 00 00 00 00
+pinctrl-names: pmx_ts_active pmx_ts_suspend 
+panel(phandle, bin):  00 00 06 b4 00 00 06 b5
+boolean props present (empty=size0):
+-r--r--r-- 1 USUARIO USUARIO 0 oct 17 02:54 android/dt-full-uke-android/base/soc/qcom,qupv3_0_geni_se@ac0000/spi@a90000/novatek@0/novatek,mp-support-dt
+-r--r--r-- 1 USUARIO USUARIO 0 oct 17 02:54 android/dt-full-uke-android/base/soc/qcom,qupv3_0_geni_se@ac0000/spi@a90000/novatek@0/novatek,pen-support
+-r--r--r-- 1 USUARIO USUARIO 0 oct 17 02:54 android/dt-full-uke-android/base/soc/qcom,qupv3_0_geni_se@ac0000/spi@a90000/novatek@0/novatek,stylus-resol-double
+game-config1(raw):  00 00 00 02 00 00 00 02 00 00 00 01 00 00 00 02
+ 00 00 00 01
+game-config2(raw):  00 00 00 02 00 00 00 02 00 00 00 02 00 00 00 02
+ 00 00 00 01
+game-config3(raw):  00 00 00 02 00 00 00 02 00 00 00 03 00 00 00 02
+ 00 00 00 01
+mi_tp,game-mode-array(raw):  00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00
+ 00 00 00 00
+mi_tp,report-rate-array(raw):  00 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00
+ 00 00 00 00
+mp-criteria dirs:
+novatek-mp-criteria-5993@0
+novatek-mp-criteria-5994@0

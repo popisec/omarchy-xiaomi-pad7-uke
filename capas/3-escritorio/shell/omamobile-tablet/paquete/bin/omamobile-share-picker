@@ -1,0 +1,22 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Share picker for xdg-desktop-portal-hyprland (screencopy:custom_picker_binary).
+# omamobile-screenrecord leaves a one-shot request in $XDG_RUNTIME_DIR naming the
+# output to record; when it is there and fresh (under 30 s), answer the portal
+# with that screen and no dialog. Anything else (a browser sharing the screen)
+# gets the usual picker.
+req=${XDG_RUNTIME_DIR:-/tmp}/omamobile-share-picker.request
+if [[ -f $req && ! -L $req && -O $req ]] && (( $(date +%s) - $(stat -c %Y "$req") < 30 )); then
+  out=$(head -c 64 "$req" | tr -cd 'A-Za-z0-9_.-')
+  rm -f "$req"
+  if [[ -n $out ]]; then
+    # flags before the slash: r = the portal may hand out a restore token
+    echo "[SELECTION]r/screen:$out"
+    exit 0
+  fi
+fi
+for p in hyprland-preview-share-picker hyprland-share-picker; do
+  command -v "$p" >/dev/null 2>&1 && exec "$p" "$@"
+done
+echo "[XDPH_PICKER_ERROR]" >&2
+exit 1

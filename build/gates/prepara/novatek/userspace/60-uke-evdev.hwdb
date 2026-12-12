@@ -1,0 +1,22 @@
+# 60-uke-evdev.hwdb — resolución física de los ejes del NT36532 (opcional)
+# Instalar en: /etc/udev/hwdb.d/60-uke-evdev.hwdb
+#   systemd-hwdb update && udevadm trigger --subsystem-match=input
+#
+# POR QUÉ: el driver no fija absinfo->resolution, y libinput usa la resolución
+# (unidades/mm) para el tamaño físico del device. Panel uke 11.2", 3200x2136 px;
+# área activa ≈ 236.6 x 157.9 mm. El IC reporta el marco nativo 2136 (X) x 3200
+# (Y) -> 2136/157.9 ≈ 3200/236.6 ≈ 13.53 unidades/mm.
+# Formato EVDEV_ABS_XX: min:max:res:fuzz:flat (campos vacíos = no tocar).
+# 0x35=ABS_MT_POSITION_X, 0x36=ABS_MT_POSITION_Y (táctil);
+# 0x00=ABS_X, 0x01=ABS_Y (lápiz).
+# NO es imprescindible para que funcione (la calibración por defecto mapea el
+# rango completo al output); es cosmético/diagnóstico. Si `libinput list-devices`
+# ya muestra Size razonable, se puede omitir.
+
+evdev:name:NVTCapacitiveTouchScreen:*
+ EVDEV_ABS_35=::13.5
+ EVDEV_ABS_36=::13.5
+
+evdev:name:NVTCapacitivePenM80p:*
+ EVDEV_ABS_00=::13.5
+ EVDEV_ABS_01=::13.5

@@ -1,0 +1,6 @@
+# Anula la activación por D-Bus del cliente gráfico de Nextcloud (el original está en /usr/share/dbus-1/services/).
+# Sin esto, algo de la sesión pide el nombre y lo relanza con --background en cuanto se cierra (medido 26-oct 00:09:52).
+# La sync la hace uke-nextcloud-sync.timer (nextcloudcmd). Para volver al cliente gráfico, borra este fichero.
+[D-BUS Service]
+Name=com.nextcloudgmbh.Nextcloud
+Exec=/bin/false

@@ -1,0 +1,14 @@
+--- a/deploy/bateria/root/usr/local/bin/uke-refresco
++++ b/deploy/bateria/root/usr/local/bin/uke-refresco
+@@ -3,6 +3,11 @@
+ # auto: 120 Hz con cargador conectado (qcom-battmgr-usb online=1), 60 Hz en bateria (orden del dueno 20-oct).
+ # Se dispara por eventos (regla udev de power_supply y uke-perfil), no por sondeo; solo toca Hyprland si el valor cambia.
+ U=/sys/class/power_supply/qcom-battmgr-usb
++# 1-nov-2026 (PROPUESTA): (1) un solo uke-refresco a la vez (udev lanza 2-5 en paralelo y cada uno hace un hyprctl monitor distinto);
++# (2) no cambiar el modo del panel mientras Megapixels esta abierto: los abortos de libwayland-client del 29-oct 14:47 y del 31-oct 17:38
++# ocurrieron 0,2-1,3 s despues de un uke-refresco; el wrapper uke-megapixels lo reaplica al cerrar la camara.
++exec 9>/run/user/1001/uke-refresco.lock 2>/dev/null && { flock -n 9 || exit 0; }   # en /run/user/1001 para que root (udev) y el usuario (wrapper) abran el mismo fichero
++pgrep -x megapixels >/dev/null 2>&1 && [ "${1:-auto}" = auto ] && exit 0
+ arg=${1:-auto}
+ if [ "$arg" = auto ]; then [ "$(cat $U/online 2>/dev/null)" = 1 ] && hz=120 || hz=60; else hz=$arg; fi
+ as_user() {

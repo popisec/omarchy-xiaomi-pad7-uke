@@ -1,0 +1,12 @@
+# omamobile-tablet
+[Unit]
+Description=Stay awake de Omarchy -> inhibidor serpbar-cafeina (uke-suspender)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/omamobile-cafeina
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

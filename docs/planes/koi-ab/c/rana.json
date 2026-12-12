@@ -1,0 +1,12 @@
+{
+ "id": "rana",
+ "titulo": "Rana",
+ "c": "rana-c.png",
+ "c2": null,
+ "tira": "rana-tira.png",
+ "cambio": "Rana rechoncha vista desde arriba: ojos dorados saltones con su brillo, lomo verde lima con luz a un lado y sombra al otro, ancas plegadas y cuatro patitas amarillas. Se sienta junto a la muesca del nenúfar y le hace sombra a la hoja.",
+ "porque": "A era un bloque verde sobre verde y B se leía como una carita (dos ojos y un hocico), no como un animal entero. C tiene silueta de rana (ojos que sobresalen, cuerpo que se ensancha en las ancas, pies), cinco verdes en vez de dos, y el dorado de los ojos y el amarillo de los dedos la despegan de la hoja a cualquier tamaño. Y tiene vida: parpadea, se agacha, salta estirada con su sombra y deja las patas asomando en el chapuzón.",
+ "riesgo": "Mide 9×8 (antes 6×5): cabe en los nenúfares de radio 7 u 8, no en el pequeño. Los dedos amarillos son una licencia de rana de árbol; si se quieren discretos, pasan a crema. Los dos extras de la tira (asomar los ojos y el lengüetazo) son opcionales.",
+ "animacion": "Quieta casi siempre; parpadea un fotograma cada 3–6 s. Al cabo de 1–3 min (o al tocar su nenúfar) se agacha, salta estirada unos 18 px en 4 fotogramas con la sombra separada, y entra al agua: patas fuera un instante y dos anillos que crecen. La hoja se hunde 1 px con la patada y suelta su anillo.",
+ "shader": "Rejillas pequeñas (la mayor, 9×12) con 11 colores, elegidas por un número de estado. La sombra es la misma rejilla desplazada: (+1,+1) en un verde oscuro fijo sobre la hoja y (+3,+5) tramada en el aire. Los anillos son la onda que ya existe."
+}

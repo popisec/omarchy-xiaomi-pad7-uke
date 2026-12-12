@@ -1,0 +1,18 @@
+[Unit]
+Description=uke: marcar el slot A/B actual como arranque correcto (qbootctl -m) tras 90 s sanos
+# 22-oct-2026: sin esto el ABL resta un intento por arranque (slot-retry-count) y a los 7 marca el slot
+# unbootable y salta al slot b (Android) -> recovery. Android lo hace en cada arranque; Linux no lo hacia.
+# 10-nov-2026: uke-bootguard.service nunca existio; solo el script
+# /usr/local/sbin/uke-bootguard (ExecCondition/ExecStopPost de otras unidades).
+# La dep After= generaba "Unit uke-bootguard.service not found" y era un no-op.
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 90
+# el kernel no pasa androidboot.slot_suffix: se nombra el slot explicito leyendo el actual
+ExecStart=/bin/sh -c 's=$(qbootctl 2>/dev/null | sed -n "s/^Current slot: _\\([ab]\\)$/\\1/p"); [ -n "$s" ] && /usr/local/bin/qbootctl -m "$s" && qbootctl | grep -A3 "SLOT _$s"'
+
+[Install]
+WantedBy=multi-user.target

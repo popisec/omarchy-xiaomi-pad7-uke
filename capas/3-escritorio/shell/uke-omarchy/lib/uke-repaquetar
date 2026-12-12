@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""uke-repaquetar PAQUETE... — rehace el paquete INSTALADO a partir de la base local de pacman
+y de los ficheros del disco, y lo deja en /var/cache/pacman/pkg (como hacía bacman, que ya no
+viene en pacman-contrib). Sirve para tener vuelta atrás con `pacman -U` aunque la versión
+instalada no esté en la caché (paquetes instalados con -U, cachés purgadas).
+
+Un paquete que ya tiene su fichero en la caché se salta. Los ficheros de configuración van
+tal como están en el disco. Sale con 1 si alguno no se pudo rehacer. Como root.
+"""
+import os
+import subprocess
+import sys
+import tempfile
+
+LOCAL = "/var/lib/pacman/local"
+CACHE = os.environ.get("UKE_CACHE", "/var/cache/pacman/pkg")
+
+FIELDS = [  # (desc, .PKGINFO, multiple)
+    ("NAME", "pkgname", False), ("BASE", "pkgbase", False), ("VERSION", "pkgver", False),
+    ("DESC", "pkgdesc", False), ("URL", "url", False), ("BUILDDATE", "builddate", False),
+    ("PACKAGER", "packager", False), ("SIZE", "size", False), ("ARCH", "arch", False),
+    ("LICENSE", "license", True), ("GROUPS", "group", True), ("REPLACES", "replaces", True),
+    ("DEPENDS", "depend", True), ("OPTDEPENDS", "optdepend", True), ("CONFLICTS", "conflict", True),
+    ("PROVIDES", "provides", True),
+]
+
+
+def read_blocks(path):
+    out = {}
+    with open(path, errors="surrogateescape") as f:
+        for block in f.read().split("\n\n"):
+            lines = block.strip("\n").splitlines()
+            if lines and lines[0].startswith("%") and lines[0].endswith("%"):
+                out[lines[0].strip("%")] = lines[1:]
+    return out
+
+
+def entry(name):
+    for d in os.listdir(LOCAL):
+        p = os.path.join(LOCAL, d, "desc")
+        if d.startswith(name + "-") and os.path.exists(p):
+            desc = read_blocks(p)
+            if desc.get("NAME", [""])[0] == name:
+                return os.path.join(LOCAL, d), desc
+    return None, None
+
+
+def cached(name, version, arch):
+    prefix = "%s-%s-%s.pkg.tar" % (name, version, arch)
+    return any(f.startswith(prefix) and not f.endswith(".sig") for f in os.listdir(CACHE))
+
+
+def repack(name):
+    path, desc = entry(name)
+    if not path:
+        print("%s: no está instalado" % name)
+        return False
+    version, arch = desc["VERSION"][0], desc.get("ARCH", ["any"])[0]
+    if cached(name, version, arch):
+        print("%s %s: ya está en la caché" % (name, version))
+        return True
+    files = read_blocks(os.path.join(path, "files"))
+    backup = [l.split("\t")[0] for l in files.get("BACKUP", [])]
+    with tempfile.TemporaryDirectory(prefix="uke-repaquetar-") as tmp:
+        info = ["# rehecho por uke-repaquetar desde la base local de pacman"]
+        for key, field, multi in FIELDS:
+            values = desc.get(key, [])
+            for v in (values if multi else values[:1]):
+                info.append("%s = %s" % (field, v))
+        for b in backup:
+            info.append("backup = %s" % b)
+        with open(os.path.join(tmp, ".PKGINFO"), "w", errors="surrogateescape") as f:
+            f.write("\n".join(info) + "\n")
+        listing = os.path.join(tmp, "lista")
+        present = [p for p in files.get("FILES", []) if os.path.lexists("/" + p)]
+        with open(listing, "w", errors="surrogateescape") as f:
+            f.write("\n".join(present) + "\n")
+        out = os.path.join(CACHE, "%s-%s-%s.pkg.tar.zst" % (name, version, arch))
+        tmpout = out + ".part"
+        plain = os.path.join(tmp, "p.tar")
+        # .PKGINFO primero (pacman lo busca al principio), luego los ficheros sin recursión, y comprimir aparte
+        mtree = os.path.join(tmp, ".MTREE")
+        steps = [["bsdtar", "-czf", mtree, "--format=mtree", "-n", "-C", "/",
+                  "--options=!all,use-set,type,uid,gid,mode,time,size,md5,sha256,link", "-T", listing],
+                 ["bsdtar", "-cf", plain, "-C", tmp, ".PKGINFO", ".MTREE"],
+                 ["bsdtar", "-rf", plain, "-n", "-C", "/", "-T", listing],
+                 ["zstd", "-q", "-T0", "-f", plain, "-o", tmpout]]
+        r = None
+        for cmd in steps:
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if r.returncode != 0:
+                break
+        if r.returncode != 0:
+            print("%s: %s falló: %s" % (name, cmd[0], r.stderr.strip()[-300:]))
+            try:
+                os.unlink(tmpout)
+            except OSError:
+                pass
+            return False
+        os.replace(tmpout, out)
+        missing = len(files.get("FILES", [])) - len(present)
+        print("%s %s: rehecho en %s%s" % (name, version, out, " (%d ficheros ya no estaban)" % missing if missing else ""))
+        return True
+
+
+def main(names):
+    if not names or names[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0 if names else 2
+    if os.geteuid() != 0:
+        print("uke-repaquetar: como root", file=sys.stderr)
+        return 1
+    ok = all([repack(n) for n in names])
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,28 @@
+# Toolchain de CMake para compilar apps Qt6 de la uke en el PC (x86_64 -> aarch64), sin compilar en la tablet (regla 6).
+# Sysroot: copia de /usr/include, /usr/lib/{gcc,cmake,pkgconfig,qt6} y las .so de /usr/lib de la tablet (ver sysroot.sh).
+# Las herramientas de Qt (moc, rcc, qmlcachegen...) son las del PC: QT_HOST_PATH=/usr. Tienen que ser la MISMA version de Qt
+# que la tablet (28-oct-2026: 6.12.0 en los dos; build.sh lo comprueba).
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR aarch64)
+set(UKE_SYSROOT "$ENV{UKE_SYSROOT}")
+if(NOT UKE_SYSROOT)
+    set(UKE_SYSROOT "$ENV{HOME}/builds/uke-sysroot")
+endif()
+set(CMAKE_SYSROOT "${UKE_SYSROOT}")
+set(_gcc "${UKE_SYSROOT}/usr/lib/gcc/aarch64-unknown-linux-gnu/16.1.1")
+set(CMAKE_C_COMPILER clang)
+set(CMAKE_CXX_COMPILER clang++)
+set(CMAKE_C_COMPILER_TARGET aarch64-unknown-linux-gnu)
+set(CMAKE_CXX_COMPILER_TARGET aarch64-unknown-linux-gnu)
+set(CMAKE_C_FLAGS_INIT "--gcc-install-dir=${_gcc}")
+set(CMAKE_CXX_FLAGS_INIT "--gcc-install-dir=${_gcc}")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld --gcc-install-dir=${_gcc}")
+set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld --gcc-install-dir=${_gcc}")
+set(CMAKE_FIND_ROOT_PATH "${UKE_SYSROOT}")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+set(QT_HOST_PATH /usr)
+set(ENV{PKG_CONFIG_SYSROOT_DIR} "${UKE_SYSROOT}")
+set(ENV{PKG_CONFIG_LIBDIR} "${UKE_SYSROOT}/usr/lib/pkgconfig:${UKE_SYSROOT}/usr/share/pkgconfig")

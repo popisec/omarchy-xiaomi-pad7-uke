@@ -1,0 +1,22 @@
+[Unit]
+Description=uke: sonda de rendimiento mientras corre un juego de Proton
+Documentation=file:///home/omarchy/backups/uke-perf-20261110/LEEME.md
+After=multi-user.target
+ConditionPathIsReadWrite=/var/log/uke-perf
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/uke-juego-sonda
+Restart=always
+RestartSec=15
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=64M
+# solo lee /proc y /sys; no toca nada del aparato
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/log/uke-perf
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

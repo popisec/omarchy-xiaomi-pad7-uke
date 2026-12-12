@@ -1,0 +1,19 @@
+# libinput 1.32 — quirks del Focus Pen de la uke (nodo uinput «uke Focus Pen», vendor 0x2717 product 0x4D80). 20-oct-2026. NO instalado.
+# Instalar (root):  install -Dm644 50-uke-pen.quirks /etc/libinput/local-overrides.quirks   (o anexar si ya existe)
+# Comprobar:        libinput quirks list /dev/input/eventN   (paquete libinput-tools, no instalado en el PC; ver README)
+# Claves validadas: todas aparecen en los .quirks de sistema de libinput 1.32 (/usr/share/libinput) o en la doc oficial
+#   https://wayland.freedesktop.org/libinput/doc/latest/device-quirks.html (consultada 20-oct-2026).
+# MatchBus se omite a proposito: el uinput usa bus 0x18 (BUS_HOST), que no esta entre los nombres que documenta libinput (usb, bluetooth,
+# ps2, rmi, i2c, spi) — SIN VERIFICAR como lo interpreta quirks.c; vendor+product+nombre bastan.
+
+[uke Focus Pen]
+MatchUdevType=tablet
+MatchVendor=0x2717
+MatchProduct=0x4D80
+MatchName=uke Focus Pen
+# libinput suaviza por defecto las posiciones de tabletas (salvo AES) a costa de latencia; el demonio ya filtra saltos. 0 = sin suavizado.
+AttrTabletSmoothing=0
+# NO se activa AttrPressureRange: en los .quirks de sistema solo lo usan touchpads (19 de 19 secciones con MatchUdevType=touchpad) y
+# un tablet no consta como destinatario; la presion de tablet se limita con input.tablettool.pressure_range_min/max de Hyprland
+# (hyprland-pen.lua) o libinput_tablet_tool_config_pressure_range_set(). Para probarlo igualmente (SIN VERIFICAR que tenga efecto):
+# AttrPressureRange=300:200

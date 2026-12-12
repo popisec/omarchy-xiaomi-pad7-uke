@@ -1,0 +1,10 @@
+[Unit]
+Description=Sincroniza ~/Nextcloud cada 10 minutos (nextcloudcmd; 3 min hasta el 28-oct: ~2,8 GiB/dia de escrituras)
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=10min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

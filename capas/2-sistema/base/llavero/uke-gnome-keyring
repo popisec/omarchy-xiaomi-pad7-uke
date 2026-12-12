@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Arranca el keyring de GNOME del usuario con el keyring 'login' desbloqueado.
+#
+# Por que 'gnome-keyring-daemon --unlock' y no '--start': el helper --unlock lee
+# la contrasena del keyring por stdin, descifra el keyring y se queda sirviendo el
+# secret-service. Con '--start' la coleccion 'login' queda BLOQUEADA, y entonces
+# las apps que guardan credenciales (el cliente de Nextcloud) arrancan pero nunca
+# conectan ("Folder is not ready to sync").
+#
+# Ojo (medido): la coleccion no expone 'Unlock' por D-Bus, asi que la unica via
+# es este helper. Y solo funciona si es el UNICO daemon que atiende el
+# secret-service: hay que cerrar tambien el '--unlock' previo, no solo el '--start'.
+set -u
+PASS_FILE="$HOME/.local/share/keyrings/keyring-pass"
+CONTROL_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/keyring"
+
+if [ ! -r "$PASS_FILE" ]; then
+  echo "keyring: no se encuentra $PASS_FILE" >&2
+  exit 1
+fi
+
+# Cierra cualquier daemon previo: si queda otro sirviendo el secret-service, este
+# helper no puede descifrar el keyring. Medido 24-oct: tras reiniciar, el que quedaba
+# era el gnome-keyring-daemon.service de serie, arrancado por su .socket al iniciar
+# sesion (args "--foreground --components=... --control-directory=...", sin --start,
+# asi que el pkill por patron no lo veia). deploy.sh apply enmascara ese .socket y
+# .service; aqui se paran por si acaso y se mata por NOMBRE de proceso.
+systemctl --user stop gnome-keyring-daemon.socket gnome-keyring-daemon.service 2>/dev/null || true
+pkill -u "$(id -u)" -x gnome-keyring-d 2>/dev/null || true
+sleep 2
+
+# El directorio de control debe ser 0700 o el daemon avisa de permisos invalidos.
+rm -rf "$CONTROL_DIR"
+mkdir -p "$CONTROL_DIR"
+chmod 700 "$CONTROL_DIR"
+
+# --unlock se queda en primer plano sirviendo el secret-service con 'login' abierto.
+printf %s "$(cat "$PASS_FILE")" | exec /usr/bin/gnome-keyring-daemon --unlock --foreground --components=pkcs11,secrets

@@ -1,0 +1,17 @@
+[Unit]
+Description=Cliente de Nextcloud (sincroniza ~/Nextcloud)
+After=graphical-session.target
+PartOf=graphical-session.target
+Wants=uke-gnome-keyring.service
+After=uke-gnome-keyring.service
+
+[Service]
+Type=simple
+Environment=QT_QPA_PLATFORM=wayland
+ExecStart=/usr/bin/nextcloud
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+[Install]
+WantedBy=graphical-session.target

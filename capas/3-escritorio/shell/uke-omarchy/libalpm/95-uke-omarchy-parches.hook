@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+# Re-apply the uke's Omarchy patches after every transaction that installs or
+# upgrades Omarchy (which overwrites the patched files) or this package (a new
+# series). All or nothing: on a failure Omarchy's own files stay in place, the
+# log says why and the desktop user gets a notification.
+# Adapted from derekross/omarchy-mobile (MIT).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy
+Target = omarchy-dev
+Target = uke-omarchy
+
+[Action]
+Description = Aplicando los parches de la uke a Omarchy...
+When = PostTransaction
+Exec = /usr/bin/uke-omarchy-parches apply --hook

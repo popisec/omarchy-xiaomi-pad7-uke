@@ -1,0 +1,14 @@
+{
+  // uke (22-oct-2026): en la tablet, Logout/Reboot/Shutdown del menu de Omarchy piden confirmacion. Cada uno pasa a ser
+  // un submenu con «Cancel» primero y la accion despues, asi que un segundo toque en el mismo sitio no la dispara.
+  // Lo instala deploy/serpbar-tablet/deploy.sh menu (sustituye a la plantilla vacia de Omarchy).
+  "system.logout": {"icon":"󰍃","label":"Logout","action":""},
+  "system.logout.no": {"icon":"","label":"Cancel","target":"system"},
+  "system.logout.yes": {"icon":"󰍃","label":"Log out now","action":"omarchy-system-logout"},
+  "system.reboot": {"icon":"󰜉","label":"Reboot","action":""},
+  "system.reboot.no": {"icon":"","label":"Cancel","target":"system"},
+  "system.reboot.yes": {"icon":"󰜉","label":"Reboot now","action":"omarchy-system-reboot"},
+  "system.shutdown": {"icon":"󰐥","label":"Shutdown","action":""},
+  "system.shutdown.no": {"icon":"","label":"Cancel","target":"system"},
+  "system.shutdown.yes": {"icon":"󰐥","label":"Shut down now","action":"omarchy-system-shutdown"},
+}

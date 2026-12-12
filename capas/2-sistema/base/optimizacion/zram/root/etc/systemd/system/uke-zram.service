@@ -1,0 +1,19 @@
+[Unit]
+Description=uke: swap zram (zstd)
+# 6-dic-2026: DefaultDependencies=no. Con las de por defecto (After=basic.target) y Before=swap.target habia un ciclo
+# (swap.target -> uke-zram -> basic.target -> sockets.target -> sysinit.target -> swap.target) y systemd borraba el job
+# de swap.target en cada arranque ("Job swap.target/start deleted to break ordering cycle"). Ahora va como el zram de
+# zram-generator: tras remontar la raiz (rw; /usr/local esta en ella) y cargar modulos, antes de swap.target, y se para al
+# apagar. NO After=local-fs.target: tmp.mount va despues de swap.target y local-fs.target despues de tmp.mount (otro ciclo).
+DefaultDependencies=no
+After=systemd-remount-fs.service systemd-modules-load.service local-fs-pre.target
+Before=swap.target shutdown.target
+Conflicts=shutdown.target
+ConditionPathExists=!/etc/uke/no-zram
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/uke-zram-up
+ExecStop=/bin/sh -c 'swapoff /dev/zram0 2>/dev/null; echo 1 > /sys/block/zram0/reset 2>/dev/null; true'
+[Install]
+WantedBy=swap.target multi-user.target

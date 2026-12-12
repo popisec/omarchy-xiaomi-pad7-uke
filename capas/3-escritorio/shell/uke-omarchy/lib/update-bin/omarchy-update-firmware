@@ -1,0 +1,7 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): no fwupd. The uke's firmware is
+# Xiaomi's and ours (NoUpgrade in uke-hold.conf). Adapted from
+# derekross/omarchy-mobile (MIT).
+echo "fwupd no es para la uke." >&2
+exit 1

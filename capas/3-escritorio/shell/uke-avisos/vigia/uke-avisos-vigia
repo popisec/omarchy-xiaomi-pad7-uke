@@ -1,0 +1,238 @@
+#!/usr/bin/python3 -I
+"""uke-avisos-vigia: los avisos que nadie manda en la uke (diseño final de avisos, 10-dic-2026).
+
+Mira cada minuto, con órdenes baratas, y avisa con notify-send solo cuando algo cambia o falla:
+  Batería    una sola fila que cambia: baja (<= 15 %) → crítica (<= 5 %) → «Cargando» al enchufar después de un
+             aviso (enchufar sin aviso previo no avisa). La de Omarchy («¡Hora de recargar!») la calla la regla de uke.avisos.
+  Bluetooth  auriculares conectados (con su batería si la dan) y batería baja (<= 15 %) de lo conectado
+  Sistema    sin red (Wi-Fi encendido y sin conexión 2 min) y vuelta de la red (sustituye al aviso de antes),
+             Tailscale caído (ni Running ni Stopped durante 3 min: «Stopped» es que lo apagaste tú),
+             disco casi lleno (/ o /home por encima del 90 %, una vez hasta que baje del 85 %)
+Lo que hace el dueño a propósito (apagar el Wi-Fi, apagar Tailscale desde el widget) no avisa.
+Estado en ~/.local/state/uke-avisos/vigia.json.  Uso: uke-avisos-vigia [--una-vez] [--seco]
+Pruebas: uke-avisos-vigia --prueba-bateria baja|critica  manda ese aviso ya (con el % de verdad) y sale, sin tocar el estado.
+"""
+import json, os, re, subprocess, sys, time
+
+STATE = os.path.expanduser("~/.local/state/uke-avisos/vigia.json")
+SECO = "--seco" in sys.argv          # imprime los avisos en vez de mandarlos (pruebas)
+INTERVALO = 60
+
+
+def out(cmd, timeout=8):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def avisa(st, slot, app, titulo, cuerpo, icono, urgencia="normal", ms=8000, accion=None):
+    """Un aviso por «slot»: el siguiente del mismo slot sustituye al anterior (replaces_id).
+    accion = (etiqueta, [orden…]): un botón que ejecuta esa orden. Va por omarchy-notification-send --action
+    (el hint de Omarchy que uke.avisos ya convierte en botón); sin acción, notify-send."""
+    if SECO:
+        print("AVISO", slot, app, titulo, "|", cuerpo, "| botón: %s" % accion[0] if accion else "", flush=True)
+        return
+    prev = st.setdefault("ids", {}).get(slot)
+    if accion:
+        cmd = ["omarchy-notification-send", "--app-name", app, "-i", icono, "-u", urgencia, "-t", str(ms), "-p"]
+        if prev:
+            cmd += ["-r", str(prev)]
+        cmd += [titulo, cuerpo, "--action", accion[0]] + list(accion[1])
+    else:
+        cmd = ["notify-send", "-p", "-a", app, "-i", icono, "-u", urgencia, "-t", str(ms)]
+        if prev:
+            cmd += ["-r", str(prev)]
+        cmd += [titulo, cuerpo]
+    nid = out(cmd).strip().splitlines()[-1:] or [""]
+    nid = nid[0].strip()
+    if nid.isdigit():
+        st["ids"][slot] = int(nid)
+
+
+# ------------------------------------------------------------------ batería
+def bateria():
+    base = "/sys/class/power_supply"
+    for n in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        try:
+            with open(os.path.join(base, n, "type")) as f:
+                if f.read().strip() != "Battery":
+                    continue
+            with open(os.path.join(base, n, "capacity")) as f:
+                cap = int(f.read().strip())
+            with open(os.path.join(base, n, "status")) as f:
+                return cap, f.read().strip()
+        except (OSError, ValueError):
+            continue
+    return None, ""
+
+
+def perfil_actual():
+    m = re.search(r"perfil: (\w+)", out(["uke-perfil"], timeout=5))
+    return m.group(1) if m else ""
+
+
+def boton_ahorro():
+    """«Modo ahorro» en la tarjeta de batería, como el selector de los ajustes rápidos (uke-perfil set). Si ya está, no."""
+    if perfil_actual() in ("ahorro", "power-saver"):
+        return None
+    return ("Modo ahorro", ["uke-perfil", "set", "ahorro"])
+
+
+def mira_bateria(st):
+    cap, estado = bateria()
+    if cap is None:
+        return
+    descargando = estado == "Discharging"
+    nivel = "critica" if descargando and cap <= 5 else "baja" if descargando and cap <= 15 else ""
+    antes = st.get("bat_nivel", "")
+    if nivel and nivel != antes and (antes != "critica" or nivel == "critica"):
+        if nivel == "critica":
+            avisa(st, "bateria", "Batería", "Batería crítica", "Queda un %d %%: enchufa ya" % cap, "battery-empty",
+                  urgencia="critical", ms=0, accion=boton_ahorro())
+        else:
+            avisa(st, "bateria", "Batería", "Batería baja", "Queda un %d %%" % cap, "battery-caution", ms=30000,
+                  accion=boton_ahorro())
+        st["bat_nivel"] = nivel
+    elif not descargando and antes:
+        avisa(st, "bateria", "Batería", "Cargando", "%d %%" % cap, "battery-good-charging", ms=4000)
+        st["bat_nivel"] = ""
+
+
+# ------------------------------------------------------------------ Bluetooth
+def bluetooth():
+    devs = {}
+    for line in out(["bluetoothctl", "devices", "Connected"]).splitlines():
+        m = re.match(r"Device (\S+) (.*)", line)
+        if not m:
+            continue
+        info = out(["bluetoothctl", "info", m.group(1)])
+        bat = re.search(r"Battery Percentage: \S+ \((\d+)\)", info)
+        icon = re.search(r"Icon: (\S+)", info)
+        devs[m.group(1)] = {"nombre": m.group(2).strip(), "bateria": int(bat.group(1)) if bat else None,
+                            "icono": icon.group(1) if icon else ""}
+    return devs
+
+
+def mira_bluetooth(st):
+    antes = st.get("bt", {})
+    ahora = bluetooth()
+    for mac, d in ahora.items():
+        audio = d["icono"].startswith("audio")
+        if mac not in antes and audio:
+            extra = " · batería %d %%" % d["bateria"] if d["bateria"] is not None else ""
+            avisa(st, "bt-" + mac, "Bluetooth", "%s conectado" % d["nombre"], "Audio por Bluetooth" + extra,
+                  "audio-headphones", ms=5000)
+        b, bprev = d["bateria"], (antes.get(mac) or {}).get("bateria")
+        if b is not None and b <= 15 and (bprev is None or bprev > 15):
+            avisa(st, "bt-" + mac, "Bluetooth", "%s: batería baja" % d["nombre"], "Queda un %d %%" % b,
+                  "battery-caution", ms=15000)
+    st["bt"] = ahora
+
+
+# ------------------------------------------------------------------ red
+def mira_red(st):
+    estado = out(["nmcli", "-t", "-f", "STATE,WIFI", "general"]).strip().split(":")
+    if len(estado) < 2:
+        return
+    conectado, wifi = estado[0].startswith("connected"), estado[1] == "enabled"
+    if conectado or not wifi:
+        if st.get("sin_red_avisado") and conectado:
+            ssid = out(["nmcli", "-t", "-f", "ACTIVE,SSID", "dev", "wifi"])
+            nombre = next((l.split(":", 1)[1] for l in ssid.splitlines() if l.startswith("yes:")), "")
+            avisa(st, "red", "Sistema", "Conectado" + (" a " + nombre if nombre else ""), "La red ha vuelto",
+                  "network-wireless", ms=4000)
+        st["sin_red"], st["sin_red_avisado"] = 0, False
+        return
+    st["sin_red"] = st.get("sin_red", 0) + 1
+    if st["sin_red"] >= 2 and not st.get("sin_red_avisado"):
+        avisa(st, "red", "Sistema", "Sin red", "El Wi-Fi está encendido pero no hay conexión", "network-wireless-offline",
+              ms=0)
+        st["sin_red_avisado"] = True
+
+
+def mira_tailscale(st):
+    try:
+        estado = json.loads(out(["tailscale", "status", "--json"]) or "{}").get("BackendState", "")
+    except ValueError:
+        estado = ""
+    if estado in ("Running", "Stopped") or not estado:
+        if st.get("ts_avisado") and estado == "Running":
+            avisa(st, "tailscale", "Sistema", "Tailscale conectado", "Ha vuelto", "network-vpn", ms=4000)
+        st["ts_mal"], st["ts_avisado"] = 0, False
+        return
+    st["ts_mal"] = st.get("ts_mal", 0) + 1
+    if st["ts_mal"] >= 3 and not st.get("ts_avisado"):
+        avisa(st, "tailscale", "Sistema", "Tailscale caído", "Estado: %s desde hace 3 min" % estado, "network-vpn-disconnected",
+              ms=0)
+        st["ts_avisado"] = True
+
+
+def mira_disco(st):
+    for punto in ("/", "/home"):
+        try:
+            v = os.statvfs(punto)
+        except OSError:
+            continue
+        usado = 100 - 100 * v.f_bavail / max(1, v.f_blocks)
+        clave = "disco" + punto
+        if usado >= 90 and not st.get(clave):
+            libre = v.f_bavail * v.f_frsize / 2**30
+            avisa(st, clave, "Sistema", "Disco casi lleno", "%s: quedan %.1f GiB (%d %% usado)" % (punto, libre, usado),
+                  "drive-harddisk", ms=0)
+            st[clave] = True
+        elif usado < 85:
+            st[clave] = False
+
+
+def carga():
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def guarda(st):
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + ".new"
+    with open(tmp, "w") as f:
+        json.dump(st, f)
+    os.replace(tmp, STATE)
+
+
+def vuelta(st, primera):
+    if primera:
+        st["bt"] = bluetooth()   # lo ya conectado al arrancar no avisa
+    for mira in (mira_bateria, mira_bluetooth, mira_red, mira_tailscale, mira_disco):
+        try:
+            mira(st)
+        except Exception as e:  # un fallo de una orden no para al resto
+            print("vigía: %s: %s" % (mira.__name__, e), file=sys.stderr, flush=True)
+    guarda(st)
+
+
+def main():
+    if "--prueba-bateria" in sys.argv:
+        nivel = sys.argv[sys.argv.index("--prueba-bateria") + 1] if len(sys.argv) > sys.argv.index("--prueba-bateria") + 1 else "baja"
+        cap = bateria()[0] or 0
+        st = {"ids": {}}
+        if nivel == "critica":
+            avisa(st, "bateria", "Batería", "Batería crítica", "Queda un %d %%: enchufa ya (prueba)" % cap, "battery-empty",
+                  urgencia="critical", ms=0, accion=boton_ahorro())
+        else:
+            avisa(st, "bateria", "Batería", "Batería baja", "Queda un %d %% (prueba)" % cap, "battery-caution", ms=30000,
+                  accion=boton_ahorro())
+        print(st["ids"].get("bateria", ""))
+        return
+    st = carga()
+    vuelta(st, True)
+    if "--una-vez" in sys.argv:
+        return
+    while True:
+        time.sleep(INTERVALO)
+        vuelta(st, False)
+
+
+if __name__ == "__main__":
+    main()

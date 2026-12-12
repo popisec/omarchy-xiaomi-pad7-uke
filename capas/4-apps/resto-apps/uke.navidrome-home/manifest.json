@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.navidrome-home",
+  "name": "Navidrome",
+  "version": "0.4.0",
+  "author": "uke",
+  "license": "MIT",
+  "description": "A launcher to choose what to hear from the home screen. Under 4x2: «Un álbum para ti» (one big cover; swipe for the next proposal: of the day, recent, most played, new; tap plays it), Artistas (most played, then a random pick of the day; tap plays the artist's radio) and Aleatorio; what plays is a small chip (tiny cover and play/pause). From 4x2: now playing with tabs of albums. Reads $XDG_RUNTIME_DIR/uke-navidrome/now.json and albums.json from the uke.navidrome service (0.5+); orders go through omarchy-shell navidrome.",
+  "kinds": [
+    "home-widget"
+  ],
+  "entryPoints": {
+    "homeWidget": "Widget.qml"
+  },
+  "homeWidget": {
+    "icon": "󰝚",
+    "size": [
+      2,
+      2
+    ],
+    "min": [
+      2,
+      1
+    ],
+    "max": [
+      6,
+      3
+    ],
+    "capabilities": [
+      "commands"
+    ]
+  }
+}

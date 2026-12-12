@@ -1,0 +1,23 @@
+--- linux-7.2.9-v8d/drivers/watchdog/gunyah_wdt.c	2026-10-03 12:43:16.000000000 +0200
++++ linux-7.2.9-v8e/drivers/watchdog/gunyah_wdt.c	2026-10-28 17:27:37.374124104 +0100
+@@ -68,11 +68,16 @@
+ 	struct device *dev = wdd->parent;
+ 	int ret;
+ 
++	/*
++	 * uke: the initial DISABLE only makes sure the timer is quiescent before
++	 * SET_TIME. After suspend (gunyah_wdt_suspend() already stopped it) the
++	 * hypervisor answers an error because it is already disabled; aborting
++	 * here left the watchdog off for good (SET_TIME/ENABLE never ran).
++	 */
+ 	ret = gunyah_wdt_call(GUNYAH_WDT_CONTROL, WDT_CTRL_DISABLE, 0);
+-	if (ret && watchdog_active(wdd)) {
+-		dev_err(dev, "%s: Failed to stop gunyah wdt %d\n", __func__, ret);
+-		return ret;
+-	}
++	if (ret)
++		dev_dbg(dev, "%s: initial disable of gunyah wdt returned %d (already stopped?), continuing\n",
++			__func__, ret);
+ 
+ 	timeout_ms = wdd->timeout * 1000;
+ 	ret = gunyah_wdt_call(GUNYAH_WDT_SET_TIME, timeout_ms, timeout_ms);

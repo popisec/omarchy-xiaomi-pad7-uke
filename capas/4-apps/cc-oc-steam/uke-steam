@@ -1,0 +1,63 @@
+#!/bin/bash
+# uke-steam — cliente arm64 nativo de Steam (el del Steam Frame, paquete deckard-steam-rel)
+# en Omarchy/uke. Basado en usr/share/deckard/RUNSTEAM.sh del paquete de Valve y en el
+# lanzador de github.com/kossLAN/steam-aarch64-nix (package.nix), quitando los flags de
+# SteamOS (-deckard -steamos3 -steamdeck) que no aplican a un escritorio.
+#
+# Uso: uke-steam [--bigpicture] [args de steam…]
+#   --bigpicture  arranca en modo Big Picture (-gamepadui), la interfaz táctil.
+# El juego x86 lo corre FEX-Emu, que Steam baja como herramienta (steamapps/common/FEX-Emu).
+set -uo pipefail
+
+STEAMROOT="${HOME}/.local/share/Steam"
+CLIENT="${STEAMROOT}/steamrtarm64"
+BOOTSTRAP="${UKE_STEAM_BOOTSTRAP:-${HOME}/.cache/uke-steam-pkg/usr/lib/steam/steam.tar.zst}"
+
+if [[ ! -x "${CLIENT}/steam" ]]; then
+  if [[ ! -f "${BOOTSTRAP}" ]]; then
+    echo "uke-steam: no hay cliente en ${CLIENT} ni bootstrap en ${BOOTSTRAP}" >&2
+    exit 1
+  fi
+  mkdir -p "${STEAMROOT}"
+  tar --zstd -xf "${BOOTSTRAP}" -C "${STEAMROOT}"
+fi
+
+# Si algo creó un directorio donde va un enlace, lo quita (igual que RUNSTEAM.sh).
+ln_for_real() {
+  [[ -d "$2" && ! -L "$2" ]] && rm -rf "$2"
+  ln -sTfn "$1" "$2"
+}
+mkdir -p "${HOME}/.steam" "${STEAMROOT}/logs"
+ln_for_real "${STEAMROOT}" "${HOME}/.steam/steam"
+ln_for_real "${STEAMROOT}" "${HOME}/.steam/root"
+ln_for_real "${STEAMROOT}/linux32" "${HOME}/.steam/sdk32"
+ln_for_real "${STEAMROOT}/linux64" "${HOME}/.steam/sdk64"
+ln_for_real "${STEAMROOT}/linuxarm64" "${HOME}/.steam/sdkarm64"
+ln_for_real "${CLIENT}" "${HOME}/.steam/binarm64"
+ln_for_real "${STEAMROOT}/ubuntu12_32" "${HOME}/.steam/bin32"
+ln_for_real "${STEAMROOT}/ubuntu12_64" "${HOME}/.steam/bin64"
+
+export LD_LIBRARY_PATH="${CLIENT}"
+# Omarchy pone xwayland force_zero_scaling (envs.lua) y uke va a escala 2: sin esto Steam (X11) sale a la mitad.
+export STEAM_FORCE_DESKTOPUI_SCALING="${STEAM_FORCE_DESKTOPUI_SCALING:-2}"
+export GDK_SCALE="${GDK_SCALE:-2}"
+export STEAM_RUNTIME="${STEAMROOT}/ubuntu12_32/steam-runtime"
+FEX="${STEAMROOT}/steamapps/common/FEX-Emu/fex-compat-tool"
+if [[ -x "${FEX}" ]]; then
+  STEAM_RUNTIME_LIBRARY_PATH="$("${FEX}" run -- "${STEAM_RUNTIME}/run.sh" --print-steam-runtime-library-paths 2>/dev/null)"
+  export STEAM_RUNTIME_LIBRARY_PATH
+fi
+
+ARGS=()
+if [[ "${1:-}" == "--bigpicture" ]]; then
+  shift
+  ARGS+=(-gamepadui)
+fi
+
+cd "${STEAMROOT}" || exit 1
+while true; do
+  "${CLIENT}/steam" "${ARGS[@]}" "$@" >>"${STEAMROOT}/logs/uke-steam-output.log" 2>&1
+  status=$?
+  # 42 = el cliente se actualizó y pide relanzarse.
+  (( status == 42 )) || exit "${status}"
+done

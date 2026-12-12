@@ -1,0 +1,166 @@
+--- a/drivers/input/touchscreen/novatek-nt36xxx-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36xxx-spi.c
+@@ -156,8 +156,41 @@
+ 	bool sync_warned;
+ 	bool cksum_warned;
+ 	bool thp_warned;
++	struct input_dev *pen_m80p;	/* stylus M80p (probe hook pendiente, ver TODO) */
++	struct input_dev *pen_p81c;	/* stylus P81c (probe hook pendiente, ver TODO) */
+ };
+ 
++/*
++ * Stylus M80p/P81c — ver RE-STYLUS-FW-CSOT.md.
++ * Valores verificados contra nt36532_touch.ko (nvt_ts_probe 0x554c,
++ * decomp decomp-full/nvt_ts_probe.c) y en vivo (getevent -p, dumpsys input):
++ *   M80p (NVTCapacitivePenM80p, phys "input/pen"):
++ *     ABS_X/Y max = prop.max_x/prop.max_y (DT superres del parche 11:
++ *     size 21360/32000 -> max 21359/31999 via max=size-1; derivacion
++ *     desde el IC nativo: (2135+1)*10-1 con size sin escalar 2136),
++ *     ABS_PRESSURE 0..8191, ABS_DISTANCE 0..1, ABS_TILT_X/Y -60..60,
++ *     EV_KEY KEY_WAKEUP(143), BTN_TOOL_PEN(0x140) + BTN_TOUCH(0x14a)
++ *     via __set_bit.
++ *   P81c (NVTCapacitivePenP81c, phys "input/pen_p81c"): igual + ABS_BRAKE
++ *     (0x0a, NO ABS_RZ) 0..360 (twist), ABS_PRESSURE 0..16383, + key 0x120.
++ * CONVENCION UNICA (W3): la escala x10 vive SOLO en el DT (parche 11);
++ * aqui NO se multiplica (el borrador multiplicaba otra vez y daba x100).
++ * Frame gesto (path A de nvt_ts_work_func 0x8914): checksum
++ *   sum(point[1..0x40]) + point[0x41] == 0; point[0x42] = id de gesto
++ *   (0x19 = single click); ts+0x3c8 elige device (1 = M80p, 2 = P81c).
++ * Reporte normal del pen (modo finger/pen) NO esta en este .ko: va por el
++ * frame DMA de 5176 B (memcpy 0x1438) a xiaomi_touch.ko
++ * (notify_raw_data_update). Este parche solo crea los nodos + gesto.
++ */
++#define NVT_PEN_M80P_PRESSURE_MAX	8191	/* 0x1fff, 13 bits */
++#define NVT_PEN_P81C_PRESSURE_MAX	16383	/* 0x3fff, 14 bits */
++#define NVT_PEN_TILT_MIN		-60
++#define NVT_PEN_TILT_MAX		60
++#define NVT_PEN_TWIST_MAX		360	/* ABS_BRAKE, solo P81c */
++#define NVT_PEN_GEST_OFF_CKSUM		0x41
++#define NVT_PEN_GEST_OFF_ID		0x42
++#define NVT_PEN_GEST_SINGLE_CLICK	0x19
++
+ /* --- Low-level bus helpers, mirroring the .ko -------------------------- */
+ 
+ /*
+@@ -510,6 +543,90 @@
+ 	input_sync(data->input);
+ }
+ 
++static void nvt_spi_pen_report_click(struct input_dev *pen)
++{
++	/* Secuencia exacta de report_single_click_pen_input (ko 0x872c):
++	 * ABS_X/Y/PRESSURE/TILT = 1, BTN_TOUCH = 1, TOOL_PEN = 1, SYN,
++	 * suelta todo con DISTANCE = 1, BTN_TOUCH/TOOL_PEN = 0, SYN. */
++	input_report_abs(pen, ABS_X, 1);
++	input_report_abs(pen, ABS_Y, 1);
++	input_report_abs(pen, ABS_PRESSURE, 1);
++	input_report_key(pen, BTN_TOUCH, 1);
++	input_report_abs(pen, ABS_TILT_X, 1);
++	input_report_abs(pen, ABS_TILT_Y, 1);
++	input_report_abs(pen, ABS_DISTANCE, 0);
++	input_report_key(pen, BTN_TOOL_PEN, 1);
++	input_sync(pen);
++	input_report_abs(pen, ABS_X, 0);
++	input_report_abs(pen, ABS_Y, 0);
++	input_report_abs(pen, ABS_PRESSURE, 0);
++	input_report_abs(pen, ABS_TILT_X, 0);
++	input_report_abs(pen, ABS_TILT_Y, 0);
++	input_report_abs(pen, ABS_DISTANCE, 1);
++	input_report_key(pen, BTN_TOUCH, 0);
++	input_report_key(pen, BTN_TOOL_PEN, 0);
++	input_sync(pen);
++}
++
++static void nvt_spi_pen_report_release(struct input_dev *pen)
++{
++	/* report_release_pen_event (ko 0x89c0): todo a 0 + SYN. */
++	input_report_abs(pen, ABS_X, 0);
++	input_report_abs(pen, ABS_Y, 0);
++	input_report_abs(pen, ABS_PRESSURE, 0);
++	input_report_abs(pen, ABS_TILT_X, 0);
++	input_report_abs(pen, ABS_TILT_Y, 0);
++	input_report_abs(pen, ABS_DISTANCE, 0);
++	input_report_key(pen, BTN_TOUCH, 0);
++	input_report_key(pen, BTN_TOOL_PEN, 0);
++	input_sync(pen);
++}
++
++static struct input_dev *
++nvt_spi_pen_create(struct nvt_spi_data *data, const char *name,
++		   const char *phys, unsigned int pressure_max, bool twist)
++{
++	struct device *dev = &data->spi->dev;
++	struct input_dev *pen;
++	/* CONVENCION UNICA (W3): el DT ya trae la escala x10 (parche 11:
++	 * size 21360/32000 -> prop.max 21359/31999); usar tal cual,
++	 * SIN multiplicar (el borrador hacia (max+1)*10-1 = x100). */
++	int pen_max_x = data->prop.max_x;
++	int pen_max_y = data->prop.max_y;
++	int error;
++
++	pen = devm_input_allocate_device(dev);
++	if (!pen)
++		return ERR_PTR(-ENOMEM);
++
++	pen->name = name;
++	pen->phys = phys;
++	pen->id.bustype = BUS_SPI;	/* vendor: 0x1c, dumpsys bus=0x001c */
++	pen->id.vendor = 0x0000;
++	pen->id.product = 0x0000;
++	pen->evbit[0] |= BIT_MASK(EV_ABS) | BIT_MASK(EV_KEY) | BIT_MASK(EV_SYN);
++
++	input_set_abs_params(pen, ABS_X, 0, pen_max_x, 0, 0);
++	input_set_abs_params(pen, ABS_Y, 0, pen_max_y, 0, 0);
++	input_set_abs_params(pen, ABS_PRESSURE, 0, pressure_max, 0, 0);
++	input_set_abs_params(pen, ABS_DISTANCE, 0, 1, 0, 0);
++	input_set_abs_params(pen, ABS_TILT_X, NVT_PEN_TILT_MIN,
++			     NVT_PEN_TILT_MAX, 0, 0);
++	input_set_abs_params(pen, ABS_TILT_Y, NVT_PEN_TILT_MIN,
++			     NVT_PEN_TILT_MAX, 0, 0);
++	if (twist)
++		input_set_abs_params(pen, ABS_BRAKE, 0, NVT_PEN_TWIST_MAX,
++				     0, 0);
++	input_set_capability(pen, EV_KEY, KEY_WAKEUP);	/* vendor: (1, 0x8f) */
++	__set_bit(BTN_TOOL_PEN, pen->keybit);
++	__set_bit(BTN_TOUCH, pen->keybit);
++
++	error = input_register_device(pen);
++	if (error)
++		return ERR_PTR(error);
++	return pen;
++}
++
+ static irqreturn_t nvt_spi_irq(int irq, void *dev_id)
+ {
+ 	struct nvt_spi_data *data = dev_id;
+@@ -524,8 +641,30 @@
+ 	/* Frame idle/gesto: patron 0xfd/0xfe verificado => no hay toques */
+ 	if (nvt_spi_frame_is_idle(ev)) {
+ 		nvt_spi_report_release(data);
++		if (data->pen_support && data->pen_m80p &&
++		    ev[NVT_PEN_GEST_OFF_ID] == NVT_PEN_GEST_SINGLE_CLICK)
++			/* Gesto pen con checksum valido (path A del vendor).
++			 * LIMITACION: sin el selector ts+0x3c8 se reporta en
++			 * M80p por defecto; P81c queda pendiente. */
++			nvt_spi_pen_report_click(data->pen_m80p);
++		else if (data->pen_support && data->pen_m80p)
++			nvt_spi_pen_report_release(data->pen_m80p);
+ 		return IRQ_HANDLED;
+ 	}
++/* TODO stylus (no incluido aun): en nvt_spi_probe(), tras
++ * touchscreen_parse_properties(), si data->pen_support:
++ *   data->pen_m80p = nvt_spi_pen_create(data, "NVTCapacitivePenM80p",
++ *                    "input/pen", NVT_PEN_M80P_PRESSURE_MAX, false);
++ *   data->pen_p81c = nvt_spi_pen_create(data, "NVTCapacitivePenP81c",
++ *                    "input/pen_p81c", NVT_PEN_P81C_PRESSURE_MAX, true);
++ *   + clave 0x120 (__set_bit(0x120)) solo en pen_p81c (vendor ko 0x6874:
++ *     keybit |= 0x100000000).
++ * PENDIENTE DIA D: anadir el hook, compilar el driver y probar en HW
++ * (getevent -p debe mostrar 21359/31999 en ABS_X/Y de ambos pens).
++ * El reporte normal del pen (hover/posicion) requiere el frame DMA de
++ * 5176 B + formato de xiaomi_touch.ko (notify_raw_data_update), aun no
++ * reversado a nivel de campos.
++ */
+ 
+ 	if (!nvt_spi_frame_cksum_ok(data, ev))
+ 		return IRQ_HANDLED;

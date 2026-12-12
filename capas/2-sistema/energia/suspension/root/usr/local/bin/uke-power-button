@@ -1,0 +1,111 @@
+#!/bin/bash
+# uke-power-button — boton de encendido de la uke (bind XF86PowerOff de Hyprland, corre como omarchy). 18-oct-2026; 26-oct:
+# arreglos 1-3 de docs/informes/bateria-energia/BOTON-ENCENDIDO-20261026.md.
+#  1) Pulsaciones fantasma: la pulsacion que DESPIERTA llega tambien a Hyprland al reanudar (0,7-1,3 s despues). Se ignoran
+#     las pulsaciones < 1,5 s tras la ultima reanudacion (/run/uke-last-resume, ns, de uke-resume-stamp) y < 2 s tras una
+#     suspension pedida por este mismo script.
+#  2) Pantalla en reposo (atenuada o en DPMS off por hypridle): la pulsacion SOLO la enciende. El marcador
+#     $XDG_RUNTIME_DIR/uke-reposo lo crea el listener de atenuado de hypridle; uke-reposo.fin = cuando se quito (ns): si hypridle
+#     ya lo quito por esta misma pulsacion (la tecla es actividad), cuenta igual.
+#  3) Suspender ignorando los inhibidores «block» (uke-idle-guard por SSH, benchs…): sin -i, systemctl falla en silencio. Polkit:
+#     /etc/polkit-1/rules.d/50-uke-power.rules. Antes se consulta uke-suspension-critica (pacman, flash, fsck, medida en curso…).
+#  4) 1-nov-2026, MITIGACION (no arreglo probado): espera antes de suspender hasta pasados HOLD_MIN s desde la ultima reanudacion y hasta que
+#     terminen los ganchos de reanudacion (uke-bt-resume, WiFi en transicion). Dos reinicios al entrar en suspension (30-oct 00:10, 1-nov 16:12)
+#     llegaron 9,1 s y 3,4 s tras despertar, con el WCN6750 reasociando y el firmware BT recien recargado, pulsando Encendido en cadena
+#     (docs/informes/bateria-energia/registro-semana-20261028/ANALISIS-VIVO-20261101.md §1). Causa NO demostrada (H1: cuelgue al entrar con el
+#     WCN6750 recien recargado; H2: carrera con una pulsacion). La pulsacion cuenta: la tablet se acaba durmiendo, solo que mas tarde.
+#     Ajustes: UKE_PB_HOLD_MIN (s, 12 por defecto; 0 = sin espera), UKE_PB_HOLD_MAX (s desde la reanudacion, 30: pasado eso suspende igual);
+#     o /etc/uke/power-button-holdoff con un solo numero (HOLD_MIN). Mientras espera la pantalla sigue encendida con un aviso; otra
+#     pulsacion durante la espera se ignora (cerrojo $R/uke-power-button.hold), asi no se acumulan suspensiones.
+# Todo lo que decide va al journal: journalctl -t uke-power-button
+R=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+log() { logger -t uke-power-button -- "$*"; }
+aviso() { notify-send -a uke-power -u low -t "${2:-1200}" -h string:x-canonical-private-synchronous:uke-power "$1" >/dev/null 2>&1 & }
+# Rutas y ordenes sustituibles para las pruebas (test-power-button.sh); en la tablet valen los valores por defecto.
+LASTRESUME=${UKE_PB_LAST_RESUME:-/run/uke-last-resume}; BIN=${UKE_PB_BIN:-/usr/local/bin}
+HOLD_MIN=${UKE_PB_HOLD_MIN:-$(cat /etc/uke/power-button-holdoff 2>/dev/null)}; HOLD_MIN=${HOLD_MIN:-12}
+HOLD_MAX=${UKE_PB_HOLD_MAX:-30}; POLL=${UKE_PB_POLL:-0.5}
+case $HOLD_MIN in ''|*[!0-9]*) HOLD_MIN=12 ;; esac; case $HOLD_MAX in ''|*[!0-9]*) HOLD_MAX=30 ;; esac
+ns() { local v; v=$(cat "$1" 2>/dev/null) || v=0; case $v in ''|*[!0-9]*) v=0 ;; esac; [ ${#v} -le 10 ] && v=$((v * 1000000000)); echo "$v"; }
+now=$(date +%s%N)
+ms_desde() { echo $(( (now - $1) / 1000000 )); }
+ms_desde_ahora() { echo $(( ($(date +%s%N) - $1) / 1000000 )); }
+
+# 29-oct: Encendido + Vol+ a la vez = pantalla completa (lo hace uke-vol-key). Se deja la marca, se esperan 250 ms y, si Vol+ llego
+# a la vez o acaba de haber una pareja (rotar o pantalla completa, 1,5 s), no se suspende.
+V=$R/uke-volkey; mkdir -p "$V"
+t=$(( now / 1000000 )); echo "$t" > "$V/power"
+sleep 0.25
+tu=$(cat "$V/up" 2>/dev/null || echo 0); dead=$(cat "$V/dead" 2>/dev/null || echo 0)
+if [ $((t - tu)) -lt 250 ] && [ $((t - tu)) -gt -250 ]; then log "pareja Encendido+Vol+: pantalla completa (no suspende)"; exit 0; fi
+[ $(( $(date +%s%3N) - dead )) -lt 1500 ] && { log "ignorada: pareja de teclas hace < 1,5 s"; exit 0; }
+
+d=$(ms_desde "$(ns "$LASTRESUME")")
+[ "$d" -lt 1500 ] && { log "ignorada: ${d} ms tras reanudar"; exit 0; }
+d=$(ms_desde "$(ns "$R/uke-power-button.suspend")")
+[ "$d" -lt 2000 ] && { log "ignorada: ${d} ms tras pedir suspension"; exit 0; }
+
+reposo=""
+[ -e "$R/uke-reposo" ] && reposo="atenuada"
+[ -z "$reposo" ] && [ "$(ms_desde "$(ns "$R/uke-reposo.fin")")" -lt 1500 ] && reposo="atenuada (hypridle ya la desperto)"
+if [ -z "$reposo" ]; then
+	off=$(hyprctl monitors -j 2>/dev/null | jq '[.[] | select(.dpmsStatus == false)] | length' 2>/dev/null)
+	[ -n "$off" ] && [ "$off" != 0 ] && reposo="dpms off"
+fi
+if [ -n "$reposo" ]; then
+	log "pantalla en reposo ($reposo): solo encender"
+	exec "$BIN/uke-pantalla-encender" boton
+fi
+
+if motivo=$("$BIN/uke-suspension-critica"); then
+	log "NO suspende: $motivo"
+	aviso "No se suspende: $motivo" 3000
+	exit 0
+fi
+
+# --- espera tras reanudar (mitigacion, punto 4 de la cabecera) ---
+# Un solo proceso espera: las pulsaciones que llegan mientras tanto salen aqui.
+exec 9>"$R/uke-power-button.hold"
+flock -n 9 || { log "ignorada: ya hay una suspension en espera"; exit 0; }
+# ¿sigue algo de la reanudacion en marcha? Imprime el motivo (vacio = todo asentado). Solo mira, nunca toca nada.
+pendiente() {
+	local u st
+	u=$(systemctl list-units --state=active,activating --plain --no-legend --no-pager 'uke-bt-resume-*' 2>/dev/null | awk '{print $1}' | head -1)
+	[ -n "$u" ] && { echo "$u en marcha"; return; }
+	if systemctl is-active --quiet NetworkManager 2>/dev/null; then
+		st=$(nmcli -t -g GENERAL.STATE device show wlan0 2>/dev/null | cut -d' ' -f1)
+		case $st in 40|50|60|70|80|90) echo "wlan0 en transicion (NM estado $st)"; return ;; esac
+	fi
+}
+if [ "$HOLD_MIN" -gt 0 ] && [ "$(ns "$LASTRESUME")" -gt 0 ]; then
+	t0=$(date +%s%N); esperado=0; motivo_espera=""
+	while :; do
+		d=$(ms_desde_ahora "$(ns "$LASTRESUME")")
+		falta=$(( HOLD_MIN * 1000 - d ))
+		if [ "$falta" -gt 0 ]; then motivo_espera="${falta} ms para los ${HOLD_MIN} s tras reanudar"
+		else motivo_espera=$(pendiente); fi
+		[ -z "$motivo_espera" ] && break
+		if [ "$d" -ge $(( HOLD_MAX * 1000 )) ]; then log "espera agotada a los ${d} ms de reanudar ($motivo_espera): suspende igual"; break; fi
+		if [ "$esperado" = 0 ]; then
+			esperado=1; log "reanudo hace ${d} ms: espero para suspender ($motivo_espera)"
+			aviso "Se suspende en cuanto termine de reanudar…" 4000
+		fi
+		sleep "$POLL"
+	done
+	[ "$esperado" = 1 ] && log "espera terminada tras $(( ($(date +%s%N) - t0) / 1000000 )) ms (${d} ms tras reanudar)"
+	# durante la espera pudo aparecer algo critico (pacman, flash…): se vuelve a mirar
+	if motivo=$("$BIN/uke-suspension-critica"); then
+		log "NO suspende tras la espera: $motivo"
+		aviso "No se suspende: $motivo" 3000
+		exit 0
+	fi
+fi
+
+now=$(date +%s%N)
+echo "$now" > "$R/uke-power-button.suspend"
+inh=$(systemd-inhibit --list --mode=block --no-legend 2>/dev/null | awk '{print $1}' | sort -u | paste -sd, -)
+aviso "Suspendiendo…" 800
+sleep 0.3   # que el aviso llegue a pintarse
+out=$(systemctl suspend --check-inhibitors=no 2>&1); rc=$?
+log "suspender: rc=$rc inhibidores_block_ignorados=[${inh}]${out:+ salida: $out}"
+exit $rc

@@ -1,0 +1,12 @@
+{
+ "id": "agua-tarde",
+ "titulo": "Agua de tarde",
+ "c": "agua-tarde-c.png",
+ "c2": null,
+ "tira": null,
+ "cambio": "El mismo agua en añil y malva, con pozas rosadas, y el sol bajo reflejado arriba a la izquierda: un camino de rayitas doradas, más largas y juntas en el centro y sueltas y de color salmón en los bordes.",
+ "porque": "En A y en B la tarde era el agua de día pintada de morado con cuatro motas naranjas. En C se nota la hora: hay un lado por donde entra la luz, el oro se concentra allí y el resto del estanque queda en sombra fresca. Es la más distinta de las tres y la que más ambiente da.",
+ "riesgo": "El camino dorado es lo más vistoso de toda el agua: un koi naranja o dorado que lo cruce compite con él un momento. Si resulta demasiado, se baja su fuerza con un solo número (o se deja solo en las pozas).",
+ "animacion": "Cada rayita dorada «respira»: se alarga y se acorta 1 píxel cada segundo, cada una a su compás, y el corazón claro se enciende y se apaga. El conjunto titila sin moverse de sitio; las pozas derivan aún más despacio que de día.",
+ "shader": "El mismo código que de día con otros números: sin red, y un «foco» (un óvalo fijo arriba-izquierda) que alarga las rayitas según la luz. El paso de día a tarde es una mezcla lineal de la paleta y de esos números."
+}

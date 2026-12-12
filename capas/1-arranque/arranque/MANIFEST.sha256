@@ -1,0 +1,4 @@
+545db724af0d4e52fe702257fb3f3981000ae4c0ebe5229b4abaf774c5bc95d0  ./etc/systemd/system/uke-desktop.service
+87e508354b1c73a4e5f19b2944806b27d785d22eac5fe0a928d812a03cfadcf1  ./etc/uke/LEEME
+f4ca3162c56aa2af7f6cb2783a04c3ca315e24485b078cc2b21f2033e2181ee7  ./usr/local/sbin/uke-bootguard
+7b469e5f478841ce0e1259f29c23ca0649452ea52a75b0922612df1fb777e778  ./usr/local/sbin/uke-desktop-start

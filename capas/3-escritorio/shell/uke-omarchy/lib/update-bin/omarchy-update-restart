@@ -1,0 +1,46 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): Omarchy's restart step without its
+# questions. Omarchy decides "kernel updated" when no pacman-owned vmlinuz
+# matches the running kernel; the uke boots its own boot.img (7.2.9-senemos),
+# so that test would always fire. A restart is needed when Omarchy asked for
+# one or Hyprland was replaced; services Omarchy marked are restarted and the
+# shell too. Nothing reboots here (on the uke a reboot needs the owner).
+# Adapted from derekross/omarchy-mobile (MIT).
+out=${UKE_UPDATE_DIR:-$HOME/.local/state/uke/update}/restart.json
+reasons=() warnings=()
+
+modules=/usr/lib/modules/$(uname -r)
+[[ -d $modules ]] || warnings+=("No hay módulos para el kernel en marcha en $modules")
+
+[[ -f $HOME/.local/state/omarchy/reboot-required ]] && reasons+=("Omarchy pidió reiniciar")
+
+pid=$(pgrep -x Hyprland | head -1)
+if [[ -n $pid ]] && [[ $(readlink "/proc/$pid/exe" 2>/dev/null) == *"(deleted)"* ]]; then
+  reasons+=("se actualizó Hyprland")
+fi
+
+for file in "$HOME"/.local/state/omarchy/restart-*-required; do
+  [[ -f $file ]] || continue
+  name=${file##*/}
+  service=${name#restart-}
+  service=${service%-required}
+  echo "Reiniciando $service"
+  omarchy-state clear "$name" || rm -f "$file"
+  "omarchy-restart-$service" || warnings+=("falló el reinicio de $service")
+done
+
+echo -e "\e[32m\nReiniciando la shell\e[0m"
+omarchy-restart-shell || true
+
+mkdir -p "${out%/*}"
+python3 -I - "$out" "${#reasons[@]}" "${reasons[@]}" "${warnings[@]}" <<'PY'
+import json, sys
+out, n = sys.argv[1], int(sys.argv[2])
+rest = sys.argv[3:]
+with open(out, "w") as f:
+    json.dump({"needs_reboot": n > 0, "reasons": rest[:n], "warnings": rest[n:]}, f, ensure_ascii=False)
+PY
+if (( ${#reasons[@]} )); then
+  echo "Para terminar hace falta reiniciar: ${reasons[*]}"
+fi

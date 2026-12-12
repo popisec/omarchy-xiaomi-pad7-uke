@@ -1,0 +1,22 @@
+# uke: el icono de actualizar de la barra (omarchy.system-update, que ejecuta
+# omarchy-update-available cada 6 h) aparece con CUALQUIER actualización del sistema, no solo
+# con un omarchy nuevo: lo decide uke-update available. Propio de omarchy-uke.
+#
+# Contra Omarchy 4.0.6 (4.0.6-1, el de la uke).
+diff --git i/bin/omarchy-update-available w/bin/omarchy-update-available
+--- i/bin/omarchy-update-available
++++ w/bin/omarchy-update-available
+@@ -4,6 +4,13 @@
+ 
+ set -euo pipefail
+ 
++# uke (Xiaomi Pad 7): the bar's update icon shows for ANY pending system update,
++# not only a new omarchy package; uke-update knows the tablet's repositories and
++# holds. UKE_SOLO_OMARCHY=1 keeps Omarchy's own check.
++if [[ -x /usr/bin/uke-update && -z ${UKE_SOLO_OMARCHY:-} ]]; then
++  exec /usr/bin/uke-update available
++fi
++
+ updates=()
+ 
+ if [[ $OMARCHY_PATH != "/usr/share/omarchy" ]]; then

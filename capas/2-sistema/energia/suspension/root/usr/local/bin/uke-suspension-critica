@@ -1,0 +1,30 @@
+#!/bin/bash
+# uke-suspension-critica — ¿hay algo que NO debe cortarse con una suspension pedida a mano? 26-oct-2026.
+# Sale 0 e imprime el motivo si lo hay; sale 1 si se puede suspender. Lo usa uke-power-button, que suspende IGNORANDO los
+# inhibidores «block» normales (SSH abierto, benchs de otras sesiones): el dueño que pulsa el boton manda sobre ellos.
+# Politica (BOTON-ENCENDIDO-20261026.md §Politica): solo frenan
+#   - pacman en curso (proceso pacman vivo; un db.lck sin pacman es un cerrojo viejo y no frena);
+#   - escrituras de bajo nivel: dd, e2fsck/fsck, mkfs, tune2fs, resize2fs, fastboot, o un script de flash (flash-*);
+#   - el turno de SISTEMA de las sesiones ocupado (< 45 min) por una medida (medida/bateria/consumo/desenchufada) o un flash/fsck;
+#   - cualquier inhibidor «block» de sleep cuyo WHO empiece por «uke-critico» (forma explicita para otras sesiones:
+#     systemd-inhibit --what=sleep --who=uke-critico-<algo> --why=... <orden>).
+# Forzar sin mirar nada: touch /run/uke-suspension-critica.off
+[ -e /run/uke-suspension-critica.off ] && exit 1
+si() { echo "$*"; exit 0; }
+pgrep -x pacman >/dev/null && si "pacman en curso"
+for p in dd e2fsck fsck fsck.ext4 mkfs.ext4 tune2fs resize2fs fastboot; do
+	pgrep -x "$p" >/dev/null && si "$p en curso"
+done
+pgrep -f '(^|/)flash-[^ ]*\.sh' >/dev/null && si "flash en curso"
+T=/run/uke-turno-sistema.d/dueno
+if [ -r "$T" ]; then
+	quien=$(sed -n 1p "$T"); desde=$(sed -n 2p "$T"); que=$(sed -n 3p "$T")
+	case $desde in ''|*[!0-9]*) desde=0 ;; esac
+	edad=$(( $(date +%s) - desde ))
+	if [ "$edad" -lt 2700 ] && printf '%s' "$que" | grep -qiE 'medi[dr]|bater|consumo|desenchuf|flash|fsck'; then
+		si "turno de sistema de $quien ($que)"
+	fi
+fi
+c=$(systemd-inhibit --list --mode=block --no-legend 2>/dev/null | awk '$1 ~ /^uke-critico/ && $6 ~ /sleep/ {print $1}' | head -1)
+[ -n "$c" ] && si "inhibidor $c"
+exit 1

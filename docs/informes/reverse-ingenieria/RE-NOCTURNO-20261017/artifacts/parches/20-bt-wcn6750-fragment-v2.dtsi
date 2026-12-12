@@ -1,0 +1,90 @@
+/* BORRADOR v2 (W3 17-oct-2026) — NO HORNEAR SIN REVISIÓN ELÉCTRICA (vddasd).
+ * Fragmento DT mainline para BT WCN6750 (uart10 serial@888000 + nodo serdev).
+ * Integración prevista: mismo pipeline fdtoverlay que los frags wifi (dtbo),
+ * o directo en xiaomi-uke.dts.
+ * Cambios v2 (ver FIXES-W3-20261017.md): bloque 0 (regulators-3 pmr735a)
+ * DESCOMENTADO — en v1 estaba dentro de un comentario y vddrfa2p2-supply
+ * colgaba (dtc: Reference to non-existent node vreg_s3e_2p4); citas
+ * corregidas (lamma, swctrl).
+ * NOTA LAMMA (corrige v1): lamma-qrd.dts:414-418 trae vreg_s3e_2p4 a
+ * 3.008-3.96V, NO 1.6-2.4V; los 1.6-2.4V de abajo son del vendor del uke.
+ *
+ * Mapeo vendor -> mainline verificado en RE-BT-WCN6750.md §1-§2:
+ *   TLMM 156 (bt-reset) -> enable-gpios | TLMM 80 (sw-ctrl) -> swctrl-gpios
+ *   SMPB3 s3 (968-1040mV) -> vddaon/vddbtcxmx/vddrfacmn/vddrfa0p8
+ *   SMPB1 s1 (1856-2040mV) -> vddrfa1p7 | SMPB2 s2 (1256-1408mV) -> vddrfa1p2
+ *   PM735A S3 (1.6-2.4V vendor) -> vddrfa2p2 | LDOB7 (1.8V) -> vddio
+ */
+
+/* 0) Grupo pmr735a (falta en xiaomi-uke.dts; estructura copiada de
+ * lamma-qrd.dts:414-418, VALORES del vendor del uke 1.6-2.4V — NO usar los
+ * 3.008-3.96V de lamma). Este bloque estaba comentado en v1 y dejaba
+ * vddrfa2p2-supply colgando; en v2 va ACTIVO. */
+&apps_rsc {
+	regulators-3 {
+		compatible = "qcom,pmr735a-rpmh-regulators";
+		qcom,pmic-id = "e";
+
+		vreg_s3e_2p4: smps3 {
+			regulator-name = "vreg_s3e_2p4";
+			regulator-min-microvolt = <1600000>;
+			regulator-max-microvolt = <2400000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+};
+
+/* 1) vddasd: el vendor NO tiene rail ASD pero hci_qca.c qca_init_regulators()
+ * hace bulk_get de los 9 vregs (HECHO, hci_qca.c:2358-2374): sin esta supply
+ * el probe falla. Opción conservadora: fixed-regulator always-on 0.95V/200uA.
+ * REVISAR contra esquema/ABL antes de hornear: alternativa es colgarlo de un
+ * rail existente. NO VERIFICADO eléctricamente. */
+&soc {
+	vreg_bt_asd: regulator-bt-asd {
+		compatible = "regulator-fixed";
+		regulator-name = "vreg_bt_asd";
+		regulator-min-microvolt = <950000>;
+		regulator-max-microvolt = <950000>;
+		regulator-always-on;
+	};
+};
+
+/* 2) UART + nodo serdev (uart10 ya existe en palawan.dtsi:1344, disabled;
+ * pinctrl qup_uart10_default (gpio42/43 TX/RX) + qup_uart10_cts_rts
+ * (gpio40/41), qup1_se2 — coincide con el 888000 vendor). */
+&uart10 {
+	status = "okay";
+
+	bluetooth: bluetooth {
+		compatible = "qcom,wcn6750-bt";
+
+		/* TLMM 156 = qcom,bt-reset-gpio vendor; mainline lo maneja
+		 * como bt_en: OUT_LOW en probe, pulso 0 -> 50ms -> 1 -> 50ms
+		 * en setup (hci_qca.c:1807-1817). flags 0 = ACTIVE_HIGH. */
+		enable-gpios = <&tlmm 156 GPIO_ACTIVE_HIGH>;
+		/* TLMM 80 = qcom,bt-sw-ctrl-gpio vendor; mainline lo abre
+		 * GPIOD_IN (hci_qca.c:2492-2500). CORRIGE v1: NO es
+		 * obligatorio — devm_gpiod_get_optional() tolera su
+		 * ausencia (NULL); solo IS_ERR aborta. Sin enable-gpios,
+		 * wcn6750 pone power_ctrl_enabled=false y NO hay pwrseq
+		 * "bluetooth" (solo existe en brazos QCA6390/default).
+		 * Solo lectura de estado. */
+		swctrl-gpios = <&tlmm 80 GPIO_ACTIVE_HIGH>;
+
+		vddio-supply     = <&vreg_l7b_1p8>;
+		vddaon-supply    = <&vreg_s3b_1p04>;
+		vddbtcxmx-supply = <&vreg_s3b_1p04>;
+		vddrfacmn-supply = <&vreg_s3b_1p04>;
+		vddrfa0p8-supply = <&vreg_s3b_1p04>;
+		vddrfa1p7-supply = <&vreg_s1b_2p04>;
+		vddrfa1p2-supply = <&vreg_s2b_1p4>;
+		vddrfa2p2-supply = <&vreg_s3e_2p4>;
+		vddasd-supply    = <&vreg_bt_asd>;
+
+		/* init 115200 -> oper min(proto 3M, max-speed); ejemplo del
+		 * binding wcn6750: 3200000. Si inestable, quitar y cae a 3M. */
+		max-speed = <3200000>;
+		/* firmware-name opcional: sin ella usa qca/msbtfw12.mbn +
+		 * qca/msnv12.bin por ROM 1.2 (btqca.c). NO poner. */
+	};
+};

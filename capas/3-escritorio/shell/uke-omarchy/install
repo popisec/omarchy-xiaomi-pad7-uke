@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Stage uke-omarchy into DESTDIR. Activates nothing by itself: the pacman hook
+# applies the patch series after the package transaction.
+#   ./install DESTDIR
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+d=${1:?Uso: ./install DESTDIR}
+[[ $d == /* && $d != "/" ]] || { echo "Usa un directorio absoluto" >&2; exit 1; }
+install -Dm755 bin/uke-omarchy-parches "$d/usr/bin/uke-omarchy-parches"
+install -Dm755 bin/uke-update "$d/usr/bin/uke-update"
+install -Dm755 lib/uke-repaquetar "$d/usr/lib/uke-omarchy/uke-repaquetar"
+install -Dm755 lib/uke-gpu-check "$d/usr/lib/uke-omarchy/uke-gpu-check"
+for f in lib/update-bin/*; do
+  install -Dm755 "$f" "$d/usr/lib/uke-omarchy/update-bin/${f##*/}"
+done
+install -Dm644 parches/ESENCIALES "$d/usr/share/uke/omarchy/parches/ESENCIALES"
+for f in parches/*.patch; do
+  install -Dm644 "$f" "$d/usr/share/uke/omarchy/parches/${f##*/}"
+done
+install -Dm644 libalpm/95-uke-omarchy-parches.hook "$d/usr/share/libalpm/hooks/95-uke-omarchy-parches.hook"
+install -Dm644 LICENSE "$d/usr/share/licenses/uke-omarchy/LICENSE"
+install -Dm644 version "$d/usr/share/uke/omarchy/version"
+# 0.3.0: actualizador automático en segundo plano (plan docs/planes/PLAN-ACTUALIZADOR-20261206.md)
+install -Dm755 bin/uke-actualizador "$d/usr/bin/uke-actualizador"
+install -Dm755 lib/uke-update-root "$d/usr/lib/uke-omarchy/uke-update-root"
+install -Dm644 actualizador/actualizador-ia.settings.json "$d/usr/lib/uke-omarchy/actualizador-ia.settings.json"
+install -Dm440 actualizador/sudoers "$d/etc/sudoers.d/uke-actualizador"
+for u in uke-actualizador.service uke-actualizador-check.service uke-actualizador-check.timer; do
+  install -Dm644 "actualizador/$u" "$d/usr/lib/systemd/user/$u"
+done
+install -Dm644 actualizador/actualizador.toml.ejemplo "$d/usr/share/doc/uke-omarchy/actualizador.toml.ejemplo"
+install -Dm644 README.md "$d/usr/share/doc/uke-omarchy/README.md"
+# 0.4.0: el widget de la barra (propuesta B, elegida por el dueño); lo carga omamobile.bar con un Loader
+install -Dm644 actualizador/widget/BarItem.qml "$d/usr/share/uke-omarchy/actualizador/BarItem.qml"
+install -Dm644 actualizador/widget/Sprites.js "$d/usr/share/uke-omarchy/actualizador/Sprites.js"
+for f in actualizador/widget/sprites/*.png; do
+  install -Dm644 "$f" "$d/usr/share/uke-omarchy/actualizador/sprites/${f##*/}"
+done

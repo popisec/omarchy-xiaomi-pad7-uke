@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "omamobile.keyboard",
+  "name": "On-screen keyboard (puente a omarkyy.tablet)",
+  "version": "0.1.0-tablet",
+  "author": "omamobile-tablet",
+  "license": "MIT",
+  "description": "Puente: las llamadas de Omamobile al teclado (doble toque en la píldora, Atrás) van al teclado flotante omarkyy.tablet.",
+  "kinds": ["panel"],
+  "keepLoaded": true,
+  "entryPoints": { "panel": "Keyboard.qml" }
+}

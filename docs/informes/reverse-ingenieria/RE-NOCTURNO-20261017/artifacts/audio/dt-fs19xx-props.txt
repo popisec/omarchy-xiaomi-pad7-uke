@@ -1,0 +1,18 @@
+# FS19xx/FS16xx — propiedades DT verificadas (Android vendor, 2026-10-17)
+# Fuente: android/dt-full-uke-android/base (volcado /tmp/dtfull/base)
+# Bus: /soc/qcom,qupv3_1_geni_se@8c0000/i2c@88c000  compatible "qcom,i2c-geni"  status ok
+# Controlador GPIO (phandle 0x16b): /soc/pinctrl@f000000  compatible "qcom,cliffs-pinctrl"
+# Decodificación: irq-gpio/reset-gpio = <phandle gpio flags> (3 celdas, big-endian)
+
+nodo                  compatible         reg(s)   I2C addr   irq-gpio(TLMM,flags)  reset-gpio(TLMM,flags)  pinctrl default/sleep        estado
+fs19xx_smartpa@34     foursemi,fs16xx    0x34     0x34       47  (0x2f, 0x2008)     30  (0x1e, 0x0)         0x617 / 0x618                ok
+fs19xx_smartpa@35     foursemi,fs16xx    0x35     0x35       69  (0x45, 0x2008)     149 (0x95, 0x0)         0x619 / 0x61a                ok
+fs19xx_smartpa@36     foursemi,fs16xx    0x36     0x36       31  (0x1f, 0x2008)     124 (0x7c, 0x0)         0x61b / 0x61c                ok
+fs19xx_smartpa@37     foursemi,fs16xx    0x37     0x37       129 (0x81, 0x2008)     123 (0x7b, 0x0)         0x61d / 0x61e                ok
+
+# pinctrl-0/1 -> estados (nombres en /soc/pinctrl@f000000/):
+#   @34: fs19xx_irq_active_bottom_left  / fs19xx_irq_sleep_bottom_left   (INFERIDO por orden; phandles 0x617/0x618)
+#   @35: ..._bottom_right ... (0x619/0x61a)   @36: ..._top_left ... (0x61b/0x61c)   @37: ..._top_right ... (0x61d/0x61e)
+#   Correlación exacta phandle->nombre: NO VERIFICADA (requiere resolver phandles de cada estado).
+# Props opcionales del driver ("fsm,re25-dft", "spksw-gpio", "fsm,rst-gpio") AUSENTES en DT -> defaults.
+# Firmware: /odm/firmware/fs19xx.fsm, 4828 B (copia en artifacts/audio/fs19xx.fsm).

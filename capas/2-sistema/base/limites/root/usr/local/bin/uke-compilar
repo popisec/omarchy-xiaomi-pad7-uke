@@ -1,0 +1,58 @@
+#!/bin/bash
+# uke-compilar — ejecuta una compilacion con tope de memoria/CPU para que no se lleve el escritorio (1-nov-2026).
+#   uke-compilar [opciones] [--] ORDEN [ARGS...]      p. ej.  uke-compilar -- cargo build --release
+#   uke-compilar --probar                              autoprueba (no compila nada, ver README)
+# Como root: scope del sistema.  Como uid 1001 (usuario-uke / omarchy): scope del usuario (necesita /run/user/1001/bus).
+# Motivo (docs/informes/bateria-energia/registro-semana-20261028/ANALISIS-VIVO-20261101.md §3): el unico OOM (28-oct 00:13) y el 69 %
+# de las escrituras a disco fueron compilaciones en la tablet (rustc hasta 3 GB, ~10 cc1plus de ~400 MB). La regla 6 sigue mandando:
+# lo grande se compila en el PC; esto es la red para lo que se compile aqui igualmente.
+set -u
+# Numeros (ajustables por entorno o por opcion). Escritorio: 2,5-4,5 GB de 7443 MiB; earlyoom actua con <12 % (~890 MB) disponibles.
+# 7443 - 4500 (pico del escritorio) - 890 (umbral earlyoom) = ~2,0 GB: por eso MemoryHigh=2200M (frena y recupera por swap) y
+# MemoryMax=2800M (techo duro: el kernel mata DENTRO del scope). MemorySwapMax acota lo que la compilacion puede echar al zram.
+MEM_HIGH=${UKE_COMPILAR_MEM_HIGH:-2200M}
+MEM_MAX=${UKE_COMPILAR_MEM_MAX:-2800M}
+SWAP_MAX=${UKE_COMPILAR_SWAP_MAX:-1G}
+CPU=${UKE_COMPILAR_CPU:-400%}          # 4 de 8 nucleos (igual que user-0.slice)
+JOBS=${UKE_COMPILAR_JOBS:-2}
+SLICE=ukecompilar.slice                # si existe el .slice de la pieza 4 suma un tope comun; si no, systemd lo crea sin limites
+DRY=0; PROBAR=0
+uso() { sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'; echo "opciones: -n|--dry-run  -j N|--jobs N  --mem-high X  --mem-max X  --swap-max X  --cpu X%  --probar  -h"; }
+while [ $# -gt 0 ]; do case "$1" in
+	-n|--dry-run) DRY=1 ;; -j|--jobs) JOBS=$2; shift ;; --mem-high) MEM_HIGH=$2; shift ;; --mem-max) MEM_MAX=$2; shift ;;
+	--swap-max) SWAP_MAX=$2; shift ;; --cpu) CPU=$2; shift ;; --probar) PROBAR=1 ;; -h|--help) uso; exit 0 ;;
+	--) shift; break ;; -*) echo "uke-compilar: opcion desconocida $1" >&2; exit 2 ;; *) break ;; esac; shift; done
+case "$JOBS" in ''|*[!0-9]*|0) echo "uke-compilar: --jobs debe ser un entero > 0" >&2; exit 2 ;; esac
+command -v systemd-run >/dev/null || { echo "uke-compilar: falta systemd-run" >&2; exit 3; }
+
+# Orden a ejecutar. --probar: vuelca lo que ve el proceso dentro del scope (cgroup, limites reales, variables, oom_score_adj).
+if [ "$PROBAR" = 1 ]; then
+	set -- bash -c 'cg=/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup); echo "cgroup:   $cg"
+		for f in memory.high memory.max memory.swap.max cpu.max cpu.weight; do printf "%-16s %s\n" "$f" "$(cat "$cg/$f" 2>&1)"; done
+		echo "oom_score_adj: $(cat /proc/self/oom_score_adj)"; echo "uid: $(id -u)  nice: $(nice)"
+		echo "CARGO_BUILD_JOBS=$CARGO_BUILD_JOBS MAKEFLAGS=$MAKEFLAGS CMAKE_BUILD_PARALLEL_LEVEL=$CMAKE_BUILD_PARALLEL_LEVEL"'
+fi
+[ $# -gt 0 ] || { uso >&2; exit 2; }
+
+# Paralelismo: lo que respetan cargo, make y cmake. ninja y makepkg: pasar -j2 a mano (ver README).
+export CARGO_BUILD_JOBS=$JOBS MAKEFLAGS="-j$JOBS" CMAKE_BUILD_PARALLEL_LEVEL=$JOBS
+
+prop=(-p "MemoryHigh=$MEM_HIGH" -p "MemoryMax=$MEM_MAX" -p "MemorySwapMax=$SWAP_MAX" -p "CPUQuota=$CPU" -p CPUWeight=20)
+if [ "$(id -u)" = 0 ]; then
+	modo=(); prop+=(-p IOWeight=20)               # IOWeight solo se delega en el manager del sistema
+	desc=sistema
+else
+	# El scope de usuario necesita el bus del manager de usuario; desde ssh/setpriv no hay XDG_RUNTIME_DIR.
+	export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+	export DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}
+	[ -S "$XDG_RUNTIME_DIR/bus" ] || { echo "uke-compilar: no hay $XDG_RUNTIME_DIR/bus (¿sesion de usuario sin iniciar? loginctl user-status). No compilo sin limites." >&2; exit 3; }
+	modo=(--user); desc=usuario
+fi
+# oom_score_adj=500 (un proceso puede subirselo a si mismo): el kernel y earlyoom matan la compilacion antes que el escritorio.
+# nice 15 e ionice clase 2/7: el escritorio manda; (UFS usa mq-deadline: ionice solo suaviza).
+cmd=(systemd-run "${modo[@]}" --scope --quiet --collect --slice="$SLICE" --description="uke-compilar: ${1##*/}" "${prop[@]}"
+	bash -c 'echo 500 > /proc/self/oom_score_adj 2>/dev/null; exec nice -n 15 ionice -c2 -n7 "$@"' uke-compilar "$@")
+if [ "$DRY" = 1 ]; then
+	echo "# scope de $desc, jobs=$JOBS, MemoryHigh=$MEM_HIGH MemoryMax=$MEM_MAX MemorySwapMax=$SWAP_MAX CPUQuota=$CPU"; printf '%q ' "${cmd[@]}"; echo; exit 0
+fi
+exec "${cmd[@]}"

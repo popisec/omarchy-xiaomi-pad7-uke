@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# uke-juego — modo juego de la uke: lo que se puede cambiar EN CALIENTE, y su vuelta atrás exacta.
+#
+#   uke-juego on [--sin-scanout]   aplica y guarda el estado previo en /run/uke-juego.estado
+#   uke-juego off                  revierte lo guardado (idempotente)
+#   uke-juego estado               qué hay puesto ahora
+#
+# Qué toca (nada de reiniciar, nada de flashear; todo vuelve con `off` o con un reinicio):
+#   1. GPU (Adreno 735, devfreq 3d00000): sube el SUELO de frecuencia min_freq 255 -> 633 MHz.
+#      Se usa min_freq y NO el gobernador `performance` porque este devfreq no lo tiene (escribirlo da
+#      EINVAL) y `userspace` dejaría el reloj clavado en 255 MHz porque target_freq es de solo lectura
+#      (comprobado 10-nov-2026). Con simple_ondemand + min_freq alto el reloj no baja y sigue pudiendo
+#      subir a 950.
+#   2. Hyprland (0.56, parser Lua): render:direct_scanout 0 -> 2 (auto). Con un juego en pantalla
+#      completa el buffer se entrega al KMS sin pasar por el compositor: se ahorra una copia de
+#      3200x2136 por fotograma. OJO: en esta versión `hyprctl keyword` NO funciona con el parser Lua
+#      («keyword can't work with non-legacy parsers. Use eval.»); los cambios van por `hyprctl eval`.
+#      Si un juego se ve negro/gris: `uke-juego off`, o `hyprctl eval 'hl.config({render={direct_scanout=0}})'`.
+#   3. Prioridad: steamwebhelper y quickshell bajan a nice +10 (medidos: ~0,5 y ~0,15 de un núcleo en
+#      reposo, y 1,2 GiB de RSS entre los dos) y steamwebhelper pasa a IO clase idle, para que la
+#      compilación de shaders y la UI no le quiten el núcleo grande (cpu7, 2,8 GHz) al juego.
+#   4. Deja marca en el journal y en /var/log/uke-perf/marcas.log, para casar con uke-juego-sonda.
+#
+# Quitar todo: rm /usr/local/bin/uke-juego  (no instala servicios ni toca ficheros de configuración).
+set -u
+ESTADO=/run/uke-juego.estado
+GPU=/sys/class/devfreq/3d00000.qcom,kgsl-3d0
+GPU_MIN_JUEGO=633000000     # suelo de GPU en juego (el gobernador puede subir a 950)
+GPU_POLL_JUEGO=20           # ms de muestreo de simple_ondemand (defecto 50): rampa mas rapida
+UFS=/sys/class/devfreq/1d84000.ufshc
+UFS_MIN_JUEGO=403000000     # UFS al maximo mientras dura el juego: menos espera en cargas de assets
+MARCA_LOG=/var/log/uke-perf/marcas.log
+NOMBRES_NICE="steamwebhelper quickshell"
+
+hypr() {  # hypr <args de hyprctl>
+  local sig; sig=$(ls /run/user/1001/hypr 2>/dev/null | head -1)
+  [ -n "$sig" ] || { echo "uke-juego: no encuentro la instancia de Hyprland" >&2; return 1; }
+  setpriv --reuid=1001 --regid=1001 --init-groups env HOME=/home/omarchy \
+      XDG_RUNTIME_DIR=/run/user/1001 HYPRLAND_INSTANCE_SIGNATURE="$sig" \
+      hyprctl "$@" 2>/dev/null
+}
+hypr_scanout() { hypr getoption render:direct_scanout | sed -n 's/^int: //p'; }
+
+log_marca() {
+  mkdir -p "$(dirname "$MARCA_LOG")" 2>/dev/null
+  printf '%s,%s,%s\n' "$(date +%s)" "$(date +%H:%M:%S)" "$*" >> "$MARCA_LOG" 2>/dev/null
+  logger -t uke-juego -- "$*" 2>/dev/null
+}
+
+nices_de() {  # nices_de <nombre> -> "pid:nice ..."
+  local p n out=""
+  for p in $(pgrep -x "$1" 2>/dev/null); do
+    n=$(awk '{print $19}' "/proc/$p/stat" 2>/dev/null) || continue
+    out="$out $p:$n"
+  done
+  echo "${out# }"
+}
+
+aplicar_nice() {  # aplicar_nice <delta>
+  local delta=$1 nom p n
+  for nom in $NOMBRES_NICE; do
+    for p in $(pgrep -x "$nom" 2>/dev/null); do
+      n=$(awk '{print $19}' "/proc/$p/stat" 2>/dev/null) || continue
+      [ "$n" = "$((n + delta))" ] && continue
+      renice -n "$((n + delta))" -p "$p" >/dev/null 2>&1 || true
+    done
+  done
+}
+
+cmd_on() {
+  local sin_scanout=0
+  [ "${1:-}" = "--sin-scanout" ] && sin_scanout=1
+  if [ -f "$ESTADO" ]; then echo "uke-juego: ya está en modo juego; usa 'uke-juego off'"; exit 0; fi
+  : > "$ESTADO"
+  # 1. GPU: suelo de frecuencia
+  if [ -w "$GPU/min_freq" ]; then
+    echo "gpu_min_antes=$(cat "$GPU/min_freq")" >> "$ESTADO"
+    echo "$GPU_MIN_JUEGO" > "$GPU/min_freq" 2>/dev/null \
+      && echo "GPU: min_freq $(($(cat "$GPU/min_freq")/1000000)) MHz (gobernador $(cat "$GPU/governor"))" \
+      || echo "GPU: no se pudo subir min_freq"
+  else
+    echo "GPU: min_freq no escribible; sin cambios"
+  fi
+  # 1b. kgsl: muestreo mas fino y suelo de UFS (carga de assets mientras se juega)
+  if [ -w "$GPU/polling_interval" ]; then
+    echo "gpu_poll_antes=$(cat "$GPU/polling_interval")" >> "$ESTADO"
+    echo "$GPU_POLL_JUEGO" > "$GPU/polling_interval" 2>/dev/null \
+      && echo "GPU: polling_interval $(cat "$GPU/polling_interval") ms"
+  fi
+  if [ -w "$UFS/min_freq" ]; then
+    echo "ufs_min_antes=$(cat "$UFS/min_freq")" >> "$ESTADO"
+    echo "$UFS_MIN_JUEGO" > "$UFS/min_freq" 2>/dev/null \
+      && echo "UFS: min_freq $(($(cat "$UFS/min_freq")/1000000)) MHz"
+  fi
+  # 2. direct scanout
+  local sc; sc=$(hypr_scanout)
+  echo "scanout_antes=$sc" >> "$ESTADO"
+  if [ "$sin_scanout" = 0 ]; then
+    if hypr eval 'hl.config({render={direct_scanout=2}})' >/dev/null; then
+      echo "Hyprland: direct_scanout $(hypr_scanout)"
+    else
+      echo "Hyprland: no se pudo poner direct_scanout (sigo)"
+    fi
+  fi
+  # 3. prioridades
+  aplicar_nice 10
+  for p in $(pgrep -x steamwebhelper 2>/dev/null); do ionice -c 3 -p "$p" >/dev/null 2>&1 || true; done
+  echo "nice: steamwebhelper=[$(nices_de steamwebhelper)] quickshell=[$(nices_de quickshell)]"
+  log_marca "modo juego ON (gpu_min=${GPU_MIN_JUEGO%000000}00MHz, scanout=$([ "$sin_scanout" = 1 ] && echo no || echo auto), nice+10)"
+  echo "uke-juego: ON (revertir: uke-juego off)"
+}
+
+cmd_off() {
+  if [ ! -f "$ESTADO" ]; then echo "uke-juego: no estaba en modo juego"; exit 0; fi
+  local gov min sc
+  gov=$(sed -n 's/^gpu_governor_antes=//p' "$ESTADO")
+  min=$(sed -n 's/^gpu_min_antes=//p' "$ESTADO")
+  sc=$(sed -n 's/^scanout_antes=//p' "$ESTADO")
+  [ -n "$gov" ] && echo "$gov" > "$GPU/governor" 2>/dev/null && echo "GPU: gobernador $gov"
+  if [ -n "$min" ]; then
+    echo "$min" > "$GPU/min_freq" 2>/dev/null && echo "GPU: min_freq $(($(cat "$GPU/min_freq")/1000000)) MHz"
+  fi
+  local poll ufs
+  poll=$(sed -n 's/^gpu_poll_antes=//p' "$ESTADO")
+  ufs=$(sed -n 's/^ufs_min_antes=//p' "$ESTADO")
+  [ -n "$poll" ] && echo "$poll" > "$GPU/polling_interval" 2>/dev/null && echo "GPU: polling_interval $poll ms"
+  [ -n "$ufs" ] && echo "$ufs" > "$UFS/min_freq" 2>/dev/null && echo "UFS: min_freq $(($(cat "$UFS/min_freq")/1000000)) MHz"
+  if [ -n "$sc" ]; then
+    hypr eval "hl.config({render={direct_scanout=$sc}})" >/dev/null \
+      && echo "Hyprland: direct_scanout $(hypr_scanout)"
+  fi
+  aplicar_nice -10
+  for p in $(pgrep -x steamwebhelper 2>/dev/null); do ionice -c 2 -p "$p" >/dev/null 2>&1 || true; done
+  log_marca "modo juego OFF (gpu=$gov/$min, scanout=$sc, nice-10)"
+  rm -f "$ESTADO"
+  echo "uke-juego: OFF"
+}
+
+cmd_estado() {
+  echo "GPU: gobernador=$(cat "$GPU/governor" 2>/dev/null) min=$(($(cat "$GPU/min_freq" 2>/dev/null || echo 0)/1000000)) MHz cur=$(($(cat "$GPU/cur_freq" 2>/dev/null || echo 0)/1000000)) MHz poll=$(cat "$GPU/polling_interval" 2>/dev/null) ms"
+  echo "UFS: min=$(($(cat "$UFS/min_freq" 2>/dev/null || echo 0)/1000000)) MHz cur=$(($(cat "$UFS/cur_freq" 2>/dev/null || echo 0)/1000000)) MHz"
+  echo "Hyprland: direct_scanout=$(hypr_scanout)"
+  echo "nice steamwebhelper: [$(nices_de steamwebhelper)]"
+  echo "nice quickshell:     [$(nices_de quickshell)]"
+  [ -f "$ESTADO" ] && echo "modo juego: ACTIVO ($ESTADO)" || echo "modo juego: inactivo"
+  echo "sondas en /var/log/uke-perf: $(ls /var/log/uke-perf/juego-*.csv 2>/dev/null | wc -l) fichero(s)"
+}
+
+case "${1:-estado}" in
+  on)   shift; cmd_on "${1:-}" ;;
+  off)  cmd_off ;;
+  estado|status) cmd_estado ;;
+  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

@@ -1,0 +1,40 @@
+/* dts-fs19xx-add2.dtsi — BORRADOR (NUEVO, no modifica dts-fs19xx-draft.dtsi).
+ * Completa el borrador de fase 1 con: interrupts bien cableadas (ADD1: el DT
+ * Android trae `irq-gpio` pero el vendor pide `interrupts`, IRQ inoperativa),
+ * escena->esquina verificada por blob (ADD2 §1.4) y escena 15 (handset).
+ *
+ * Fuentes: dt-fs19xx-props.txt (TLMM pinctrl@f000000), fsm-blob-decoded.txt,
+ * odm-mixer_paths_overlay_static.xml (paths speaker-tl/tr/bl/br).
+ * TODO: pinctrl states por amp (phandles 0x617..0x61e en Android; renombrar).
+ */
+&i2c4 {
+	/* esquina: 0x34=TL 0x35=TR 0x36=BL 0x37=BR (INFERIDO fuerte, ADD2 §1.4) */
+	fs19xx@34 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x34>;
+		reset-gpios = <&tlmm 30 0>;		/* HECHO (Android) */
+		interrupts = <&tlmm 47 0x2008>;	/* NUEVO: irq-gpio 47 promovida */
+		/* escena 7 (speaker-tl) + 8 solo en este amp; 15 en todos */
+	};
+	fs19xx@35 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x35>;
+		reset-gpios = <&tlmm 149 0>;
+		interrupts = <&tlmm 69 0x2008>;
+		/* escena 9 (speaker-tr) + 10 */
+	};
+	fs19xx@36 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x36>;
+		reset-gpios = <&tlmm 124 0>;
+		interrupts = <&tlmm 31 0x2008>;
+		/* escena 11 (speaker-bl) + 12 */
+	};
+	fs19xx@37 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x37>;
+		reset-gpios = <&tlmm 123 0>;
+		interrupts = <&tlmm 129 0x2008>;
+		/* escena 13 (speaker-br) + 14 */
+	};
+};

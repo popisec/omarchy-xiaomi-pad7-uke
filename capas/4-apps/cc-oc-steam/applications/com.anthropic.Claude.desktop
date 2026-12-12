@@ -1,0 +1,24 @@
+[Desktop Entry]
+Name=Claude
+Comment=Claude Desktop oficial (Chat, Cowork y Claude Code), arm64
+GenericName=AI Assistant
+Keywords=AI;Chat;Assistant;Claude;Code;LLM;
+# uke: tapa a /usr/share/applications/com.anthropic.Claude.desktop con los flags que el PC pone en
+# claude-desktop-flags.conf (Hyprland no es un DE que Chromium reconozca → sin esto, clave en texto plano).
+Exec=claude-desktop --ozone-platform=wayland --password-store=gnome-libsecret --enable-features=TouchDragAndDrop %U
+Icon=claude-desktop
+Type=Application
+StartupNotify=true
+StartupWMClass=com.anthropic.Claude
+SingleMainWindow=true
+Categories=Utility;Development;
+MimeType=x-scheme-handler/claude;application/vnd.anthropic.mcpb;application/vnd.anthropic.skill;
+Actions=NewChat;NewCode;
+
+[Desktop Action NewChat]
+Name=Nuevo chat
+Exec=claude-desktop --ozone-platform=wayland --password-store=gnome-libsecret --enable-features=TouchDragAndDrop "claude://claude.ai/new?surface=chat&source=desktop_action"
+
+[Desktop Action NewCode]
+Name=Nueva sesión de Claude Code
+Exec=claude-desktop --ozone-platform=wayland --password-store=gnome-libsecret --enable-features=TouchDragAndDrop "claude://code/new?source=desktop_action"

@@ -1,0 +1,98 @@
+--- a/dist/quickshell/popouts/PopoutManager.qml
++++ b/dist/quickshell/popouts/PopoutManager.qml
+@@ -2,12 +2,39 @@
+ import Quickshell
+ import "../"
+ 
++// Contenedor de los popouts de serpantinum.
++//
++// OJO: `Bar.qml` (la entrada real del plugin usuario.serpbar) ya instancia
++// TrayBase, SideMusicPopout y DesktopMenu, así que aquí SOLO se ponen los que
++// faltaban. Se engancha desde TrayBase.qml (ver el comentario al final de ese
++// fichero), porque Bar.qml no puede tocarse desde esta capa.
+ Item {
+     id: root
+ 
+-    Osd {}
+-    TrayBase {}
+-    SideMusicPopout {}
+-    DesktopMenu {}
++    // El OSD de serpbar NO se instancia a propósito: Omarchy ya trae el suyo
++    // (plugin omarchy.osd, namespace "omarchy-osd") y saldrían dos OSD a la vez
++    // cada vez que se toca el volumen o el brillo. Lo pone Omarchy.
++    // Osd {}
++
+     DockAppMenu {}
++
++    // Lanzador de serpbar: el botón "Open Launcher" de la guía
++    // (guide/LauncherTab.qml → LauncherController.toggle()) y el comando IPC
++    // "open launcher" apuntan a esta ventana. Sin instanciarla el botón de la
++    // guía y el IPC quedaban muertos. La tablet además tiene el lanzador táctil
++    // uke.launcher en la barra; son dos UIs distintas y no se abren a la vez.
++    Launcher {}
++
++    // El dock de serpbar: en esta versión de Omarchy NO hay dock (el plugin
++    // omarchy.background es solo el fondo; `shell.json.dock` no lo lee nadie),
++    // así que este es el único dock disponible. Respeta la sección `dock` de
++    // settings.json: si `dock.enabled` es false no se carga nada.
++    Loader {
++        active: {
++            if (typeof Config === "undefined" || !Config.rawSettings) return true;
++            let d = Config.rawSettings.dock;
++            return d ? (d.enabled !== false) : true;
++        }
++        sourceComponent: Dock {}
++    }
+ }
+--- a/dist/quickshell/popouts/TrayBase.qml
++++ b/dist/quickshell/popouts/TrayBase.qml
+@@ -899,4 +899,14 @@
+             }
+         }
+     }
++
++    // ---------------------------------------------------------------------
++    // Puente de instanciación (capa C).
++    // Bar.qml (raíz del plugin, fuera de esta capa) instancia TrayBase,
++    // SideMusicPopout y DesktopMenu, pero ya NO instancia PopoutManager, así
++    // que el dock de serpbar y su menú de ventanas se enganchan desde aquí.
++    // PopoutManager solo contiene lo que falta (dock + DockAppMenu); no repite
++    // los que ya pone Bar.qml.
++    // ---------------------------------------------------------------------
++    PopoutManager {}
+ }
+--- a/dist/quickshell/dock/DockWindowApps.qml
++++ b/dist/quickshell/dock/DockWindowApps.qml
+@@ -272,6 +272,16 @@
+     onRunningInfoRevisionChanged: dockWindow._syncRunningApps()
+     onShowRunningAppsChanged: dockWindow._syncRunningApps()
+ 
++    // Red de seguridad: si la ventana se crea antes de que Config haya leído
++    // settings.json (arranque frío o recarga del shell), dockAppsModel se queda
++    // vacío y el dock no se mapea nunca. Un reintento tardío lo arregla.
++    Timer {
++        interval: 1500
++        running: true
++        repeat: false
++        onTriggered: dockWindow.loadApps()
++    }
++
+     function loadApps() {
+         let customApps = rawDockSettings.apps;
+         if (!customApps || !Array.isArray(customApps)) customApps = [];
+--- a/dist/quickshell/dock/DockWindowState.qml
++++ b/dist/quickshell/dock/DockWindowState.qml
+@@ -405,7 +405,12 @@
+         } catch (e) {}
+         return false;
+     }
+-    readonly property bool isFullscreenActive: isOsdFullscreen || isToplevelFullscreen || isHyprlandFullscreen
++    // El OSD de serpbar no se instancia en este plugin (el OSD lo pone Omarchy),
++    // así que aquí no puede haber ningún OSD a pantalla completa. Si se deja el
++    // término isOsdFullscreen, basta con que la barra marque
++    // OsdController.isFullscreen=true una vez (al abrir una app a pantalla
++    // completa) para que el dock se quede escondido para siempre.
++    readonly property bool isFullscreenActive: isToplevelFullscreen || isHyprlandFullscreen
+ 
+     readonly property bool isBarEffectivelyHidden: barAutohide || isFullscreenActive
+     readonly property bool sameSideAsBar: (dockPosition === barPosition) && !isBarEffectivelyHidden

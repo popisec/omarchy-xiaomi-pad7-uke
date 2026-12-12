@@ -1,0 +1,12 @@
+{
+ "id": "agua-dia",
+ "titulo": "Agua de día",
+ "c": "agua-dia-c.png",
+ "c2": null,
+ "tira": "agua-tira.png",
+ "cambio": "El agua pasa a tener cinco tonos lisos, de un hondo casi negro a pozas turquesa, con las orillas rotas en vetas horizontales en vez de cuadritos. En las pozas claras se ve una red fina de luz de sol y, de vez en cuando, una chispa blanca.",
+ "porque": "A era arenosa y con rayas; B, limpia pero plana. C tiene fondo (zonas hondas, oscuras y quietas) y tiene luz (pozas que brillan con la red del sol y chispas), así que se reconoce como agua de estanque al primer vistazo. Y como ya no hay cuadritos debajo, los peces y sus sombras se ven más nítidos.",
+ "riesgo": "Las pozas claras son más llamativas que antes: si un pez blanco pasa justo por encima de una, contrasta algo menos que sobre el agua honda. Las vetas horizontales pueden recordar a un degradado «a capas».",
+ "animacion": "Todo va despacio y a 4 pasos por segundo: las pozas derivan más o menos 1 píxel por segundo, los hilos de la red se mecen 1 píxel y cada chispa nace, crece a una crucecita y se apaga en menos de 2 segundos. De un paso al siguiente cambia el 3,6 % de los píxeles (en A el 8,1 % y en B el 7,6 %).",
+ "shader": "Tres reglas por píxel: una suma de ondas más un ruido ancho da la profundidad (5 tonos); un ruido estirado y fijo en pantalla rompe las orillas; la red son bordes de celdas (9 vecinas) y solo se calcula en el agua somera. Rayitas y chispas salen de una tabla de casillas con un número al azar por casilla: sin texturas."
+}

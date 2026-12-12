@@ -1,0 +1,194 @@
+#!/bin/bash
+# omamobile-tablet: interruptor reversible de la UX móvil Omamobile en la Xiaomi Pad.
+#
+#   omamobile-tablet status          qué está activo y quién es dueño de qué
+#   omamobile-tablet on  [--dry-run] activa (plugins, binarios, shell.json, Hyprland, gestos)
+#   omamobile-tablet off [--dry-run] deshace exactamente lo que hizo `on`
+#
+# Regla de no pisar (como omdroid-ui.sh): solo se cambian claves concretas, se
+# guarda lo que había en $STATE/prior.json, y al apagar solo se restaura una
+# clave si todavía tiene el valor que puso este script. Lo que hayas editado
+# a mano después se respeta.
+#
+# Fases (PLAN-MIGRACION.md): cada parte se activa solo si su fichero existe en
+# el paquete, así el interruptor sirve desde la fase 0.
+#   plugins/<id>/         -> ~/.config/omarchy/plugins/<id>   (marca .omamobile-port)
+#   bin/*                 -> ~/.local/bin/*                   (línea "# omamobile-port")
+#   hypr/omamobile.lua    -> ~/.config/hypr/omamobile.lua + bloque marcado en hyprland.lua
+#   gestures.disable      -> claves de ~/.config/uke-gestures.conf que se vacían
+#   bin/omamobile-share-picker -> screencopy:custom_picker_binary de ~/.config/hypr/xdph.conf
+#                            (el botón Grabar elige la pantalla sin diálogo; copia en $STATE/xdph.prior)
+set -euo pipefail
+
+PKG="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+CFG="$HOME/.config/omarchy"; SHELLJSON="$CFG/shell.json"; PLUG="$CFG/plugins"
+BIN="$HOME/.local/bin"; HYPR="$HOME/.config/hypr"; GEST="$HOME/.config/uke-gestures.conf"
+STATE="$HOME/.local/state/omamobile-tablet"; PRIOR="$STATE/prior.json"
+MARK_BEGIN='-- >>> omamobile-tablet >>>'; MARK_END='-- <<< omamobile-tablet <<<'
+
+# Lo que `on` quiere en shell.json.
+BAR_ID="omamobile.bar"; QS_ID="omamobile.quicksettings"; CLOCK="HH:mm"
+ENABLE_DISABLED=("omarchy.notifications")   # se quitan de disabledPlugins
+DISABLE=("omarchy.dock")                    # se añaden a disabledPlugins
+
+dry=0; cmd="${1:-status}"; shift || true
+for a in "$@"; do case $a in --dry-run) dry=1;; *) echo "opción desconocida: $a" >&2; exit 2;; esac; done
+run() { if [ $dry = 1 ]; then echo "[dry] $*"; else "$@"; fi; }
+log() { echo "omamobile-tablet: $*"; }
+
+plugin_ids() { for d in "$PKG"/plugins/*/; do [ -f "$d/manifest.json" ] && basename "$d"; done; }
+json_write() { # filtro jq [args...] -> shell.json, con escritura atómica
+  local f="$1"; shift
+  if [ $dry = 1 ]; then echo "[dry] jq $* '$f' shell.json"; return; fi
+  jq "$@" "$f" "$SHELLJSON" > "$SHELLJSON.omt.new" && mv "$SHELLJSON.omt.new" "$SHELLJSON"
+}
+
+status() {
+  echo "paquete: $PKG"
+  [ -f "$PRIOR" ] && echo "estado: ACTIVO (prior.json existe)" || echo "estado: apagado"
+  echo "barra: $(jq -r '.bar.id // "-"' "$SHELLJSON")"
+  echo "plugins omamobile en shell.json: $(jq -r '[.plugins[]?.id | select(startswith("omamobile."))] | join(", ")' "$SHELLJSON")"
+  echo "disabledPlugins: $(jq -c '.disabledPlugins // []' "$SHELLJSON")"
+  echo -n "plugins copiados (con marca): "; for d in "$PLUG"/omamobile.*; do [ -e "$d/.omamobile-port" ] && echo -n "$(basename "$d") "; done; echo
+  grep -qF -- "$MARK_BEGIN" "$HYPR/hyprland.lua" 2>/dev/null && echo "hyprland.lua: bloque omamobile presente" || echo "hyprland.lua: sin bloque"
+  [ -f "$STATE/gestures.prior" ] && echo "uke-gestures.conf: claves desactivadas por omamobile" || echo "uke-gestures.conf: sin tocar"
+}
+
+on() {
+  [ -f "$SHELLJSON" ] || { log "no existe $SHELLJSON"; exit 1; }
+  run mkdir -p "$STATE" "$PLUG" "$BIN"
+
+  # 1. Plugins: copia; nunca pisa un directorio que no sea nuestro.
+  for id in $(plugin_ids); do
+    if [ -e "$PLUG/$id" ] && [ ! -e "$PLUG/$id/.omamobile-port" ]; then log "$PLUG/$id no es nuestro: no lo toco"; exit 1; fi
+    run rm -rf "$PLUG/$id"; run cp -r "$PKG/plugins/$id" "$PLUG/$id"; run touch "$PLUG/$id/.omamobile-port"
+  done
+  # 2. Binarios.
+  for b in "$PKG"/bin/*; do
+    n="$BIN/$(basename "$b")"
+    if [ -e "$n" ] && ! grep -q '^# omamobile-port$' "$n" 2>/dev/null; then log "$n no es nuestro: no lo toco"; exit 1; fi
+    run install -m755 "$b" "$n"; [ $dry = 1 ] || printf '\n# omamobile-port\n' >> "$n"
+  done
+
+  # 3. shell.json: guardar lo previo una sola vez y aplicar claves.
+  if [ ! -f "$PRIOR" ]; then
+    ids_json="$(plugin_ids | jq -R . | jq -s .)"
+    prior="$(jq --argjson ids "$ids_json" --argjson en "$(printf '%s\n' "${ENABLE_DISABLED[@]}" | jq -R . | jq -s .)" \
+      --argjson dis "$(printf '%s\n' "${DISABLE[@]}" | jq -R . | jq -s .)" '{
+        bar_id: .bar.id, bar_quickSettings: .bar.quickSettings, bar_clockFormat: .bar.clockFormat,
+        added_plugins: [$ids[] as $i | select(([.plugins[]?.id] | index($i)) == null) | $i],
+        removed_disabled: [$en[] as $i | select(((.disabledPlugins // []) | index($i)) != null) | $i],
+        added_disabled: [$dis[] as $i | select(((.disabledPlugins // []) | index($i)) == null) | $i] }' "$SHELLJSON")"
+    if [ $dry = 1 ]; then echo "[dry] prior.json = $prior"; else echo "$prior" > "$PRIOR"; fi
+  fi
+  ids_json="$(plugin_ids | jq -R . | jq -s .)"
+  json_write '.bar.id = $bar | .bar.quickSettings = $qs | .bar.clockFormat = $clock
+    | .plugins = ((.plugins // []) + ($ids | map({id: .})) | unique_by(.id))
+    | .disabledPlugins = (((.disabledPlugins // []) - $en) + $dis | unique)' \
+    --arg bar "$BAR_ID" --arg qs "$QS_ID" --arg clock "$CLOCK" --argjson ids "$ids_json" \
+    --argjson en "$(printf '%s\n' "${ENABLE_DISABLED[@]}" | jq -R . | jq -s .)" \
+    --argjson dis "$(printf '%s\n' "${DISABLE[@]}" | jq -R . | jq -s .)"
+
+  # 4. Hyprland (fase 2): solo si el paquete trae hypr/omamobile.lua.
+  if [ -f "$PKG/hypr/omamobile.lua" ]; then
+    run install -m644 "$PKG/hypr/omamobile.lua" "$HYPR/omamobile.lua"
+    if ! grep -qF -- "$MARK_BEGIN" "$HYPR/hyprland.lua"; then
+      if [ $dry = 1 ]; then echo "[dry] añadir bloque al final de hyprland.lua"
+      else printf '%s\n-- Lo gestiona omamobile-tablet: no editar dentro del bloque.\nrequire("hypr.omamobile")\n%s\n' "$MARK_BEGIN" "$MARK_END" >> "$HYPR/hyprland.lua"; fi
+    fi
+  fi
+
+  # 4b. Servicios de usuario (systemd/*.service con la marca "# omamobile-tablet").
+  for u in "$PKG"/systemd/*.service "$PKG"/systemd/*.timer; do
+    [ -f "$u" ] || continue
+    run mkdir -p "$HOME/.config/systemd/user"
+    run install -m644 "$u" "$HOME/.config/systemd/user/$(basename "$u")"
+    run systemctl --user daemon-reload
+    # solo se activan las unidades con [Install] (el .service oneshot del tiempo lo dispara su .timer)
+    if grep -q '^\[Install\]' "$u"; then
+      run systemctl --user enable --now "$(basename "$u")"
+    fi
+  done
+
+  # 5. Gestos (fase 4): vacía las claves listadas en gestures.disable.
+  if [ -f "$PKG/gestures.disable" ] && [ -f "$GEST" ] && [ ! -f "$STATE/gestures.prior" ]; then
+    run cp "$GEST" "$STATE/gestures.prior"
+    while read -r key; do
+      [ -n "$key" ] && [ "${key#\#}" = "$key" ] || continue
+      run sed -i -E "s|^([[:space:]]*${key}[[:space:]]*=).*|\\1|" "$GEST"
+    done < "$PKG/gestures.disable"
+    run systemctl --user kill -s HUP uke-gestures.service || true
+  fi
+
+  # 6. Selector del portal (10-dic-2026): el botón Grabar graba por el portal (gpu-screen-recorder) y
+  # omamobile-share-picker contesta por él sin diálogo; el resto de peticiones van al selector de siempre.
+  XDPH="$HYPR/xdph.conf"; PICK="$BIN/omamobile-share-picker"
+  if [ -f "$PKG/bin/omamobile-share-picker" ] && [ ! -f "$STATE/xdph.prior" ] && [ ! -f "$STATE/xdph.prior.none" ]; then
+    if [ -f "$XDPH" ]; then run cp "$XDPH" "$STATE/xdph.prior"; else run touch "$STATE/xdph.prior.none"; fi
+    if [ $dry = 1 ]; then echo "[dry] xdph.conf: custom_picker_binary = $PICK"
+    elif grep -q 'custom_picker_binary' "$XDPH" 2>/dev/null; then
+      sed -i -E "s|^([[:space:]]*custom_picker_binary[[:space:]]*=).*|\\1 $PICK|" "$XDPH"
+    elif grep -q '^[[:space:]]*screencopy[[:space:]]*{' "$XDPH" 2>/dev/null; then
+      sed -i -E "0,/^[[:space:]]*screencopy[[:space:]]*\{/s||&\n    custom_picker_binary = $PICK|" "$XDPH"
+    else
+      printf 'screencopy {\n    allow_token_by_default = true\n    custom_picker_binary = %s\n}\n' "$PICK" >> "$XDPH"
+    fi
+    run systemctl --user try-restart xdg-desktop-portal-hyprland.service || true
+  fi
+
+  [ $dry = 1 ] || { omarchy-restart-shell >/dev/null 2>&1 || log "reinicia el shell: omarchy-restart-shell"; }
+  [ $dry = 1 ] || [ ! -f "$PKG/hypr/omamobile.lua" ] || hyprctl reload >/dev/null 2>&1 || true
+  log "activado"
+}
+
+off() {
+  [ -f "$PRIOR" ] || { log "no está activo (no hay $PRIOR)"; exit 0; }
+  # shell.json: solo restaura lo que sigue como lo dejó `on`.
+  json_write '
+    (if .bar.id == $bar then .bar.id = $p.bar_id else . end)
+    | (if .bar.quickSettings == $qs then (if $p.bar_quickSettings == null then del(.bar.quickSettings) else .bar.quickSettings = $p.bar_quickSettings end) else . end)
+    | (if .bar.clockFormat == $clock then (if $p.bar_clockFormat == null then del(.bar.clockFormat) else .bar.clockFormat = $p.bar_clockFormat end) else . end)
+    | .plugins = [(.plugins // [])[] | select(.id as $i | ($p.added_plugins | index($i)) == null)]
+    | .disabledPlugins = ((((.disabledPlugins // []) - $p.added_disabled) + $p.removed_disabled) | unique)' \
+    --arg bar "$BAR_ID" --arg qs "$QS_ID" --arg clock "$CLOCK" \
+    --argjson p "$(cat "$PRIOR")"
+  # Hyprland.
+  if grep -qF -- "$MARK_BEGIN" "$HYPR/hyprland.lua" 2>/dev/null; then
+    if [ $dry = 1 ]; then echo "[dry] quitar bloque de hyprland.lua"
+    else awk -v b="$MARK_BEGIN" -v e="$MARK_END" '$0==b{skip=1} !skip{print} $0==e{skip=0}' "$HYPR/hyprland.lua" > "$HYPR/hyprland.lua.omt.new" && mv "$HYPR/hyprland.lua.omt.new" "$HYPR/hyprland.lua"; fi
+  fi
+  [ -f "$HYPR/omamobile.lua" ] && run rm -f "$HYPR/omamobile.lua"
+  # Gestos.
+  if [ -f "$STATE/gestures.prior" ]; then
+    run cp "$STATE/gestures.prior" "$GEST"; run rm -f "$STATE/gestures.prior"
+    run systemctl --user kill -s HUP uke-gestures.service || true
+  fi
+  # Selector del portal: se restaura solo si xdph.conf sigue apuntando a omamobile-share-picker.
+  if [ -f "$STATE/xdph.prior" ] || [ -f "$STATE/xdph.prior.none" ]; then
+    if grep -q 'omamobile-share-picker' "$HYPR/xdph.conf" 2>/dev/null; then
+      if [ -f "$STATE/xdph.prior" ]; then run cp "$STATE/xdph.prior" "$HYPR/xdph.conf"; else run rm -f "$HYPR/xdph.conf"; fi
+      run systemctl --user try-restart xdg-desktop-portal-hyprland.service || true
+    fi
+    run rm -f "$STATE/xdph.prior" "$STATE/xdph.prior.none"
+  fi
+  # Servicios de usuario con marca.
+  for u in "$HOME"/.config/systemd/user/omamobile-*.timer "$HOME"/.config/systemd/user/omamobile-*.service; do
+    [ -f "$u" ] && head -1 "$u" | grep -q '^# omamobile-tablet$' || continue
+    run systemctl --user disable --now "$(basename "$u")" || true
+    run rm -f "$u"
+  done
+  run systemctl --user daemon-reload
+  # Plugins y binarios con marca.
+  for d in "$PLUG"/omamobile.*; do [ -e "$d/.omamobile-port" ] && run rm -rf "$d"; done
+  for n in "$BIN"/omamobile-*; do grep -q '^# omamobile-port$' "$n" 2>/dev/null && run rm -f "$n"; done
+  run rm -f "$PRIOR"
+  [ $dry = 1 ] || { omarchy-restart-shell >/dev/null 2>&1 || true; hyprctl reload >/dev/null 2>&1 || true; }
+  log "desactivado (home.json y ~/.config/omamobile se conservan)"
+}
+
+case "$cmd" in
+  status) status ;;
+  on) on ;;
+  off) off ;;
+  *) sed -n '2,8p' "$0"; exit 2 ;;
+esac

@@ -1,0 +1,41 @@
+# scripts-release-ouke8.diff — 23-oct-2026, SIN APLICAR. Aplicar en la tablet (patch -p1 -d / --dry-run primero) ANTES del flash v8b, y en el repo:
+#   audio/boot/root/usr/local/sbin/uke-audio-up.sh (sha d1feae70 == tablet), uke-audio-amps-up.sh (bdc51859 == tablet), camaras/persist/uke-camaras-up.sh (caa90995 == tablet).
+# Compatibles hacia atras: con ouke5 (v7/v8a) el comportamiento no cambia.
+--- a/usr/local/sbin/uke-audio-up.sh	2026-10-23 03:26:39.349903804 +0200
++++ b/usr/local/sbin/uke-audio-up.sh	2026-10-23 03:26:39.369244252 +0200
+@@ -49,7 +49,7 @@
+ 
+ cmd_up() {
+ 	[ "$(id -u)" = 0 ] || { echo "hace falta root" >&2; return 1; }
+-	case "$(uname -r)" in *senemos*ouke[45]*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5: no hago nada"; return 1 ;; esac
++	case "$(uname -r)" in *senemos*ouke[458]*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8: no hago nada"; return 1 ;; esac
+ 	local krel; krel=$(uname -r)
+ 	local f
+ 	for f in uke_audio_e2d snd-q6apm; do
+--- a/usr/local/sbin/uke-audio-amps-up.sh	2026-10-23 03:26:39.350056903 +0200
++++ b/usr/local/sbin/uke-audio-amps-up.sh	2026-10-23 03:26:39.370020819 +0200
+@@ -90,7 +90,7 @@
+ cmd_up() {
+ 	[ "$(id -u)" = 0 ] || { echo "hace falta root" >&2; return 1; }
+ 	[ -e "$ROOT/etc/uke/no-audio-amps" ] && { say "interruptor no-audio-amps: omito"; return 1; }
+-	case "$(uname -r)" in *senemos*ouke[45]*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5: no hago nada"; return 1 ;; esac
++	case "$(uname -r)" in *senemos*ouke[458]*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8: no hago nada"; return 1 ;; esac
+ 	local f
+ 	[ "${UKE_AUDIO_NEED_APM:-1}" = 0 ] || [ -e "$APM_OK" ] || { say "la etapa 1 no dejo el marcador de APM vivo ($APM_OK): no monto ASoC (colgaria); omito"; return 1; }
+ 	if [ "$CARD_MOD" = uke_audio_e9a ]; then
+--- a/usr/lib/uke-camaras/uke-camaras-up.sh	2026-10-23 03:26:39.350132302 +0200
++++ b/usr/lib/uke-camaras/uke-camaras-up.sh	2026-10-23 03:26:39.454419809 +0200
+@@ -6,7 +6,12 @@
+ U=${UKE_CAM_DIR:-/usr/lib/uke-camaras}
+ [ -e /etc/uke/no-camaras ] && { echo "uke-camaras: desactivado por /etc/uke/no-camaras"; exit 0; }
+ YA=; [ -e /run/uke-camaras.done ] && { YA=1; echo "uke-camaras: modulos ya cargados en este arranque: solo configuracion (sin insmod: nunca se reaplican overlays)"; }
+-[ "$(uname -r)" = "7.2.9-senemos.1.4054.3-ouke5" ] || { echo "uke-camaras: kernel distinto, no se carga"; exit 0; }
++# v8b (23-oct-2026): los .ko de la release ouke8 viven en $U/ouke8/ (los de ouke5 siguen en $U: el rollback a v7/v8a no toca nada)
++case "$(uname -r)" in
++	7.2.9-senemos.1.4054.3-ouke5) ;;
++	7.2.9-senemos.1.4054.3-ouke8) [ -n "${UKE_CAM_DIR:-}" ] || U=$U/ouke8; [ -d "$U" ] || { echo "uke-camaras: sin $U (modulos ouke8 sin instalar), no se carga"; exit 0; } ;;
++	*) echo "uke-camaras: kernel distinto, no se carga"; exit 0 ;;
++esac
+ NOF=; [ -e /etc/uke/no-camara-frontal ] && NOF=1
+ if [ -z "$YA" ]; then
+ touch /run/uke-camaras.done

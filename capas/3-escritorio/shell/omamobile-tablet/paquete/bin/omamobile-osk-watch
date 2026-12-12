@@ -1,0 +1,33 @@
+#!/bin/bash
+# omamobile-tablet, fase 3: "visible true|false" cada vez que cambia el teclado
+# flotante omarkyy.tablet (lo usan omamobile.launcher y el puente omamobile.keyboard).
+# El plugin no emite eventos, así que alguien tiene que consultar su estado cada 0,5 s.
+#
+# 6-dic (K6): había dos copias sondeando a la vez (una por plugin). Ahora solo sondea
+# la que coge el cerrojo; escribe el estado en $DIR/visible y las demás lo siguen con
+# inotifywait, sin IPC. Si la que sondea muere (recarga del shell), otra coge el
+# cerrojo en su siguiente vuelta y pasa a sondear. Si muere el shell que la lanzó, sale.
+DIR="${XDG_RUNTIME_DIR:-/tmp}/omamobile-osk"
+mkdir -p "$DIR"
+LOCK="$DIR/lock"; FILE="$DIR/visible"
+last=""
+P0=$PPID   # el quickshell que nos lanzó: si muere (reinicio del shell), salimos, no quedamos huérfanos
+alive() { kill -0 "$P0" 2>/dev/null || exit 0; }
+emit() { if [ "$1" != "$last" ]; then echo "visible $1" || exit 0; last=$1; fi; }
+
+poll() {
+  while alive; do
+    v=$(omarchy-shell omarkyy.tablet status 2>/dev/null 9>&- | jq -r 'if .keyboard == true then "true" else "false" end' 2>/dev/null)
+    [ -n "$v" ] || v=false
+    if [ "$v" != "$(cat "$FILE" 2>/dev/null)" ]; then echo "$v" > "$FILE.new" && mv -f "$FILE.new" "$FILE"; fi
+    emit "$v"
+    sleep 0.5 9>&-
+  done
+}
+
+exec 9>"$LOCK"
+while alive; do
+  flock -n 9 && poll
+  v=$(cat "$FILE" 2>/dev/null); emit "${v:-false}"
+  inotifywait -qq -t 5 -e moved_to,close_write "$DIR" 9>&- || true
+done

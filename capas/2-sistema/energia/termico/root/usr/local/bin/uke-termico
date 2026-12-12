@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""uke-termico — freno térmico provisional de la CPU (28-oct-2026).
+
+El DT de Xiaomi enlaza el enfriamiento de la CPU a `qcom,thermal-pause` (driver de Android que mainline no tiene): ninguna zona de
+CPU tiene cooling device y el kernel no limita la CPU a ninguna temperatura (el núcleo prime llegó a 100 °C el 28-oct a las 15:22,
+registro-semana-20261028/termico.md). Hasta el arreglo de verdad en el DT (cooling-maps a cpufreq, necesita flash), este demonio
+escribe cur_state de los cooling devices cpufreq-cpuN (un tope de frecuencia por QoS: se combina con el tope del perfil y gana el
+más bajo). Escalones con histéresis de 5 °C. Al salir deja todo a 0.
+"""
+import glob, os, signal, sys, time
+
+PERIODO = float(os.environ.get("UKE_TERMICO_PERIODO", "1"))
+HIST = 5.0
+# (prefijo de zona, cooling device, [(°C, estado)]): prime cpu7 0..15, gold cpu3 0..17, little cpu0 0..13
+GRUPOS = [("cpu-2-", "cpufreq-cpu7", [(85, 5), (92, 8), (97, 11), (104, 15)]),
+          ("cpu-1-", "cpufreq-cpu3", [(88, 5), (96, 10), (105, 17)]),
+          ("cpu-0-", "cpufreq-cpu0", [(92, 6), (100, 13)])]
+
+
+def zonas(prefijo):
+    out = []
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        try:
+            if open(z + "/type").read().strip().startswith(prefijo):
+                out.append(z + "/temp")
+        except OSError:
+            pass
+    return out
+
+
+def cdev(tipo):
+    for c in glob.glob("/sys/class/thermal/cooling_device*"):
+        if open(c + "/type").read().strip() == tipo:
+            return c + "/cur_state", int(open(c + "/max_state").read())
+    return None, 0
+
+
+def leer_max(ficheros):
+    t = -1000.0
+    for f in ficheros:
+        try:
+            t = max(t, int(open(f).read()) / 1000)
+        except (OSError, ValueError):
+            pass
+    return t
+
+
+def objetivo(t, escalones, actual):
+    """Estado más alto cuyo umbral alcanza t; para bajar de escalón hay que quedar HIST °C por debajo de su umbral."""
+    nuevo = 0
+    for umbral, estado in escalones:
+        if t >= umbral or (estado <= actual and t >= umbral - HIST):
+            nuevo = estado
+    return nuevo
+
+
+def main():
+    grupos = []
+    for pref, tipo, esc in GRUPOS:
+        f, mx = cdev(tipo)
+        z = zonas(pref)
+        if f and z:
+            grupos.append([pref, f, [(u, min(e, mx)) for u, e in esc], z, 0])
+    if not grupos:
+        sys.exit("uke-termico: no hay zonas o cooling devices de CPU")
+
+    def salir(*_):
+        for g in grupos:
+            try:
+                open(g[1], "w").write("0")
+            except OSError:
+                pass
+        sys.exit(0)
+    signal.signal(signal.SIGTERM, salir)
+    signal.signal(signal.SIGINT, salir)
+    for g in grupos:
+        open(g[1], "w").write("0")
+    print("uke-termico: " + ", ".join(f"{g[0]}* ({len(g[3])} zonas) -> {g[1].split('/')[-2]}" for g in grupos), flush=True)
+    while True:
+        for g in grupos:
+            t = leer_max(g[3])
+            e = objetivo(t, g[2], g[4])
+            if e != g[4]:
+                open(g[1], "w").write(str(e))
+                print(f"uke-termico: {g[0]}* {t:.1f} °C -> estado {e} (antes {g[4]})", flush=True)
+                g[4] = e
+        time.sleep(PERIODO)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,29 @@
+# Folio 0.8.4 con el parche táctil de la uke (tactil-menu.py), compilado en el PC para aarch64 (build.sh).
+# pkgrel 1.1: gana a 0.8.4-1 del repo [omarchy]; cualquier folio nuevo del repo lo sustituye (y vuelve el fallo: reaplicar).
+pkgname=folio
+pkgver=0.8.4
+pkgrel=1.1
+pkgdesc="Files: Omarchy's file manager (uke: menú contextual solo con clic derecho o pulsación larga del dedo)"
+arch=(aarch64)
+url="https://github.com/omacom/folio"
+license=(MIT)
+depends=(glib2 hicolor-icon-theme libarchive qt6-base qt6-declarative qt6-imageformats qt6-multimedia qt6-svg qt6-wayland xdg-utils zlib)
+optdepends=('qt6-webengine: PDF previews (Qt PDF)' 'ffmpegthumbnailer: video thumbnails' 'papers: PDF thumbnails')
+source=()
+
+prepare() {
+  rm -rf "$srcdir/folio"
+  git -C "$FOLIO_SRC" archive --prefix=folio/ "v$pkgver" | tar -x -C "$srcdir"
+  python3 "$UKE_FOLIO_DIR/tactil-menu.py" "$srcdir/folio"
+}
+
+build() {
+  cmake -S "$srcdir/folio" -B "$srcdir/build" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$CMAKE_TOOLCHAIN_FILE" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF
+  cmake --build "$srcdir/build"
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+  install -Dm644 "$srcdir/folio/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

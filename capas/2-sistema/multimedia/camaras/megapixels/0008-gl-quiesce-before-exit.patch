@@ -1,0 +1,148 @@
+Megapixels 1.8.3 para la uke — 0008: soltar GL en el hilo de proceso antes de que exit() arranque los destructores de Mesa.
+(1-nov-2026, PREPARADO, NO COMPILADO NI PROBADO EN LA TABLET. Se aplica sobre 1.8.3 + 0001..0007.)
+
+Arregla (hipotesis fuerte, ver README-0008.md): SIGSEGV del 29-oct 13:26:35 en glTexImage2D -> libgallium (process_image + 0x16cf4).
+  - shutdown() ahora llama siempre a mp_process_pipeline_quiesce(): en el hilo de proceso libera el desbayer, deja el contexto GL y
+    activa gl_shutdown; luego main() puede volver y exit() correr los destructores de Mesa sin un hilo dentro de GL.
+  - process_image / update_state / on_output_changed no tocan GL si init_gl fallo (gl_ready) o el cierre esta en curso (gl_shutdown).
+
+--- a/src/main.c
++++ b/src/main.c
+@@ -1310,6 +1310,10 @@
+ static void
+ shutdown(GApplication *app, gpointer data)
+ {
++        /* uke: aunque el resto de la limpieza solo se haga en DEBUG, el hilo de proceso debe soltar GL antes de que main() vuelva: exit()
++         * ejecuta los destructores de Mesa mientras ese hilo sigue en glTexImage2D/glFinish (SIGSEGV 29-oct-2026). */
++        mp_process_pipeline_quiesce();
++
+         // Only do cleanup in development, let the OS clean up otherwise
+ #ifdef DEBUG
+         mp_io_pipeline_stop();
+--- a/src/process_pipeline.c
++++ b/src/process_pipeline.c
+@@ -9,6 +9,7 @@
+ #include <assert.h>
+ #include <gtk/gtk.h>
+ #include <math.h>
++#include <stdatomic.h>
+ #include <tiffio.h>
+ 
+ #include "gl_util.h"
+@@ -343,6 +344,15 @@
+ 
+ static GdkGLContext *context;
+ 
++/* uke: la tuberia de proceso es el unico hilo que toca GL. Dos banderas atomicas (las escribe y lee ese hilo; son atomicas por si
++ * algun dia las lee otro):
++ *  - gl_ready: init_gl termino bien (si falla, context/gles2_debayer son NULL y process_image las desreferenciaba);
++ *  - gl_shutdown: mp_process_pipeline_quiesce ya soltó GL; ningun fotograma posterior debe tocar GL.
++ * Motivo (volcado 29-oct-2026 13:26, SIGSEGV en glTexImage2D -> libgallium): al cerrar la ventana, main() volvia y exit() corria los
++ * destructores de Mesa mientras este hilo seguia en process_image. */
++static _Atomic bool gl_ready = false;
++static _Atomic bool gl_shutdown = false;
++
+ // #define RENDERDOC
+ 
+ #ifdef RENDERDOC
+@@ -409,6 +419,47 @@
+                is_es ? "OpenGL ES" : "OpenGL",
+                major,
+                minor);
++
++        atomic_store(&gl_ready, true);
++}
++
++/* uke: se ejecuta EN el hilo de la tuberia: suelta todo lo de GL que ese hilo tiene (programa/FBO del desbayer, contexto actual) y deja
++ * gl_shutdown activo para que process_image no vuelva a tocar GL. */
++static void
++teardown_gl(MPPipeline *pipeline, const void *data)
++{
++        atomic_store(&gl_shutdown, true);
++
++        if (!atomic_load(&gl_ready)) {
++                return;
++        }
++
++        if (context != NULL) {
++                gdk_gl_context_make_current(context);
++        }
++
++        if (gles2_debayer != NULL) {
++                gles2_debayer_free(gles2_debayer);
++                gles2_debayer = NULL;
++        }
++
++        glFinish();
++        gdk_gl_context_clear_current();
++        g_clear_object(&context);
++        atomic_store(&gl_ready, false);
++}
++
++/* uke: llamar desde el hilo principal (señal «shutdown» de la aplicacion, antes de que main() vuelva y exit() arranque los destructores de
++ * Mesa). Bloquea hasta que teardown_gl acabo; el hilo de proceso se queda sin GL y sigue vivo hasta que lo pare mp_process_pipeline_stop(). */
++void
++mp_process_pipeline_quiesce()
++{
++        if (pipeline == NULL) {
++                return;
++        }
++
++        mp_pipeline_invoke(pipeline, teardown_gl, NULL, 0);
++        mp_pipeline_sync(pipeline);
+ }
+ 
+ void
+@@ -898,6 +949,18 @@
+ static void
+ process_image(MPPipeline *pipeline, const MPBuffer *buffer)
+ {
++        /* uke: sin GL (cierre en curso) no se procesa nada. No se devuelve el buffer al V4L2 a proposito: la tuberia de E/S puede estar ya
++         * parada y mp_io_pipeline_release_buffer() invocaria sobre una tuberia liberada. */
++        if (atomic_load(&gl_shutdown)) {
++                return;
++        }
++
++        /* uke: init_gl fallo (sin contexto GL / ES 2.0): no hay desbayer; se descarta el fotograma y se devuelve el buffer */
++        if (!atomic_load(&gl_ready)) {
++                mp_io_pipeline_release_buffer(buffer->index);
++                return;
++        }
++
+ #ifdef PROFILE_PROCESS
+         clock_t t1 = clock();
+ #endif
+@@ -1001,6 +1064,11 @@
+ static void
+ on_output_changed(bool format_changed)
+ {
++        /* uke: sin GL (init_gl fallo o cierre en curso) no hay texturas ni desbayer que reconfigurar */
++        if (!atomic_load(&gl_ready)) {
++                return;
++        }
++
+         output_buffer_width = mode.width / 2;
+         output_buffer_height = mode.height / 2;
+ 
+@@ -1058,6 +1126,10 @@
+ static void
+ update_state(MPPipeline *pipeline, const struct mp_process_pipeline_state *state)
+ {
++        if (atomic_load(&gl_shutdown)) {
++                return;
++        }
++
+         const bool output_changed = !mp_mode_is_equivalent(&mode, &state->mode) ||
+                                     preview_width != state->preview_width ||
+                                     preview_height != state->preview_height ||
+--- a/src/process_pipeline.h
++++ b/src/process_pipeline.h
+@@ -38,6 +38,8 @@
+ 
+ void mp_process_pipeline_start();
+ void mp_process_pipeline_stop();
++/* uke: suelta GL en su hilo y bloquea hasta acabar; llamar en el cierre de la aplicacion antes de volver de main() */
++void mp_process_pipeline_quiesce();
+ void mp_process_pipeline_sync();
+ 
+ void mp_process_pipeline_init_gl(GdkSurface *window);

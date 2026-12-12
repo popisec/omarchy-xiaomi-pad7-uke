@@ -1,0 +1,531 @@
+#!/usr/bin/python3
+# uke-registro — registro largo (una semana o mas) de todo lo medible en la tablet uke. 27-oct-2026.
+#   uke-registro iniciar [nombre]   empieza un experimento (servicio uke-registro + journald ampliado)
+#   uke-registro parar              lo cierra, comprime y deja <nombre>.tar listo para traer al PC
+#   uke-registro estado             experimento activo, tamano, muestras y coste del propio registrador
+#   uke-registro marca "texto"      anota un evento del dueno (p. ej. «desenchufo», «juego 1 h»)
+#   uke-registro daemon             lo que ejecuta el servicio (no a mano)
+# Ficheros en /var/log/uke-registro/<nombre>/ (JSON por linea, fsync en cada escritura: sobrevive a cuelgues):
+#   rapido-AAAA-MM-DD.jsonl  cada 30 s: bateria, cargador, CPU por nucleo y frecuencia, GPU, 37 zonas termicas,
+#                            enfriamiento (throttling), pantalla (DPMS y brillo), perfil, memoria, PSI, IRQ/s, red, disco
+#   lento-AAAA-MM-DD.jsonl   cada 300 s: procesos (CPU y RSS), GPU por proceso (fdinfo), residencias de cpufreq,
+#                            cpuidle y devfreq, qcom_stats (reposo del SoC), wakeup_sources, suspend_stats, IRQ top,
+#                            reguladores encendidos, Wi-Fi, contadores de warn/oops, unidades caidas, coste propio
+#   eventos.jsonl            arranque (con el final del arranque anterior: limpio o cuelgue), reanudaciones (tiempo
+#                            suspendido, IRQ que desperto), cargador, pantalla, perfil, warn/oops, marcas, inicio/fin
+#   journal-AAAA-MM-DD.jsonl journal exportado cada 10 min: prioridad <= warning de todo + kernel <= info
+#   arranque-<boot_id>.txt   ultimas 300 lineas del arranque anterior (contexto de cuelgues)
+# 28-oct (analisis de la semana, registro-semana-20261028/): rapido anade cpu.mhz_hw (cpuinfo_cur_freq = la frecuencia que da el
+# hardware; mhz es la que pide el governor) y pan.dpms_hypr (DPMS real de Hyprland; el de sysfs dice On siempre); lento anade
+# dcvsh (IRQ del limitador de frecuencia del SoC), proc_escrito_mb (escrituras a disco por proceso) e inhibidores.
+# 2-nov (para el SIGUIENTE experimento; analisis ANALISIS-VIVO-20261101.md): rapido anade usbin (solo con cargador: tension real de VBUS,
+# input_current_limit, current_max y usb_type crudo; current_now de ese nodo es una constante falsa y no se guarda); el journal exportado
+# conserva TODAS las lineas de earlyoom (sea cual sea su prioridad); el evento arranque anade anterior_ultima (ultima linea del journal del
+# arranque anterior, p. ej. «PM: suspend entry») y daemon_inicio la version. proc_escrito_mb ya existia desde el 28-oct.
+# Los dias anteriores se comprimen (.gz) cada hora. No despierta la tablet: duerme con el sistema.
+# No usa la red ni toca nada del sistema salvo /etc/systemd/journald.conf.d/uke-registro.conf mientras dura.
+import glob, gzip, json, os, re, shutil, socket, subprocess, sys, tarfile, time
+
+BASE = "/var/log/uke-registro"; ESTADO = "/var/lib/uke-registro/activo"
+JDROP = "/etc/systemd/journald.conf.d/uke-registro.conf"
+RAPIDO = int(os.environ.get("UKE_REG_RAPIDO", "30")); LENTO = int(os.environ.get("UKE_REG_LENTO", "300"))
+JOURNAL_CADA = 600
+VERSION = "2026-11-02"      # v1 = 27-oct (corriendo en semana-20261027); v2 = 2-nov: usbin, earlyoom, anterior_ultima, version
+# Sincronizacion del journal a disco. 1m (no el 5m por defecto de systemd) A PROPOSITO: tras un cuelgue/reset, arranque() lee del disco
+# la cola del arranque anterior y de ahi sale «donde murio» (los dos reinicios al entrar en suspension, 30-oct y 1-nov, se diagnosticaron
+# por la ultima linea «PM: suspend entry»); con 5m se perderian hasta 5 min de cola y la linea dejaria de ser fiable. El coste (journald
+# escribio ~261 MiB en 3 h) es el precio de ese diagnostico; si no hace falta, UKE_REG_JOURNAL_SYNC=5m al hacer «iniciar».
+JOURNAL_SYNC = os.environ.get("UKE_REG_JOURNAL_SYNC", "1m")
+BAT = "/sys/class/power_supply/qcom-battmgr-bat/"; USB = "/sys/class/power_supply/qcom-battmgr-usb/"
+GPU = "/sys/class/devfreq/3d00000.qcom,kgsl-3d0/"; QS = "/sys/kernel/debug/qcom_stats/"
+WS = "/sys/kernel/debug/wakeup_sources"; BL = "/sys/class/backlight/uke-backlight/"
+UID_OMARCHY = 1001
+
+
+def rd(p, d=None):
+    try:
+        with open(p) as f: return f.read().strip()
+    except OSError: return d
+
+
+def num(p, d=None):
+    v = rd(p)
+    try: return int(v)
+    except (TypeError, ValueError):
+        try: return float(v)
+        except (TypeError, ValueError): return d
+
+
+# ---------------------------------------------------------------- escritura
+class Salida:
+    def __init__(self, d): self.d = d; os.makedirs(d, exist_ok=True)
+
+    def escribe(self, tipo, obj, diario=True):
+        p = f"{self.d}/{tipo}-{time.strftime('%Y-%m-%d')}.jsonl" if diario else f"{self.d}/{tipo}.jsonl"
+        with open(p, "a") as f:
+            f.write(json.dumps(obj, separators=(",", ":"), ensure_ascii=False) + "\n"); f.flush(); os.fsync(f.fileno())
+
+    def evento(self, ev, **k):
+        k.update(ts=round(time.time(), 1), ev=ev); self.escribe("eventos", k, diario=False)
+
+    def comprime(self):
+        hoy = time.strftime("%Y-%m-%d")
+        for p in glob.glob(self.d + "/*-????-??-??.jsonl"):
+            if not p.endswith(hoy + ".jsonl"):
+                with open(p, "rb") as a, gzip.open(p + ".gz", "wb") as b: shutil.copyfileobj(a, b)
+                os.remove(p)
+
+
+# ---------------------------------------------------------------- lecturas rapidas
+def cpu_stat():
+    t, extra = {}, {}
+    for ln in open("/proc/stat"):
+        p = ln.split()
+        if p[0].startswith("cpu") and p[0] != "cpu":
+            a = list(map(int, p[1:])); t[int(p[0][3:])] = (sum(a), a[3] + a[4], a[5] + a[6])
+        elif p[0] in ("ctxt", "intr"): extra[p[0]] = int(p[1])
+    return t, extra
+
+
+def util(a, b):
+    out = {}
+    for c in b:
+        if c in a:
+            tot = b[c][0] - a[c][0]
+            out[c] = round(100 * (1 - (b[c][1] - a[c][1]) / tot), 1) if tot > 0 else 0.0
+    return out
+
+
+def bateria():
+    v, i = num(BAT + "voltage_now"), num(BAT + "current_now")
+    cc, cf = num(BAT + "charge_counter"), num(BAT + "charge_full")
+    r = {"pct": num(BAT + "capacity"), "pct_exact": round(cc / cf * 100, 2) if cc and cf else None,
+         "estado": rd(BAT + "status"), "charge_uah": cc, "v": round(v / 1e6, 3) if v else None,
+         "i_a": round(-i / 1e6, 3) if i is not None else None,      # + = descarga (mismo convenio que uke-bateria-lectura)
+         "temp_c": (num(BAT + "temp") or 0) / 10, "ocv": round((num(BAT + "voltage_ocv") or 0) / 1e6, 3),
+         "usb": num(USB + "online"), "usb_tipo": (re.search(r"\[(\w+)\]", rd(USB + "usb_type", "")) or [None, None])[1]}
+    if r["v"] and r["i_a"] is not None: r["w"] = round(r["v"] * r["i_a"], 3)
+    return r
+
+
+def usb_entrada():
+    """Lo que da el cargador (solo con cable): VBUS real, limite de corriente, corriente maxima y tipo crudo del firmware.
+    current_now de este nodo es una constante falsa: no se lee."""
+    if num(USB + "online") != 1: return None
+    v, lim, mx = num(USB + "voltage_now"), num(USB + "input_current_limit"), num(USB + "current_max")
+    return {"v": round(v / 1e6, 3) if v is not None else None, "lim_a": round(lim / 1e6, 3) if lim is not None else None,
+            "max_a": round(mx / 1e6, 3) if mx is not None else None, "tipo": rd(USB + "usb_type"), "vmax": (num(USB + "voltage_max") or 0) / 1e6 or None}
+
+
+def termicas():
+    t = {}
+    for z in glob.glob("/sys/class/thermal/thermal_zone*"):
+        v = num(z + "/temp")
+        if v is not None: t[rd(z + "/type", z)] = round(v / 1000, 1)
+    return t
+
+
+def enfriamiento():
+    return {rd(c + "/type", c): num(c + "/cur_state") for c in glob.glob("/sys/class/thermal/cooling_device*")}
+
+
+def mem():
+    m = {}
+    for ln in open("/proc/meminfo"):
+        k, v = ln.split(":"); m[k] = int(v.split()[0])
+    z = (rd("/sys/block/zram0/mm_stat", "") or "").split()
+    return {"disp_mb": m["MemAvailable"] // 1024, "libre_mb": m["MemFree"] // 1024, "swap_mb": (m["SwapTotal"] - m["SwapFree"]) // 1024,
+            "cache_mb": m["Cached"] // 1024, "zram_orig_mb": int(z[0]) >> 20 if z else None, "zram_comp_mb": int(z[1]) >> 20 if z else None}
+
+
+def psi():
+    out = {}
+    for k in ("cpu", "memory", "io"):
+        for ln in (rd(f"/proc/pressure/{k}", "") or "").splitlines():
+            p = ln.split(); out[f"{k}_{p[0]}10"] = float(p[1].split("=")[1]); out[f"{k}_{p[0]}_us"] = int(p[4].split("=")[1])
+    return out
+
+
+def red():
+    out = {}
+    for ln in open("/proc/net/dev"):
+        if ":" in ln:
+            n, v = ln.split(":", 1); n = n.strip(); v = v.split()
+            if n in ("wlan0", "tailscale0", "usb0"): out[n] = [int(v[0]), int(v[8])]
+    return out
+
+
+def disco():
+    v = (rd("/sys/block/sda/stat", "") or "").split()
+    return {"leidos_sect": int(v[2]), "escritos_sect": int(v[6]), "io_ms": int(v[9])} if len(v) > 9 else {}
+
+
+def pantalla():
+    b, mx = num(BL + "brightness"), num(BL + "max_brightness")
+    dp = None
+    for p in glob.glob("/sys/class/drm/card*-DSI-1/dpms"): dp = rd(p)
+    return {"dpms": dp, "dpms_hypr": dpms_hypr(), "brillo_pct": round(100 * b / mx, 1) if b is not None and mx else None, "brillo_raw": b}
+
+
+def dpms_hypr():
+    """DPMS de verdad, preguntado por el socket de Hyprland (sin lanzar procesos). None si no hay sesion."""
+    try:
+        sock = sorted(glob.glob(f"/run/user/{UID_OMARCHY}/hypr/*/.socket.sock"), key=os.path.getmtime)[-1]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as c:
+            c.settimeout(2); c.connect(sock); c.sendall(b"j/monitors"); r = b""
+            while (b := c.recv(65536)): r += b
+        ms = json.loads(r)
+        return "On" if any(m.get("dpmsStatus") for m in ms) else "Off"
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def contadores_kernel():
+    return {k: num(f"/sys/kernel/{k}") for k in ("warn_count", "oops_count", "rcu_stall_count")}
+
+
+# ---------------------------------------------------------------- lecturas lentas
+def procesos():
+    out, tick = {}, os.sysconf("SC_CLK_TCK")
+    for d in os.listdir("/proc"):
+        if d.isdigit():
+            try:
+                s = open(f"/proc/{d}/stat").read(); r = s.rfind(")"); f = s[r + 2:].split()
+                wb = 0
+                try:
+                    for ln in open(f"/proc/{d}/io"):
+                        if ln.startswith("write_bytes:"): wb = int(ln.split()[1]); break
+                except OSError: pass
+                out[int(d)] = (s[s.find("(") + 1:r], (int(f[11]) + int(f[12])) / tick, int(f[21]) * 4096 >> 20, wb)
+            except (OSError, IndexError, ValueError): pass
+    return out
+
+
+def gpu_fdinfo():
+    """ns de motor GPU acumulados por (pid, nombre, client-id) desde /proc/*/fdinfo (driver msm)."""
+    out = {}
+    for fd in glob.glob("/proc/[0-9]*/fdinfo/*"):
+        try:
+            t = open(fd).read()
+        except OSError: continue
+        if "drm-engine-gpu" not in t: continue
+        m = re.search(r"drm-client-id:\s*(\d+)", t); e = re.search(r"drm-engine-gpu:\s*(\d+)", t)
+        pid = fd.split("/")[2]
+        if m and e: out[(pid, m.group(1))] = (rd(f"/proc/{pid}/comm", "?"), int(e.group(1)))
+    return out
+
+
+def tabla_kv(p):
+    out = {}
+    for ln in (rd(p, "") or "").splitlines():
+        a = ln.split()
+        if len(a) == 2: out[a[0]] = int(a[1])
+    return out
+
+
+def residencias():
+    r = {"cpufreq": {}, "cpuidle": {}, "devfreq_gpu_ms": {}}
+    for pol in glob.glob("/sys/devices/system/cpu/cpufreq/policy*"):
+        r["cpufreq"][os.path.basename(pol)] = tabla_kv(pol + "/stats/time_in_state")
+    for cpu in glob.glob("/sys/devices/system/cpu/cpu[0-9]*"):
+        st = {}
+        for s in sorted(glob.glob(cpu + "/cpuidle/state*")):
+            st[rd(s + "/name", s)] = [num(s + "/usage"), num(s + "/time")]
+        r["cpuidle"][os.path.basename(cpu)] = st
+    for ln in (rd(GPU + "trans_stat", "") or "").splitlines():
+        a = ln.replace("*", " ").split()
+        if a and a[0].endswith(":") and a[0][:-1].isdigit(): r["devfreq_gpu_ms"][str(int(a[0][:-1]) // 1000000)] = int(a[-1])
+    return r
+
+
+def qcom_stats():
+    out = {}
+    for p in glob.glob(QS + "*"):
+        n = os.path.basename(p)
+        if n == "ddr_stats":
+            out[n] = [ln.strip() for ln in (rd(p, "") or "").splitlines()]
+            continue
+        t = rd(p, "") or ""
+        c, d = re.search(r"Count:\s*(\d+)", t), re.search(r"Accumulated Duration:\s*(\d+)", t)
+        if c and d: out[n] = [int(c.group(1)), int(d.group(1))]
+    return out
+
+
+def wakeups():
+    out = {}
+    for ln in (rd(WS, "") or "").splitlines()[1:]:
+        a = ln.split()
+        if len(a) >= 10 and (int(a[1]) or int(a[2])):
+            out[a[0]] = {"activo": int(a[1]), "eventos": int(a[2]), "wakeup": int(a[3]), "total_ms": int(a[6]), "max_ms": int(a[7])}
+    return out
+
+
+def suspend_stats():
+    out = {}
+    for p in glob.glob("/sys/power/suspend_stats/*"):
+        v = rd(p); out[os.path.basename(p)] = int(v) if v and v.lstrip("-").isdigit() else v
+    return out
+
+
+def irqs():
+    out = {}
+    for ln in open("/proc/interrupts"):
+        p = ln.split()
+        if not p or not p[0].endswith(":"): continue
+        n = 0; k = 1
+        while k < len(p) and p[k].isdigit(): n += int(p[k]); k += 1
+        out[p[0][:-1] + ":" + " ".join(p[k:])[:48]] = n
+    return out
+
+
+def reguladores():
+    return sorted(rd(r + "/name", r) for r in glob.glob("/sys/class/regulator/regulator.*") if rd(r + "/state") == "enabled")
+
+
+def wifi():
+    try:
+        t = subprocess.run(["iw", "dev", "wlan0", "link"], capture_output=True, text=True, timeout=5).stdout
+    except Exception: return None
+    g = lambda r: (re.search(r, t) or [None, None])[1]
+    return {"ssid": g(r"SSID: (.+)"), "senal_dbm": int(g(r"signal: (-?\d+)") or 0) or None, "freq": g(r"freq: ([\d.]+)"),
+            "rx_mbit": g(r"rx bitrate: ([\d.]+)"), "tx_mbit": g(r"tx bitrate: ([\d.]+)"), "conectado": "Connected" in t}
+
+
+def inhibidores():
+    """Quien bloquea el reposo ahora (logind ListInhibitors): [quien, que, por que, modo]."""
+    r = sh("busctl", "--json=short", "call", "org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "ListInhibitors")
+    try: return [[who, what, why[:60], mode] for what, who, why, mode, _uid, _pid in json.loads(r.stdout)["data"][0]]
+    except (ValueError, KeyError, IndexError): return None
+
+
+def unidades_caidas():
+    out = []
+    try:
+        out = subprocess.run(["systemctl", "--failed", "--no-legend", "--plain"], capture_output=True, text=True, timeout=10).stdout.split("\n")
+        out = [l.split()[0] for l in out if l.strip()]
+        env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{UID_OMARCHY}")
+        u = subprocess.run(["setpriv", f"--reuid={UID_OMARCHY}", f"--regid={UID_OMARCHY}", "--init-groups", "systemctl", "--user",
+                            "--failed", "--no-legend", "--plain"], capture_output=True, text=True, timeout=10, env=env).stdout
+        out += ["user:" + l.split()[0] for l in u.split("\n") if l.strip()]
+    except Exception: pass
+    return out
+
+
+def perfil():
+    return rd("/var/lib/uke-bateria/perfil")
+
+
+# ---------------------------------------------------------------- journal
+def journal_exporta(sal, cursor_p):
+    cur = rd(cursor_p)
+    cmd = ["journalctl", "-o", "json", "--no-pager"] + (["--after-cursor", cur] if cur else ["-n", "0", "--show-cursor"])
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    except Exception: return 0
+    n = 0; ultimo = None
+    for ln in p.stdout.splitlines():
+        if ln.startswith("-- cursor: "): ultimo = ln[11:]; continue
+        try: e = json.loads(ln)
+        except ValueError: continue
+        ultimo = e.get("__CURSOR", ultimo)
+        pri = int(e.get("PRIORITY", 6)); kern = e.get("_TRANSPORT") == "kernel"
+        eoom = e.get("SYSLOG_IDENTIFIER") == "earlyoom"          # sus lineas (arranque, avisos, muertes) salen a priority info/notice/warning
+        if pri > 4 and not (kern and pri <= 6) and not eoom: continue
+        msg = e.get("MESSAGE")
+        if isinstance(msg, list): msg = bytes(msg).decode("utf-8", "replace")
+        sal.escribe("journal", {"ts": int(e.get("__REALTIME_TIMESTAMP", 0)) / 1e6, "boot": e.get("_BOOT_ID", "")[:8], "pri": pri,
+                                "id": e.get("SYSLOG_IDENTIFIER") or e.get("_COMM"), "unit": e.get("_SYSTEMD_UNIT") or e.get("_SYSTEMD_USER_UNIT"),
+                                "uid": e.get("_UID"), "msg": (msg or "")[:600]})
+        n += 1
+    if ultimo:
+        with open(cursor_p, "w") as f: f.write(ultimo)
+    return n
+
+
+def arranque(sal):
+    """Datos del arranque actual y como acabo el anterior (limpio o cuelgue)."""
+    boot = rd("/proc/sys/kernel/random/boot_id", "").replace("-", "")
+    hecho = f"{sal.d}/.arranque-{boot}"
+    if os.path.exists(hecho): return
+    cmdline = rd("/proc/cmdline", "")
+    info = {"boot": boot[:8], "kernel": os.uname().release, "version": os.uname().version,
+            "pureason": (re.search(r"bootinfo.pureason=(\S+)", cmdline) or [None, None])[1],
+            "pdreason": (re.search(r"bootinfo.pdreason=(\S+)", cmdline) or [None, None])[1],
+            "slot": (re.search(r"slot_suffix=(\S+)", cmdline) or [None, None])[1], "version_registro": VERSION, "uptime_s": float(rd("/proc/uptime", "0 0").split()[0])}
+    try:
+        cola = subprocess.run(["journalctl", "-b", "-1", "-n", "300", "--no-pager", "-o", "short-iso-precise"],
+                              capture_output=True, text=True, timeout=60).stdout
+        prev = subprocess.run(["journalctl", "-b", "-1", "-n", "1", "-o", "json", "--no-pager"], capture_output=True, text=True, timeout=30).stdout
+        pj = json.loads(prev.splitlines()[-1]) if prev.strip() else {}
+        info["anterior_boot"] = pj.get("_BOOT_ID", "")[:8]
+        info["anterior_fin"] = int(pj.get("__REALTIME_TIMESTAMP", 0)) / 1e6 or None
+        limpio = any(s in cola for s in ("systemd-shutdown", "Reached target System Power Off", "Reached target System Reboot",
+                                         "Journal stopped", "Reached target Power-Off", "Reached target Reboot"))
+        info["anterior_limpio"] = limpio
+        ult = [l for l in cola.splitlines() if l.strip()]
+        info["anterior_ultima"] = ult[-1][:300] if ult else None      # dato nuevo: ultima linea del journal del arranque anterior
+        with open(f"{sal.d}/arranque-{info.get('anterior_boot') or 'previo'}.txt", "w") as f: f.write(cola)
+    except Exception as ex:
+        info["error_anterior"] = str(ex)[:200]
+    sal.evento("arranque", **info)
+    open(hecho, "w").close()
+
+
+# ---------------------------------------------------------------- bucle
+def daemon():
+    try: est = json.load(open(ESTADO))
+    except (OSError, ValueError): print("no hay experimento activo"); return 0
+    sal = Salida(f"{BASE}/{est['nombre']}")
+    arranque(sal)
+    sal.evento("daemon_inicio", pid=os.getpid(), rapido_s=RAPIDO, lento_s=LENTO, version=VERSION)
+    ct, extra = cpu_stat(); ir = irqs(); pr = procesos(); gp = gpu_fdinfo()
+    mono, boot = time.monotonic(), time.clock_gettime(time.CLOCK_BOOTTIME)
+    ult = {"estado": None, "dpms": None, "perfil": None, "kern": contadores_kernel(), "susp_ok": num("/sys/power/suspend_stats/success"),
+           "susp_fail": num("/sys/power/suspend_stats/fail")}
+    t_lento = t_journal = t_comp = time.monotonic(); lento_ct, lento_mono = cpu_stat()[0], mono
+    journal_exporta(sal, sal.d + "/.cursor")
+    while True:
+        time.sleep(RAPIDO)
+        m2, b2 = time.monotonic(), time.clock_gettime(time.CLOCK_BOOTTIME)
+        dt = m2 - mono; susp = max(0.0, (b2 - boot) - dt)
+        ct2, extra2 = cpu_stat(); u = util(ct, ct2)
+        bat = bateria(); pan = pantalla(); per = perfil(); kc = contadores_kernel()
+        if susp > 5:
+            ok, fail = num("/sys/power/suspend_stats/success"), num("/sys/power/suspend_stats/fail")
+            sal.evento("reanuda", suspendido_s=round(susp), irq=rd("/sys/power/pm_wakeup_irq"), pct=bat["pct_exact"],
+                       suspensiones=(ok or 0) - (ult["susp_ok"] or 0), fallos=(fail or 0) - (ult["susp_fail"] or 0),
+                       ultimo_fallo=rd("/sys/power/suspend_stats/last_failed_dev"))
+            ult["susp_ok"], ult["susp_fail"] = ok, fail
+        if bat["estado"] != ult["estado"]:
+            sal.evento("bateria_estado", de=ult["estado"], a=bat["estado"], usb=bat["usb"], tipo=bat["usb_tipo"], pct=bat["pct_exact"])
+        if pan["dpms"] != ult["dpms"]: sal.evento("pantalla", de=ult["dpms"], a=pan["dpms"])
+        if per != ult["perfil"]: sal.evento("perfil", de=ult["perfil"], a=per)
+        for k, v in kc.items():
+            if v is not None and ult["kern"].get(k) is not None and v > ult["kern"][k]: sal.evento("kernel_" + k, de=ult["kern"][k], a=v)
+        ult.update(estado=bat["estado"], dpms=pan["dpms"], perfil=per, kern=kc)
+        pols = glob.glob("/sys/devices/system/cpu/cpufreq/policy*")
+        freqs = {os.path.basename(p): (num(p + "/scaling_cur_freq") or 0) // 1000 for p in pols}
+        freqs_hw = {os.path.basename(p): (num(p + "/cpuinfo_cur_freq") or 0) // 1000 for p in pols}
+        la = rd("/proc/loadavg", "0 0 0").split()
+        sal.escribe("rapido", {
+            "ts": round(time.time(), 1), "dt": round(dt, 1), "susp_s": round(susp) if susp > 5 else 0, "bat": bat, "pan": pan, "perfil": per,
+            "cpu": {"total": round(sum(u.values()) / max(1, len(u)), 1), "nucleos": [u.get(c) for c in sorted(u)], "mhz": freqs, "mhz_hw": freqs_hw,
+                    "load1": float(la[0]), "ctxt_s": round((extra2["ctxt"] - extra["ctxt"]) / max(dt, 1)),
+                    "irq_s": round((extra2["intr"] - extra["intr"]) / max(dt, 1))},
+            "gpu": {"mhz": (num(GPU + "cur_freq") or 0) // 1000000, "gov": rd(GPU + "governor")},
+            **({"usbin": ui} if (ui := usb_entrada()) else {}),
+            "temp": termicas(), "enfr": enfriamiento(), "mem": mem(), "psi": psi(), "red": red(), "disco": disco()})
+        ct, extra, mono, boot = ct2, extra2, m2, b2
+        ahora = time.monotonic()
+        if ahora - t_lento >= LENTO:
+            dl = ahora - t_lento
+            pr2 = procesos(); gp2 = gpu_fdinfo(); ir2 = irqs()
+            agg, rss, esc = {}, {}, {}
+            for pid, (n, t, r, wb) in pr2.items():
+                rss[n] = rss.get(n, 0) + r
+                if pid in pr and pr[pid][0] == n:
+                    if t > pr[pid][1]: agg[n] = agg.get(n, 0) + t - pr[pid][1]
+                    if wb > pr[pid][3]: esc[n] = esc.get(n, 0) + wb - pr[pid][3]
+                elif wb: esc[n] = esc.get(n, 0) + wb             # proceso nuevo: todo lo que escribio en la ventana
+            gagg = {}
+            for k, (n, ns) in gp2.items():
+                if k in gp and ns > gp[k][1]: gagg[n] = gagg.get(n, 0) + (ns - gp[k][1])
+            dirq = sorted(((ir2[k] - ir[k], k) for k in ir2 if k in ir and ir2[k] > ir[k]), reverse=True)[:15]
+            yo = open("/proc/self/stat").read().split(")")[1].split(); ot = os.times()   # hijos = journalctl, iw, systemctl
+            sal.escribe("lento", {
+                "ts": round(time.time(), 1), "dt": round(dl, 1),
+                "proc_cpu_pct": {n: round(100 * v / dl, 2) for n, v in sorted(agg.items(), key=lambda x: -x[1])[:15]},
+                "proc_rss_mb": dict(sorted(rss.items(), key=lambda x: -x[1])[:12]),
+                "gpu_proc_pct": {n: round(100 * v / (dl * 1e9), 2) for n, v in sorted(gagg.items(), key=lambda x: -x[1])[:10]},
+                "gpu_busy_pct": round(100 * sum(gagg.values()) / (dl * 1e9), 2),
+                "irq_s": {k: round(v / dl, 1) for v, k in dirq},
+                "dcvsh": {k.split(":", 2)[-1].strip(): ir2[k] - ir.get(k, 0) for k in ir2 if "dcvsh" in k},
+                "proc_escrito_mb": {n: round(v / 2**20, 1) for n, v in sorted(esc.items(), key=lambda x: -x[1])[:12] if v >= 2**20},
+                "inhibidores": inhibidores(),
+                "res": residencias(), "qcom": qcom_stats(), "wakeups": wakeups(), "susp": suspend_stats(),
+                "regs": reguladores(), "wifi": wifi(), "kern": kc, "caidas": unidades_caidas(), "nproc": len(pr2),
+                "yo": {"cpu_s": round(ot.user + ot.system + ot.children_user + ot.children_system, 2),
+                       "hijos_s": round(ot.children_user + ot.children_system, 2), "rss_mb": int(yo[21]) * 4096 >> 20},
+                "uptime_s": float(rd("/proc/uptime", "0").split()[0])})
+            pr, gp, ir, t_lento = pr2, gp2, ir2, ahora
+        if ahora - t_journal >= JOURNAL_CADA:
+            journal_exporta(sal, sal.d + "/.cursor"); t_journal = ahora
+        if ahora - t_comp >= 3600:
+            sal.comprime(); t_comp = ahora
+
+
+# ---------------------------------------------------------------- control
+def sh(*a): return subprocess.run(a, capture_output=True, text=True)
+
+
+def iniciar(nombre):
+    if os.path.exists(ESTADO): print("ya hay un experimento activo:", json.load(open(ESTADO))["nombre"]); return 1
+    nombre = re.sub(r"[^\w.-]", "_", nombre or "semana-" + time.strftime("%Y%m%d-%H%M"))
+    os.makedirs(os.path.dirname(ESTADO), exist_ok=True)
+    with open(ESTADO, "w") as f: json.dump({"nombre": nombre, "inicio": time.time()}, f)
+    os.makedirs(os.path.dirname(JDROP), exist_ok=True)
+    with open(JDROP, "w") as f:      # el journal completo tambien aguanta el experimento (500M de uke-optim no llega a una semana)
+        f.write("# uke-registro: mientras dura el experimento (lo quita «uke-registro parar»)\n[Journal]\n"
+                "SystemMaxUse=2G\nSystemKeepFree=4G\nMaxFileSec=1month\nMaxRetentionSec=0\nSyncIntervalSec=" + JOURNAL_SYNC + "\n")
+    sh("systemctl", "restart", "systemd-journald")
+    Salida(f"{BASE}/{nombre}").evento("inicio", nombre=nombre, kernel=os.uname().release, version=VERSION, journal_sync=JOURNAL_SYNC)
+    r = sh("systemctl", "enable", "--now", "uke-registro.service")
+    print(f"experimento «{nombre}» en marcha -> {BASE}/{nombre}" if r.returncode == 0 else r.stderr)
+    return r.returncode
+
+
+def parar():
+    try: est = json.load(open(ESTADO))
+    except (OSError, ValueError): print("no hay experimento activo"); return 1
+    sh("systemctl", "disable", "--now", "uke-registro.service")
+    d = f"{BASE}/{est['nombre']}"; sal = Salida(d)
+    journal_exporta(sal, d + "/.cursor")
+    sal.evento("fin", horas=round((time.time() - est["inicio"]) / 3600, 1))
+    for p in ("/var/log/uke-bateria/suspensiones.csv", "/var/log/uke-bateria/arranques.log"):
+        if os.path.exists(p): shutil.copy(p, d)
+    hoy = time.strftime("%Y-%m-%d")
+    for p in glob.glob(d + "/*-????-??-??.jsonl"):
+        with open(p, "rb") as a, gzip.open(p + ".gz", "wb") as b: shutil.copyfileobj(a, b)
+        os.remove(p)
+    with tarfile.open(f"{BASE}/{est['nombre']}.tar", "w") as t: t.add(d, arcname=est["nombre"])
+    os.remove(ESTADO)
+    if os.path.exists(JDROP): os.remove(JDROP); sh("systemctl", "restart", "systemd-journald")
+    os.sync()
+    tar = f"{BASE}/{est['nombre']}.tar"
+    print(f"parado. Paquete: {tar} ({os.path.getsize(tar) >> 20} MB)")
+    return 0
+
+
+def estado():
+    try: est = json.load(open(ESTADO))
+    except (OSError, ValueError): print("sin experimento activo"); return 0
+    d = f"{BASE}/{est['nombre']}"
+    tam = sum(os.path.getsize(p) for p in glob.glob(d + "/*")) >> 10
+    ult = max(glob.glob(d + "/rapido-*.jsonl") or [""], key=lambda p: os.path.getmtime(p) if p else 0)
+    edad = round(time.time() - os.path.getmtime(ult)) if ult else None
+    n = sum(1 for _ in open(ult)) if ult else 0
+    yo = None
+    lentos = sorted(glob.glob(d + "/lento-*.jsonl"))
+    if lentos:
+        ln = open(lentos[-1]).read().splitlines()
+        if ln: yo = json.loads(ln[-1]).get("yo")
+    print(f"experimento: {est['nombre']}  desde {time.strftime('%d-%b %H:%M', time.localtime(est['inicio']))} "
+          f"({(time.time() - est['inicio']) / 3600:.1f} h)\nservicio: {sh('systemctl', 'is-active', 'uke-registro').stdout.strip()}  "
+          f"tamano: {tam} KB  muestras hoy: {n}  ultima hace: {edad} s\nregistrador: {yo}")
+    return 0
+
+
+def marca(texto):
+    try: est = json.load(open(ESTADO))
+    except (OSError, ValueError): print("no hay experimento activo"); return 1
+    Salida(f"{BASE}/{est['nombre']}").evento("marca", texto=texto); print("anotado"); return 0
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:] or ["estado"]
+    if a[0] == "daemon": sys.exit(daemon())
+    if a[0] == "iniciar": sys.exit(iniciar(a[1] if len(a) > 1 else None))
+    if a[0] == "parar": sys.exit(parar())
+    if a[0] == "estado": sys.exit(estado())
+    if a[0] == "marca" and len(a) > 1: sys.exit(marca(" ".join(a[1:])))
+    print(__doc__ or "uso: uke-registro iniciar [nombre] | parar | estado | marca \"texto\""); sys.exit(2)

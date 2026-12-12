@@ -1,0 +1,12 @@
+{
+ "id": "hielo-copos",
+ "titulo": "Hielo y copos de invierno",
+ "c": "hielo-copos-c.png",
+ "c2": null,
+ "tira": "hielo-copos-tira.png",
+ "cambio": "El hielo deja de ser una banda alrededor: son placas de borde quebrado que crecen desde unas orillas sí y otras no, con hielo fino que deja ver el agua (y la cola del pez), hielo azul con grietas y brillos, y nieve junto a la orilla. Los copos caen a tres alturas con su sombra y el nenúfar lleva escarcha.",
+ "porque": "A y B eran un marco claro; aquí el agua oscura llega al borde y se cuela en canales, así que se lee como hielo de verdad sobre un estanque. Hay más tonos y más que mirar (témpanos, burbujas, el pez borroso debajo), y la luz se nota: canto casi dorado donde da el sol de la mañana y sombra en el agua donde no.",
+ "riesgo": "Es mucho más protagonista: con helada fuerte tapa medio estanque y esconde peces. Las placas pueden recordar a hielo roto más que a una lámina lisa, y la escarcha del grado 1 es discreta a propósito.",
+ "animacion": "El hielo está quieto y crece placa a placa durante horas; solo se mecen 1 px los témpanos sueltos y salta alguna chispa. Los copos bajan en 3–4 s, encogen y su sombra se les acerca: en el agua se funden con un anillo, en el hielo y en las hojas se quedan. Los peces pasan lentos por debajo.",
+ "shader": "Una función dice en qué zona cae cada píxel: un ruido lento marca hasta dónde llega el hielo y una rejilla de celdas (como la de las cáusticas de B) lo corta en placas; un solo número lo hace crecer. Como el hielo no se mueve, se calcula una vez y se guarda; copos, chispas y escarcha son sprites de 1 a 9 px."
+}

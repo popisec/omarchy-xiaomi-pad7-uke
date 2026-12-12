@@ -1,0 +1,22 @@
+#!/bin/bash
+# omamobile-cafeina: sustituto del candado de caffeine de serpbar.
+# Mientras exista el indicador "stay-awake" de Omarchy (tile "Stay awake" de los
+# ajustes rápidos, u `omarchy-toggle-idle`), mantiene el mismo inhibidor de logind
+# que ponía serpbar (WHO=serpbar-cafeina, what=sleep), que es el que consulta
+# uke-suspender. Sin el indicador, no hay inhibidor y el reposo suspende como siempre.
+flag="$HOME/.local/state/omarchy/indicators/stay-awake"
+dir="${flag%/*}"; mkdir -p "$dir"
+pid=""
+stop() { [ -n "$pid" ] && kill "$pid" 2>/dev/null; pid=""; }
+trap 'stop; exit 0' TERM INT
+while :; do
+  if [ -e "$flag" ]; then
+    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+      systemd-inhibit --what=sleep --who=serpbar-cafeina --why="Stay awake (omamobile)" --mode=block sleep infinity &
+      pid=$!
+    fi
+  else
+    stop
+  fi
+  inotifywait -qq -t 60 -e create,delete,moved_to,moved_from "$dir" || true
+done

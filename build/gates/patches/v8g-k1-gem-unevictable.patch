@@ -1,0 +1,162 @@
+--- a/drivers/gpu/drm/msm/msm_gem.c
++++ b/drivers/gpu/drm/msm/msm_gem.c
+@@ -8,6 +8,7 @@
+ #include <linux/vmalloc.h>
+ #include <linux/spinlock.h>
+ #include <linux/shmem_fs.h>
++#include <linux/pagemap.h>
+ #include <linux/dma-buf.h>
+ 
+ #include <drm/drm_dumb_buffers.h>
+@@ -39,6 +40,80 @@
+ 
+ }
+ 
++/*
++ * K1 (11-nov-2026) — los buffers GEM viven en page cache shmem y el kernel los
++ * puede mandar a zram aunque la GPU los este usando: cada acceso vuelve a
++ * faltar la pagina y a descomprimir (medido con el juego: Shmem 3,4 GiB sin
++ * dueno en /proc, PSI memoria 97 %, cpu_sy 70-86 %). Con MGLRU
++ * (CONFIG_LRU_GEN_ENABLED=y) vmscan respeta mapping_unevictable() en
++ * vma_evictable(), asi que marcar el mapping del objeto mientras esta pinneado
++ * o mapeado lo saca del camino de swap. El tope global evita que un pin largo
++ * convierta presion de memoria en OOM.
++ *
++ *   gem_unevictable=0  off
++ *   gem_unevictable=1  objetos pinneados o con vmap (por defecto)
++ *   gem_unevictable=2  ademas, todo objeto desde su creacion (no se limpia al
++ *                      quedar ocioso: solo al liberarlo)
++ */
++static unsigned int gem_unevictable = 1;
++module_param_named(gem_unevictable, gem_unevictable, uint, 0644);
++MODULE_PARM_DESC(gem_unevictable, "K1: no dejar intercambiar GEM en uso (0=off,1=pin/vmap,2=todos)");
++
++static unsigned int gem_unevictable_max_mb = 2048;
++module_param_named(gem_unevictable_max_mb, gem_unevictable_max_mb, uint, 0644);
++MODULE_PARM_DESC(gem_unevictable_max_mb, "K1: tope de GEM marcado unevictable en MiB (0 = sin tope)");
++
++static atomic64_t gem_unevictable_bytes = ATOMIC64_INIT(0);
++
++static void gem_unevictable_update(struct drm_gem_object *obj, bool on)
++{
++	struct msm_gem_object *msm_obj = to_msm_bo(obj);
++	struct address_space *mapping;
++	u64 cap = (u64)gem_unevictable_max_mb << 20;
++
++	if (!gem_unevictable || !obj->filp)
++		return;
++
++	mapping = file_inode(obj->filp)->i_mapping;
++	if (!mapping)
++		return;
++
++	if (on) {
++		if (msm_obj->unevictable)
++			return;
++		if (cap && atomic64_read(&gem_unevictable_bytes) + obj->size > cap)
++			return;
++		mapping_set_unevictable(mapping);
++		msm_obj->unevictable = true;
++		atomic64_add(obj->size, &gem_unevictable_bytes);
++	} else {
++		if (!msm_obj->unevictable)
++			return;
++		mapping_clear_unevictable(mapping);
++		msm_obj->unevictable = false;
++		atomic64_sub(obj->size, &gem_unevictable_bytes);
++	}
++}
++
++static void gem_unevictable_inuse(struct drm_gem_object *obj)
++{
++	struct msm_gem_object *msm_obj = to_msm_bo(obj);
++
++	if (gem_unevictable < 1)
++		return;
++	if (msm_obj->pin_count || msm_obj->vaddr || gem_unevictable >= 2)
++		gem_unevictable_update(obj, true);
++}
++
++static void gem_unevictable_idle(struct drm_gem_object *obj)
++{
++	struct msm_gem_object *msm_obj = to_msm_bo(obj);
++
++	if (gem_unevictable >= 2 || msm_obj->pin_count || msm_obj->vaddr)
++		return;
++	gem_unevictable_update(obj, false);
++}
++
+ static int msm_gem_open(struct drm_gem_object *obj, struct drm_file *file)
+ {
+ 	msm_gem_vma_get(obj);
+@@ -182,6 +257,7 @@
+ 	mutex_lock(&dev->gem_lru_mutex);
+ 	update_lru_locked(obj);
+ 	mutex_unlock(&dev->gem_lru_mutex);
++	gem_unevictable_idle(obj);
+ }
+ 
+ static struct page **get_pages(struct drm_gem_object *obj)
+@@ -287,6 +363,7 @@
+ 	msm_gem_assert_locked(obj);
+ 
+ 	to_msm_bo(obj)->pin_count++;
++	gem_unevictable_inuse(obj);
+ 	drm_gem_lru_move_tail_locked(&priv->lru.pinned, obj);
+ }
+ 
+@@ -515,6 +592,7 @@
+ 	msm_obj->pin_count--;
+ 	GEM_WARN_ON(msm_obj->pin_count < 0);
+ 	update_lru_active(obj);
++	gem_unevictable_idle(obj);
+ }
+ 
+ struct drm_gpuva *msm_gem_get_vma_locked(struct drm_gem_object *obj,
+@@ -739,6 +817,7 @@
+ 		}
+ 	}
+ 
++	gem_unevictable_inuse(obj);
+ 	return msm_obj->vaddr;
+ 
+ fail:
+@@ -886,6 +965,7 @@
+ 
+ 	vunmap(msm_obj->vaddr);
+ 	msm_obj->vaddr = NULL;
++	gem_unevictable_idle(obj);
+ }
+ 
+ bool msm_gem_active(struct drm_gem_object *obj)
+@@ -1046,6 +1126,8 @@
+ 	struct msm_drm_private *priv = dev->dev_private;
+ 	struct drm_exec exec;
+ 
++	gem_unevictable_update(obj, false);
++
+ 	mutex_lock(&priv->obj_lock);
+ 	list_del(&msm_obj->node);
+ 	mutex_unlock(&priv->obj_lock);
+@@ -1142,6 +1224,9 @@
+ 	if (IS_ERR(obj))
+ 		return PTR_ERR(obj);
+ 
++	if (gem_unevictable >= 2)
++		gem_unevictable_update(obj, true);
++
+ 	if (name)
+ 		msm_gem_object_set_name(obj, "%s", name);
+ 
+--- a/drivers/gpu/drm/msm/msm_gem.h
++++ b/drivers/gpu/drm/msm/msm_gem.h
+@@ -212,6 +212,9 @@
+ 	 */
+ 	uint8_t vmap_count;
+ 
++	/* K1 (11-nov-2026): mapping shmem marcado unevictable mientras el objeto esta en uso */
++	bool unevictable;
++
+ 	/**
+ 	 * Node in list of all objects (mainly for debugfs, protected by
+ 	 * priv->obj_lock

@@ -1,0 +1,17 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): no Snapper snapshot. The uke's root is
+# ext4 without Snapper; its way back is the backups and pacman's cache. 127 is
+# what omarchy-update takes for "Snapper is deliberately absent".
+# Adapted from derekross/omarchy-mobile (MIT).
+case ${1:-} in
+  create)
+    echo "Sin snapshot en la uke (raíz ext4, sin Snapper)."
+    exit 127
+    ;;
+  restore)
+    echo "En la uke no se usan snapshots." >&2
+    exit 1
+    ;;
+  *) exec "${UKE_REAL_BIN:-/usr/bin}/omarchy-snapshot" "$@" ;;
+esac

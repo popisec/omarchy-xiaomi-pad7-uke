@@ -1,0 +1,13 @@
+[Unit]
+Description=Keyring de GNOME desbloqueado (credenciales de Nextcloud y apps)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/uke-gnome-keyring
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target

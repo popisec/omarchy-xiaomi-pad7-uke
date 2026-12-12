@@ -1,0 +1,6 @@
+# Dudas de batería y suspensión para el dueño (22-oct-2026) — RESPONDIDAS 22-oct 23:00
+
+1. **`qcom_stats`**: SÍ (dueño) y **ARREGLADO sin flash** (22-oct 23:10, «arréglalo»). El DT tiene `sram@c3f0000` con compatible `qcom,rpmh-stats-v4` (Android), que el driver del kernel no conoce. Módulo propio `uke_qcom_stats.ko` (= `qcom_stats.c` de linux-7.2.9 + ese compatible, mismo formato que sm8650 mainline) en `/lib/modules/…/extra/`, sha `923617ab…7e77`, carga al arrancar (`/etc/modules-load.d/uke-qcom-stats.conf`). `/sys/kernel/debug/qcom_stats/` con apss/aosd/cxsd/ddr/ddr_stats y subsistemas; `suspensiones.csv` los anota. **Primer dato**: desde el arranque de las 19:05 (suspensiones con cable) aosd=cxsd=ddr=0 ⇒ el SoC nunca llegó al reposo profundo; con USB conectado puede ser normal: lo dirá el log sin cable. Código: `deploy/bateria/qcom-stats/`.
+2. **Ahorro suspende a 5 min**: SÍ, hecho (1/2/5 min; `/etc/uke/hypridle-ahorro.conf`, se aplica al entrar en Ahorro).
+3. **Micro**: cerrado cuando no se usa (dueño). Vuelto a la base (`51-uke-mic.conf`, se cierra a los 5 s sin clientes). Verificado: PCM de captura `closed` y códec (rx/tx/va macro, wcd939x) `suspended`. Puede volver el chasquido al abrir el micro (era el motivo de la variante).
+4. **Tanda sin cable / funda**: solo si al leer el log de la semana faltan datos.

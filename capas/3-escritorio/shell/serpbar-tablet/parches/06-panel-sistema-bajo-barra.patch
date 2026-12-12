@@ -1,0 +1,23 @@
+diff -ru a/dist/quickshell/WindowRegistry.js b/dist/quickshell/WindowRegistry.js
+--- a/dist/quickshell/WindowRegistry.js	2026-10-28 02:57:31.314111956 +0100
++++ b/dist/quickshell/WindowRegistry.js	2026-10-28 02:57:31.352744977 +0100
+@@ -141,7 +141,9 @@
+         "system": { 
+             w: 500, h: "fill", comp: "syspanel/SystemPanel.qml", 
+             pos: { 
+-                "top": { anchor: "right" }, 
++                // uke-tablet (28-oct): bajo la barra. A pantalla completa tapaba la pildora de bateria con el boton de
++                // Logout: el toque «para cerrar» lo armaba (PRUEBA-WIDGETS-SERPBAR-20261028). Ahora la pildora lo cierra.
++                "top": { anchor: "top-right", mt: 52 }, 
+                 "bottom": { anchor: "right" }, 
+                 "left": { anchor: "right" }, 
+                 "right": { anchor: "left" } 
+@@ -163,7 +165,7 @@
+     let p = t.pos[barPosition] || t.pos["top"];
+ 
+     let finalW = t.w === "fill" ? mw : s(t.w, scale);
+-    let finalH = t.h === "fill" ? mh : s(t.h, scale);
++    let finalH = t.h === "fill" ? mh - s((p.mt || 0) + (p.mb || 0), scale) : s(t.h, scale);  // uke-tablet: fill descuenta mt/mb
+ 
+     let rx = 0;
+     let ry = 0;

@@ -1,0 +1,1 @@
+#1001 ALL=(root) NOPASSWD: /usr/local/bin/uke-perfil root-set *

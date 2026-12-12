@@ -1,0 +1,121 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Pruebas sin tablet de uke-omarchy: sintaxis, comprobaciones de uke-update con
+# ficheros falsos y, si UKE_OMARCHY_FIXTURE apunta a una raíz con el Omarchy de
+# la uke (usr/share/omarchy, usr/bin/omarchy-*, var/lib/pacman/local/omarchy-*),
+# la serie entera: aplicar, verificar, reponer originales, reaplicar, restaurar.
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+fail=0
+ok() { echo "ok    $*"; }
+ko() { echo "FALLA $*"; fail=1; }
+
+for f in lib/update-bin/* install; do bash -n "$f" && ok "sintaxis $f" || ko "sintaxis $f"; done
+for f in bin/* lib/uke-*; do python3 -I -c 'import ast,sys; ast.parse(open(sys.argv[1]).read())' "$f" && ok "sintaxis $f" || ko "sintaxis $f"; done
+
+t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+conf() { printf '[options]\nInclude = %s/hold.conf\n[omarchy]\nServer = https://pkgs.omarchy.org/%s/$arch\n[core]\n' "$t" "${1:-stable}" > "$t/pacman.conf"; }
+conf
+printf 'IgnorePkg = linux-aarch64 linux-firmware*\n' > "$t/hold.conf"
+mkdir -p "$t/ps/bat"; printf 'Battery\n' > "$t/ps/bat/type"; printf '1\n' > "$t/ps/bat/present"
+printf '20\n' > "$t/ps/bat/capacity"; printf 'Discharging\n' > "$t/ps/bat/status"
+c() { env UKE_PACMAN_CONF="$t/pacman.conf" UKE_HOLD_CONF="$t/hold.conf" UKE_POWER_SUPPLY="$t/ps" \
+      UKE_TURNO_DIR="$t/turno" UKE_PATCH_STATUS="$t/none" python3 -I bin/uke-update check --offline --json || true; }
+c > "$t/out"; grep -q 'Batería al 20%' "$t/out" && ok "batería baja bloquea" || ko "batería baja bloquea"
+printf 'Charging\n' > "$t/ps/bat/status"
+c > "$t/out"; grep -q '"ok": true' "$t/out" && ok "cargando no bloquea" || ko "cargando no bloquea"
+printf 'IgnorePkg = linux-aarch64\n' > "$t/hold.conf"
+c > "$t/out"; grep -q 'no retiene linux-firmware\*' "$t/out" && ok "hold incompleto bloquea" || ko "hold incompleto bloquea"
+printf 'IgnorePkg = linux-aarch64 linux-firmware*\n' > "$t/hold.conf"
+conf edge; c > "$t/out"; grep -q 'no es el canal stable' "$t/out" && ok "canal edge bloquea" || ko "canal edge bloquea"
+printf '[options]\nInclude = %s/hold.conf\n[core]\n[omarchy]\nServer = https://pkgs.omarchy.org/stable/$arch\n' "$t" > "$t/pacman.conf"
+c > "$t/out"; grep -q 'antes de \[core\]' "$t/out" && ok "[omarchy] detrás de core bloquea" || ko "[omarchy] detrás de core bloquea"
+conf
+printf '[options]\n[core]\nInclude = %s/hold.conf\n' "$t" > "$t/pacman.conf"
+c > "$t/out"; grep -q 'no incluye' "$t/out" && ok "Include fuera de [options] bloquea" || ko "Include fuera de [options] bloquea"
+conf
+mkdir -p "$t/turno"; printf 'otra-sesion\n0\npacman\n' > "$t/turno/dueno"
+c > "$t/out"; grep -q "otra-sesion" "$t/out" && ok "turno ajeno bloquea" || ko "turno ajeno bloquea"
+rm -rf "$t/turno"
+python3 -I -B - <<'PY' && ok "clasificación de paquetes" || ko "clasificación de paquetes"
+import importlib.machinery, importlib.util
+l = importlib.machinery.SourceFileLoader("u", "bin/uke-update")
+s = importlib.util.spec_from_loader("u", l); u = importlib.util.module_from_spec(s); l.exec_module(u)
+have = {"qt6-base": "6.12.0-3", "hyprland": "0.56.2-4", "mesa": "1:26.2.4-1", "linux-aarch64": "7.1.6-1"}
+# Qt cambia de versión sin quickshell nuevo, Hyprland de Arch ARM, kernel: bloquean; mesa ya no
+b, k = u.package_blockers([("extra", "qt6-base", "6.13.0-1"), ("extra", "hyprland", "0.57.0-1"),
+                           ("core", "linux-aarch64", "7.3-1"), ("extra", "mesa", "1:26.2.5-1")], False, False, have)
+assert k["boot"] == ["linux-aarch64"] and k["qt"] and k["hyprland"] and k["never"] == [] and len(b) == 3, (b, k)
+# Qt con quickshell de Omarchy en el mismo update, Hyprland de [omarchy], solo pkgrel de Qt: pasan
+b, k = u.package_blockers([("extra", "qt6-base", "6.13.0-1"), ("omarchy", "quickshell", "0.3.3-1"),
+                           ("omarchy", "hyprland", "0.56.2-7")], False, False, have)
+assert b == [], b
+b, k = u.package_blockers([("extra", "qt6-base", "6.12.0-4")], False, False, have)
+assert b == [], b
+b, k = u.package_blockers([("core", "linux-firmware-qcom", "1")], True, True, have)
+assert k["never"] == ["linux-firmware-qcom"] and b, b
+PY
+
+# Arch ARM moves aquamarine/hyprgraphics ahead of Omarchy's Hyprland (4-nov): pacman refuses the plan;
+# uke-update leaves those and what needs them for later and updates the rest. Fake checkupdates and pacman.
+mkdir -p "$t/bin"
+printf '#!/bin/sh\nprintf "aquamarine 0.15.1-1 -> 0.16.0-1\\nhyprtoolkit 0.6.0-1 -> 0.6.0-3\\nhyprlock 0.9.6-3 -> 0.9.7-2\\nhyprpaper 0.8.4-9 -> 0.8.5-3\\nfirefox 159.0-1 -> 159.0.1-1\\n"\n' > "$t/bin/checkupdates"
+cat > "$t/bin/pacman" <<'SH'
+#!/bin/sh
+ig=$(echo "$@" | sed -n 's/.*--ignore \([^ ]*\).*/\1/p')
+case ",$ig," in
+  ,aquamarine,hyprlock,hyprpaper,hyprtoolkit,) echo "extra firefox 159.0.1-1"; exit 0;;
+  ,aquamarine,hyprlock,hyprtoolkit,) printf "extra hyprpaper 0.8.5-3\nextra firefox 159.0.1-1\n"; exit 0;;
+  *,aquamarine,*) echo ":: unable to satisfy dependency 'libaquamarine.so=15-64' required by hyprtoolkit" >&2
+                  echo ":: unable to satisfy dependency 'libhyprgraphics.so=5-64' required by hyprlock" >&2; exit 1;;
+  ,,) echo "error: failed to prepare transaction (could not satisfy dependencies)" >&2
+      echo ":: installing aquamarine (0.16.0-1) breaks dependency 'libaquamarine.so=14-64' required by hyprland" >&2; exit 1;;
+esac
+echo "error: unexpected --ignore $ig" >&2; exit 1
+SH
+cat > "$t/bin/pacman-qt" <<'SH'
+#!/bin/sh
+echo ":: installing qt6-base (6.13.0-1) breaks dependency 'qt6-base=6.12.0' required by quickshell" >&2; exit 1
+SH
+chmod +x "$t/bin/"*
+python3 -I -B - "$t" <<'PY' && ok "difiere la pila de Hyprland y actualiza el resto" || ko "difiere la pila de Hyprland y actualiza el resto"
+import importlib.machinery, importlib.util, os, sys
+t = sys.argv[1]
+os.environ.update(UKE_CHECKUPDATES=t + "/bin/checkupdates", UKE_PACMAN=t + "/bin/pacman", CHECKUPDATES_DB=t + "/db")
+l = importlib.machinery.SourceFileLoader("u", "bin/uke-update")
+s = importlib.util.spec_from_loader("u", l); u = importlib.util.module_from_spec(s); l.exec_module(u)
+d = {}
+lines, targets, err = u.pending_updates(details=d)
+assert err == "" and targets == [("extra", "firefox", "159.0.1-1")], (err, targets)
+# hyprpaper resolves on its own, but it is Hyprland's too: it waits with the rest
+assert d["deferred"] == ["aquamarine", "hyprlock", "hyprpaper", "hyprtoolkit"], d
+assert any("breaks dependency" in p for p in d["pacman"]), d
+# a refusal that would hold back Qt (or anything else NOT_DEFERRABLE) stands, with pacman's words
+u.PACMAN = t + "/bin/pacman-qt"
+d = {}
+lines, targets, err = u.pending_updates(details=d)
+assert targets == [] and "pacman dice" in err and "qt6-base" in err and d["deferred"] == [], (err, d)
+PY
+bash -n lib/update-bin/omarchy-update-system-pkgs && grep -q -- '--ignore "$UKE_UPDATE_IGNORE"' lib/update-bin/omarchy-update-system-pkgs \
+  && ok "el sustituto pasa --ignore a pacman" || ko "el sustituto pasa --ignore a pacman"
+grep -q 'omarchy-update-pacman -Syu --noconfirm "${ignore\[@\]}"' lib/update-bin/omarchy-update-system-pkgs \
+  && ! grep -qE '^[^#]*sudo[^#]*pacman' lib/update-bin/omarchy-update-system-pkgs \
+  && ok "el sustituto va por omarchy-update-pacman (como 4.6.0)" || ko "el sustituto va por omarchy-update-pacman (como 4.6.0)"
+
+if [[ -n ${UKE_OMARCHY_FIXTURE:-} ]]; then
+  r="$t/root"; cp -a "$UKE_OMARCHY_FIXTURE" "$r"; rm -rf "$r/var/lib/uke" "$r/var/log/uke"
+  mkdir -p "$r/usr/share/uke/omarchy"; cp -a parches "$r/usr/share/uke/omarchy/"
+  P() { UKE_NOTIFY_CMD=true python3 -I bin/uke-omarchy-parches "$@" --root "$r" >/dev/null; }
+  P apply && P verify && ok "serie aplicada y verificada" || ko "serie aplicada y verificada"
+  cp "$UKE_OMARCHY_FIXTURE/usr/bin/omarchy-update" "$r/usr/bin/omarchy-update"
+  P apply && grep -q uke-update "$r/usr/bin/omarchy-update" && ok "reaplica tras actualizar" || ko "reaplica tras actualizar"
+  P restore && cmp -s "$UKE_OMARCHY_FIXTURE/usr/bin/omarchy-update" "$r/usr/bin/omarchy-update" \
+    && ok "restaura los originales" || ko "restaura los originales"
+  # un parche que ya no entra (Omarchy nuevo): la serie falla, pero los esenciales se aplican solos
+  printf -- '--- i/bin/omarchy-menu\n+++ w/bin/omarchy-menu\n@@ -1,1 +1,1 @@\n-no existe esta línea\n+tampoco\n' > "$r/usr/share/uke/omarchy/parches/0099-roto.patch"
+  P apply || true; grep -q uke-update "$r/usr/bin/omarchy-update" && grep -q '"partial"' "$r/var/lib/uke/omarchy-parches/status.json" \
+    && ! grep -q 'menuBackButton' "$r/usr/share/omarchy/shell/plugins/menu/Menu.qml" \
+    && ok "con un parche roto quedan los esenciales" || ko "con un parche roto quedan los esenciales"
+fi
+"$(dirname "$0")/actualizador" || fail=1
+exit $fail

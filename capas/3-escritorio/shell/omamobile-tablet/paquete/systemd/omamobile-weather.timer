@@ -1,0 +1,11 @@
+# omamobile-tablet
+[Unit]
+Description=El tiempo de omamobile cada 30 min de reloj
+
+[Timer]
+OnCalendar=*:00/30
+Persistent=true
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,280 @@
+--- a/drivers/input/touchscreen/novatek-nt36xxx-spi.c
++++ b/drivers/input/touchscreen/novatek-nt36xxx-spi.c
+@@ -9,8 +9,13 @@
+  *   - CTP_SPI_WRITE  @ .text 0x754
+  *   - nvt_set_page   @ .text 0x9a0 (register 0xFF, [A22:15][A14:7])
+  *   - nvt_ts_work_func @ .text 0x8914 (event read 0x101 = 257 bytes,
+- *     sync pattern 0xFD/0xFE, additive checksum 64+1 == 0, fingers
+- *     = head >> 3)
++ *     sync pattern 0xFD/0xFE, additive checksum 64+1 == 0; normal path
++ *     reads 0x1FFF bytes and hands buf+0x101 (memcpy 0x1438 fijo del .ko)
++ *     to xiaomi_touch
++ *     (notify_raw_data_update) after a DMA header check
++ *     {id u16 @+0x105, magic u32 @+0x109 (0x509/0x4BF),
++ *      ~id @+0x10d, ~magic @+0x111} or buf+0x101 == 0xFF
++
+  *   - NT36532_single_memory_map @ .rodata 0x9e00 (EVENT_BUF = 0x125800)
+  *   - nvt_ts_check_chip_ver_trim_loop @ .text 0x8370 (chip-id region
+  *     0x1fb535)
+@@ -26,12 +31,27 @@
+  *          rbuf[2] (the .ko does memcpy(buf + 1, xbuf2 + 2, len - 1)
+  *          at 0x6e8-0x6fc).  5 retries.
+  *
+- * The finger-record layout inside the event packet is the ONLY piece
+- * that could not be verified: the vendor module hands the raw packet
+- * to xiaomi_touch.ko (notify_raw_data_update, 5176 bytes) and the MT
+- * reporting happens there, not in this module.  See the big comment
+- * above nvt_spi_parse_point() for the candidates and how to tell them
+- * apart on hardware.
++ * FINGERS: neither vendor module decodes them in kernel.  nt36532_touch.ko
++ * has NO input_event call in nvt_ts_work_func (36 CALL26 sites, all in
++ * gesture/pen/probe/doze); input_mt_report_slot_state is an unused import.
++ * The THP frame goes to userspace (HAL libtouchreport.so) via the
++ * xiaomi_touch mmap (/dev/xiaomi-touch: 160 KB raw + 80 KB frame, seen live
++ * in /proc/<touchfeature-service>/maps); the HAL decodes points (12 slots,
++ * finger ids < 10, coords x super_resolution=10 -> 21360x32000) and reports
++ * back 28 B records through xiaomi_touch_dev_write -> report_touch_event
++ * (stride 28: slot @+4, pressed @+8, X @+12, Y @+16, u32 LE; buf[0] = panel
++ * id; X/Y only, no pressure/area).  THP framing below is VERIFIED against
++ * libtouchreport.so thp_crc_check @ .text 0xd920c (insn-level) and matches
++ * the nt36532 DMA header check.  Per RE-TOUCH-THP-BODY.md the body holds
++ * NO point records: 3 raw images (mutual u16[2400] @F+0xca, self u16[100],
++ * noise u16[240]; fingers are computed in the HAL, Kalman+hungarian).
++ * So the kernel MUST NOT decode fingers: reporting keeps using the 64 B
++ * packet candidates (point_layout, default A) until a HAL port exists; set
++ * thp_frame=1 to fetch + validate the THP frame (log only) and
++ * dump_thp=1 to printk mutual head + w3 + gap1 for the day-test that will
++ * close the gap (see thp-decode.py in RE-NOCTURNO-20261017/artifacts/touch/
++ * mt-layout/; the raw frame is to be exposed to userspace via relay or a
++ * debugfs binary blob, not parsed here).
+  *
+  * Copyright (c) 2026 bring-up: Xiaomi Pad 7 mainline project.
+  */
+@@ -68,6 +88,33 @@
+ #define NVT_SPI_CKSUM_DATA_LEN		64
+ #define NVT_SPI_CKSUM_OFF		0x40
+ 
++/* --- THP frame (verified vs libtouchreport.so thp_crc_check) -------------- */
++/* Lives at EVENT_BUF + 0x100 (vendor buf+0x101 == our data[0x100]); the
++ * HAL reads it from the xiaomi_touch mmap, not from the 256 B event read.
++ * F = frame start.  Header F[0..0x17]: id u16 @F+4, magic u32 @F+8
++ * (0x509/0x4BF), ~id @F+12, ~magic @F+16 (or F[0] == 0xFF = empty frame).
++ * Body at F+0x18, length w3 = u16LE @F+0x1b (>= 4); total = 0x18 + w3.
++ * w3 wins (dynamic length): known totals are 5176 (old ini) and 5748 =
++ * 0x1674 (live ini hal_node/snode/nnode = 2400/100/240, w3 = 5724 =
++ * 0x165c PREDICTED, no live frame captured yet).  Layout with live ini:
++ * F+0xca mutual u16[2400] (4800 B), +0x138a gap1 (2x u64 counters),
++ * +0x139a self u16[100] (200 B), +0x1462 gap2 (38 B), +0x1488 noise
++ * u16[240] (480 B), +0x1668 tail (u64+u32, 12 B).
++ * head-cksum: sum(bytes F[0x18..0x25]) == u16LE @F+0x26 (plain sum).
++ * body-cksum: u16LE(F[0x18]) + sum(u16LE words F[0x1a..F+0x18+w3-5])
++ *             == u32LE @F[0x18+w3-4].
++ */
++#define NVT_THP_FRAME_OFF		0x100
++#define NVT_THP_FRAME_LEN		0x1674	/* 5748: live ini 2400/100/240 */
++#define NVT_THP_FRAME_LEN_OLDINI	0x1438	/* 5176: old ini, still accepted */
++#define NVT_THP_W3_LIVE			5724	/* 0x165c, predicted w3 (live ini) */
++#define NVT_THP_MAGIC_0			0x509
++#define NVT_THP_MAGIC_1			0x4bf
++#define NVT_THP_BODY_OFF		0x18
++#define NVT_THP_LEN_OFF			0x1b
++#define NVT_THP_MUTUAL_OFF		0xca	/* blobA head (live ini) */
++#define NVT_THP_GAP1_OFF		0x138a	/* 2x u64 counters (live ini only) */
++
+ /* chip-id/trim region probed by nvt_ts_check_chip_ver_trim_loop (0x8370) */
+ #define NVT_SPI_CHIP_ID_ADDR		0x1fb535
+ #define NVT_SPI_CHIP_ID_LEN		4
+@@ -90,6 +137,27 @@
+ MODULE_PARM_DESC(point_layout,
+ 		 "Finger record layout guess: 0=A(head+6B), 1=B(7B classic), 2=C(5B LE)");
+ 
++/* NOTA 17-oct-2026 (RE-TOUCH-THP-BODY): el kernel vendor NO parsea dedos
++ * (lo hace el HAL en userspace a partir de imagenes raw mutual/self/noise;
++ * el cuerpo del frame NO contiene records de punto). Estos candidatos
++ * cubren el packet de 64 B, que es lo unico que este driver reporta. El
++ * gancho ya esta: thp_frame=1 lee y valida el frame (longitud dinamica
++ * 0x18+w3); dump_thp=1 vuelca cabecera mutual + w3 + gap1 para el day-test
++ * (thp-decode.py). El MT por frame crudo llegara por el camino del HAL
++ * cuando exista su port; aqui no se decodifica. */
++
++/* Lee y valida (solo log) el frame THP tras el evento de 256 B
++ * (5748 B con ini vivo, 5176 B con ini antiguo: manda w3) */
++static bool thp_frame;
++module_param(thp_frame, bool, 0644);
++MODULE_PARM_DESC(thp_frame,
++"Fetch and validate (log only) the THP frame at EVENT_BUF+0x100 (w3-ruled len)");
++
++/* Vuelca por printk mutual/w3/gap1 del frame THP valido (para el day-test) */
++static bool dump_thp;
++module_param(dump_thp, bool, 0644);
++MODULE_PARM_DESC(dump_thp, "Hexdump the THP mutual head + w3 + gap1 on valid frames");
++
+ struct nvt_spi_data {
+ 	struct spi_device *spi;
+ 	struct input_dev *input;
+@@ -97,11 +165,13 @@
+ 	struct mutex bus_mutex;		/* the .ko guards its bus with one */
+ 	u8 *xbuf;			/* DMA-safe tx buffer (ko: ts->[0x348]) */
+ 	u8 *rbuf;			/* DMA-safe rx buffer (ko: ts->[0x340]) */
++	u8 *fbuf;			/* big frame buffer (0x1674 B THP frame) */
+ 	bool pen_support;		/* DT: novatek,pen-support (sin soporte) */
+ 	struct touchscreen_properties prop;
+ 	u8 event[NVT_SPI_EVENT_DATA_LEN];
+ 	bool sync_warned;
+ 	bool cksum_warned;
++	bool thp_warned;
+ };
+ 
+ /* --- Low-level bus helpers, mirroring the .ko -------------------------- */
+@@ -281,6 +351,120 @@
+ 	return false;
+ }
+ 
++/*
++ * Validacion del frame THP (libtouchreport.so thp_crc_check @ .text 0xd920c,
++ * verificado a mano insn a insn; la cabecera DMA coincide con
++ * nvt_ts_work_func @ 0x8bb4-0x8be8 del .ko NVT).  F = inicio del frame
++ * (= EVENT_BUF + 0x100).  Longitud DINAMICA: total = 0x18 + w3, manda w3
++ * (acepta 5176 B de ini antiguo y 5748 B de ini vivo 2400/100/240).
++ * Solo valida + loguea; no reporta ni decodifica dedos en kernel
++ * (el cuerpo son imagenes raw; los dedos los computa el HAL).
++ */
++static bool nvt_thp_frame_ok(struct nvt_spi_data *ts, const u8 *f)
++{
++	u16 w3, hsum, hstored;
++	u32 bsum, bstored;
++	unsigned int p, end, total;
++	static bool len_warned;
++
++	/* Frame vacio: el vendor lo acepta sin mas (buf+0x101 == -1) */
++	if (f[0] == 0xff)
++		return true;
++
++	/* Cabecera DMA: {id u16 @+4, magic @+8, ~id @+12, ~magic @+16} */
++	if ((get_unaligned_le32(f + 8) != NVT_THP_MAGIC_0 &&
++	     get_unaligned_le32(f + 8) != NVT_THP_MAGIC_1) ||
++	    get_unaligned_le16(f + 12) != (get_unaligned_le16(f + 4) ^ 0xffff) ||
++	    get_unaligned_le32(f + 16) != (get_unaligned_le32(f + 8) ^ 0xffffffff))
++		goto bad_hdr;
++
++	/* w3 manda: total dinamico dentro del bufer; los dos totales
++	 * conocidos (5176/5748) pasan, otro w3 valido avisa una vez. */
++	w3 = get_unaligned_le16(f + NVT_THP_LEN_OFF);
++	total = NVT_THP_BODY_OFF + w3;
++	if (w3 < 4 || total > NVT_THP_FRAME_LEN)
++		goto bad_hdr;
++	if (total != NVT_THP_FRAME_LEN && total != NVT_THP_FRAME_LEN_OLDINI &&
++	    !len_warned) {
++		len_warned = true;
++		dev_info(&ts->spi->dev,
++			 "THP unexpected length (w3=%u, total %u): validating anyway\n",
++			 w3, total);
++	}
++
++	/* Head-cksum: suma plana de F[0x18..0x25] == u16LE @F+0x26 */
++	hsum = 0;
++	for (p = NVT_THP_BODY_OFF; p < NVT_THP_BODY_OFF + 14; p++)
++		hsum += f[p];
++	hstored = get_unaligned_le16(f + NVT_THP_BODY_OFF + 14);
++	if (hsum != hstored)
++		goto bad_cksum;
++
++	/* Body-cksum: semilla u16 @F+0x18 + palabras u16LE desde F+0x1a */
++	end = NVT_THP_BODY_OFF + w3 - 4;
++	bsum = get_unaligned_le16(f + NVT_THP_BODY_OFF);
++	for (p = NVT_THP_BODY_OFF + 2; p + 1 < end; p += 2)
++		bsum += get_unaligned_le16(f + p);
++	bstored = get_unaligned_le32(f + end);
++	if (bsum != bstored)
++		goto bad_cksum;
++
++	ts->thp_warned = false;
++	if (dump_thp) {
++		/* F[0x28..] es cabecera fija, NO puntos: se vuelcan las
++		 * primeras muestras del mutual + w3; gap1 (contadores) solo
++		 * con geometria viva (total 5748), donde el offset es valido. */
++		dev_info(&ts->spi->dev,
++			 "THP ok (w3=%u, total %u): mutual[0xca..0xda]: %16ph\n",
++			 w3, total, f + NVT_THP_MUTUAL_OFF);
++		if (total == NVT_THP_FRAME_LEN)
++			dev_info(&ts->spi->dev,
++				 "THP gap1[0x138a..0x139a]: %16ph\n",
++				 f + NVT_THP_GAP1_OFF);
++	}
++	return true;
++
++bad_hdr:
++	if (!ts->thp_warned) {
++		ts->thp_warned = true;
++		dev_warn(&ts->spi->dev,
++			 "THP header mismatch: F[0..0x1b]=%24ph\n", f);
++	}
++	return false;
++
++bad_cksum:
++	if (!ts->thp_warned) {
++		ts->thp_warned = true;
++		dev_warn(&ts->spi->dev,
++			 "THP checksum mismatch (w3=%u): head %32ph\n",
++			 w3, f + NVT_THP_BODY_OFF);
++	} else {
++		dev_warn_ratelimited(&ts->spi->dev, "THP checksum mismatch\n");
++	}
++	return false;
++}
++
++static int nvt_spi_read_frame(struct nvt_spi_data *ts)
++{
++	/* El transporte verificado mueve como maximo 511 B por mensaje
++	 * (xbuf/rbuf son de 512 B); el frame grande (NVT_THP_FRAME_LEN
++	 * real, 5748 B con ini vivo) se lee por tramos hasta cubrirlo. */
++	u32 addr = NVT_SPI_EVENT_BUF_ADDR + NVT_THP_FRAME_OFF;
++	size_t off = 0;
++	int ret;
++
++	while (off < NVT_THP_FRAME_LEN) {
++		size_t n = min_t(size_t, NVT_THP_FRAME_LEN - off,
++				 NVT_SPI_XFER_MAX - 1);
++
++		ret = nvt_spi_read(ts, addr + off, ts->fbuf + off, n);
++		if (ret)
++			return ret;
++		off += n;
++	}
++	return 0;
++}
++
+ /* --- Finger record layout: NO VERIFICADO ------------------------------- */
+ 
+ /*
+@@ -289,7 +473,7 @@
+  * ===========================================================================
+  * El modulo del fabricante NO decodifica los records en este .ko: entrega
+  * el packet crudo a xiaomi_touch.ko (notify_raw_data_update, ko 0x8ccc,
+- * 5176 bytes) y es xiaomi_touch quien hace el reporte MT (sus registros
++ * 5748 bytes con ini vivo, 5176 con ini antiguo) y es xiaomi_touch quien hace el reporte MT (sus registros
+  * decodificados son de 28 B {slot u32, pressed u32, x u32, y u32, ...}).
+  * Lo unico verificado del head: el numero de dedos es (u16_le >> 3) del
+  * head (ko 0x8c60 sobre data[0] no-DMA; en el camino DMA el mismo valor
+@@ -384,6 +568,10 @@
+ 	if (!nvt_spi_frame_cksum_ok(data, ev))
+ 		return IRQ_HANDLED;
+ 
++	/* Gancho THP (log-only): valida el frame grande cuando se pide */
++	if (thp_frame && !nvt_spi_read_frame(data))
++		nvt_thp_frame_ok(data, data->fbuf);
++
+ 	/* Nº de dedos: head u16 LE >> 3 (ko 0x8c60 / header DMA 0x8bb8) */
+ 	n_contacts = min_t(unsigned int,
+ 			   get_unaligned_le16(ev) >> 3, NVT_SPI_MAX_FINGERS);
+@@ -550,6 +738,10 @@
+ 	if (!data->xbuf || !data->rbuf)
+ 		return -ENOMEM;
+ 
++	data->fbuf = devm_kmalloc(dev, NVT_THP_FRAME_LEN, GFP_KERNEL);
++	if (!data->fbuf)
++		return -ENOMEM;
++
+ 	data->pen_support = device_property_read_bool(dev, "novatek,pen-support");
+ 	if (data->pen_support)
+ 		dev_warn(dev,

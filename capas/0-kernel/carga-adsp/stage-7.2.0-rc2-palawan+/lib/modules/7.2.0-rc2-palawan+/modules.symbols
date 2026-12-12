@@ -1,0 +1,26 @@
+# Aliases for symbols, used by symbol_request().
+alias symbol:pmic_glink_client_register pmic_glink
+alias symbol:qcom_unregister_ssr_notifier qcom_common
+alias symbol:qcom_q6v5_wait_for_start qcom_q6v5
+alias symbol:qcom_q6v5_init qcom_q6v5
+alias symbol:pmic_glink_send pmic_glink
+alias symbol:qcom_remove_smd_subdev qcom_common
+alias symbol:qcom_q6v5_panic qcom_q6v5
+alias symbol:qcom_remove_pdm_subdev qcom_common
+alias symbol:qcom_minidump qcom_common
+alias symbol:qcom_glink_smem_register qcom_glink_smem
+alias symbol:qcom_pil_info_store qcom_pil_info
+alias symbol:qcom_register_ssr_notifier qcom_common
+alias symbol:qcom_glink_smem_unregister qcom_glink_smem
+alias symbol:qcom_add_smd_subdev qcom_common
+alias symbol:devm_pmic_glink_client_alloc pmic_glink
+alias symbol:qcom_add_pdm_subdev qcom_common
+alias symbol:qcom_q6v5_request_stop qcom_q6v5
+alias symbol:qcom_q6v5_deinit qcom_q6v5
+alias symbol:qcom_register_dump_segments qcom_common
+alias symbol:qcom_q6v5_prepare qcom_q6v5
+alias symbol:qcom_remove_ssr_subdev qcom_common
+alias symbol:qcom_remove_glink_subdev qcom_common
+alias symbol:qcom_add_glink_subdev qcom_common
+alias symbol:qcom_add_ssr_subdev qcom_common
+alias symbol:qcom_q6v5_unprepare qcom_q6v5

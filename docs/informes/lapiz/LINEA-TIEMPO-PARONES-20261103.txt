@@ -1,0 +1,161 @@
+14:10:47.55 TOUCHD stats frames=65775 chip=False
+14:11:17.56 TOUCHD stats frames=65775 chip=False
+14:11:47.56 TOUCHD stats frames=65775 chip=False
+14:12:17.56 TOUCHD stats frames=65775 chip=False
+14:12:47.58 TOUCHD stats frames=65775 chip=False
+14:13:17.58 TOUCHD stats frames=65775 chip=False
+14:13:28.05 HALL despegado
+14:13:28.07   trazo 0.20s (fin 14:13:28.26) max322
+14:13:28.16 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:13:28.75   trazo 1.40s (fin 14:13:30.15) max490
+14:13:29.65 TOUCHD rearme 26 (presion BLE 197 sin frames del chip) -> ok
+14:13:36.40   trazo 0.61s (fin 14:13:37.01) max3570
+14:13:38.39   trazo 0.90s (fin 14:13:39.29) max2360
+14:13:40.51   trazo 0.03s (fin 14:13:40.55) max843
+14:13:40.92   trazo 0.42s (fin 14:13:41.33) max1736
+14:13:43.15 BOTON [75]
+14:13:43.55 BOTON [0]
+14:13:44.49 BOTON [78]
+14:13:44.65 BOTON [0]
+14:13:45.08   trazo 4.25s (fin 14:13:49.32) max2367
+14:13:47.58 TOUCHD stats frames=67339 chip=True
+14:13:50.38 BOTON [110]
+14:13:51.61 BOTON [0]
+14:13:52.14 BOTON [110]
+14:13:52.30 BOTON [0]
+14:13:52.97   trazo 2.44s (fin 14:13:55.41) max2218
+14:13:57.99   trazo 0.01s (fin 14:13:58.00) max435
+14:14:05.00   trazo 0.06s (fin 14:14:05.05) max629
+14:14:07.90   trazo 0.81s (fin 14:14:08.71) max2086
+14:14:09.82   trazo 0.03s (fin 14:14:09.85) max1033
+14:14:10.47   trazo 0.89s (fin 14:14:11.36) max1293
+14:14:14.19   trazo 1.56s (fin 14:14:15.76) max1801
+14:14:16.25   trazo 1.19s (fin 14:14:17.44) max2648
+14:14:17.58 TOUCHD stats frames=71121 chip=True
+14:14:18.65   trazo 0.45s (fin 14:14:19.09) max1637
+14:14:19.49   trazo 0.41s (fin 14:14:19.90) max1336
+14:14:20.99   trazo 0.51s (fin 14:14:21.50) max247
+14:14:23.69   trazo 0.20s (fin 14:14:23.89) max1500
+14:14:25.23   trazo 0.15s (fin 14:14:25.38) max922
+14:14:25.78   trazo 0.11s (fin 14:14:25.90) max2371
+14:14:26.27   trazo 0.04s (fin 14:14:26.31) max2202
+14:14:26.66   trazo 0.04s (fin 14:14:26.69) max3187
+14:14:27.02   trazo 0.09s (fin 14:14:27.11) max1597
+14:14:27.49   trazo 1.12s (fin 14:14:28.61) max2697
+14:14:28.96   trazo 0.04s (fin 14:14:29.00) max2566
+14:14:29.48   trazo 1.09s (fin 14:14:30.57) max1579
+14:14:31.90   trazo 1.03s (fin 14:14:32.93) max1031
+14:14:34.99   trazo 0.04s (fin 14:14:35.03) max1614
+14:14:35.44   trazo 0.05s (fin 14:14:35.49) max1258
+14:14:36.39   trazo 1.00s (fin 14:14:37.40) max2763
+14:14:37.91   trazo 0.80s (fin 14:14:38.71) max1396
+14:14:39.51   trazo 2.11s (fin 14:14:41.62) max6891
+14:14:42.06   trazo 0.04s (fin 14:14:42.10) max1662
+14:14:43.05   trazo 0.01s (fin 14:14:43.05) max745
+14:14:43.39   trazo 2.35s (fin 14:14:45.74) max4416
+14:14:47.59 TOUCHD stats frames=76616 chip=True
+14:14:49.41   trazo 0.69s (fin 14:14:50.11) max3444
+14:14:51.01   trazo 1.00s (fin 14:14:52.01) max3379
+14:14:52.48   trazo 1.18s (fin 14:14:53.65) max1961
+14:14:54.55   trazo 0.06s (fin 14:14:54.61) max891
+14:14:55.19   trazo 0.52s (fin 14:14:55.72) max1274
+14:14:56.44   trazo 0.34s (fin 14:14:56.77) max1403
+14:14:57.59   trazo 0.03s (fin 14:14:57.62) max541
+14:14:57.99   trazo 0.04s (fin 14:14:58.03) max603
+14:14:58.44   trazo 3.70s (fin 14:15:02.14) max2889
+14:15:03.79   trazo 22.72s (fin 14:15:26.50) max3703
+14:15:17.59 TOUCHD stats frames=83051 chip=True
+14:15:27.79   trazo 14.33s (fin 14:15:42.13) max3187
+14:15:43.02   trazo 6.05s (fin 14:15:49.06) max3139
+14:15:47.59 TOUCHD stats frames=90033 chip=True
+14:15:49.73   trazo 6.28s (fin 14:15:56.02) max3251
+14:15:56.91   trazo 4.97s (fin 14:16:01.88) max3008
+14:16:02.67   trazo 5.56s (fin 14:16:08.23) max2687
+14:16:09.08   trazo 3.63s (fin 14:16:12.71) max2919
+14:16:13.29   trazo 1.43s (fin 14:16:14.72) max2311
+14:16:15.11   trazo 3.47s (fin 14:16:18.58) max2264
+14:16:17.59 TOUCHD stats frames=97232 chip=True
+14:16:20.02   trazo 0.55s (fin 14:16:20.58) max903
+14:16:22.65   trazo 0.35s (fin 14:16:23.00) max1203
+14:16:23.38   trazo 0.00s (fin 14:16:23.38) max458
+14:16:24.07   trazo 2.50s (fin 14:16:26.58) max3370
+14:16:27.22   trazo 0.15s (fin 14:16:27.37) max1614
+14:16:28.46   trazo 0.42s (fin 14:16:28.88) max1184
+14:16:44.84 HALL pegado
+14:16:44.87 TOUCHD desactivar modo lapiz del chip -> ok
+14:16:45.18 HALL despegado
+14:16:45.29 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:16:47.61 TOUCHD stats frames=99510 chip=True
+14:17:04.04   trazo 0.17s (fin 14:17:04.21) max1394
+14:17:04.22 TOUCHD rearme 27 (presion BLE 1387 sin frames del chip) -> ok
+14:17:17.62 TOUCHD stats frames=99510 chip=True
+14:17:18.24 HALL pegado
+14:17:18.27 TOUCHD desactivar modo lapiz del chip -> ok
+14:17:47.62 TOUCHD stats frames=99510 chip=False
+14:18:17.62 TOUCHD stats frames=99510 chip=False
+14:18:47.64 TOUCHD stats frames=99510 chip=False
+14:19:17.66 TOUCHD stats frames=99510 chip=False
+14:19:47.66 TOUCHD stats frames=99510 chip=False
+14:20:17.61 HALL despegado
+14:20:17.73 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:17.74 TOUCHD stats frames=99510 chip=True
+14:20:21.62 HALL pegado
+14:20:21.66 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:24.85 HALL despegado
+14:20:24.94 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:27.85 HALL pegado
+14:20:27.88 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:28.66 HALL despegado
+14:20:28.76 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:32.66 HALL pegado
+14:20:32.69 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:33.69 HALL despegado
+14:20:33.79 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:36.69 HALL pegado
+14:20:36.72 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:40.21 HALL despegado
+14:20:40.31 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:44.20 HALL pegado
+14:20:44.23 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:47.75 TOUCHD stats frames=99510 chip=False
+14:20:52.37 HALL despegado
+14:20:52.47 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:20:55.36 HALL pegado
+14:20:55.39 TOUCHD desactivar modo lapiz del chip -> ok
+14:20:55.68 HALL despegado
+14:20:55.78 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:21:03.26   trazo 0.04s (fin 14:21:03.30) max209
+14:21:10.47   trazo 0.02s (fin 14:21:10.49) max492
+14:21:14.17   trazo 0.07s (fin 14:21:14.24) max2564
+14:21:15.09   trazo 0.31s (fin 14:21:15.40) max1574
+14:21:17.09   trazo 0.50s (fin 14:21:17.59) max694
+14:21:17.75 TOUCHD stats frames=100423 chip=True
+14:21:18.60   trazo 0.03s (fin 14:21:18.63) max961
+14:21:19.73   trazo 0.35s (fin 14:21:20.08) max817
+14:21:20.77   trazo 0.03s (fin 14:21:20.80) max564
+14:21:22.09   trazo 0.05s (fin 14:21:22.13) max1224
+14:21:24.60   trazo 0.07s (fin 14:21:24.67) max633
+14:21:47.76 TOUCHD stats frames=101483 chip=True
+14:21:48.38 BOTON [75]
+14:21:48.56 BOTON [0]
+14:21:49.01 BOTON [78]
+14:21:49.27 BOTON [0]
+14:21:57.24   trazo 0.17s (fin 14:21:57.41) max1093
+14:22:08.65 HALL pegado
+14:22:08.69 TOUCHD desactivar modo lapiz del chip -> ok
+14:22:10.72 HALL despegado
+14:22:10.82 TOUCHD activar modo lapiz del chip -> ok (intento 1)
+14:22:13.75 HALL pegado
+14:22:13.78 TOUCHD desactivar modo lapiz del chip -> ok
+14:22:17.77 TOUCHD stats frames=101671 chip=False
+14:22:47.78 TOUCHD stats frames=101671 chip=False
+14:23:17.78 TOUCHD stats frames=101671 chip=False
+14:23:47.80 TOUCHD stats frames=101671 chip=False
+14:24:17.81 TOUCHD stats frames=101671 chip=False
+14:24:47.81 TOUCHD stats frames=101671 chip=False
+14:25:17.83 TOUCHD stats frames=101671 chip=False
+14:25:47.85 TOUCHD stats frames=101671 chip=False
+14:26:17.86 TOUCHD stats frames=101671 chip=False
+14:26:47.86 TOUCHD stats frames=101671 chip=False
+14:27:17.86 TOUCHD stats frames=101671 chip=False
+14:27:47.88 TOUCHD stats frames=101671 chip=False

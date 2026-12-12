@@ -1,0 +1,67 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke-deadman: un paso arriesgado en la uke (Wi-Fi, Tailscale, RNDIS, red, un módulo que puede cortar la conexión)
+# bajo un interruptor de hombre muerto. Antes del paso se arma en la tablet un temporizador de systemd que ejecuta
+# la orden de deshacer; el paso corre DESPRENDIDO (systemd-run), y el temporizador solo se desarma si este script
+# vuelve a entrar con una conexión SSH NUEVA (sin reutilizar sockets) y confirma. Si el paso cortó la red, la tablet
+# se deshace sola a los --confirmar segundos. Idea tomada de derekross/omarchy-mobile, tools/usbc-deadman (MIT).
+#
+#   uke-deadman paso [--confirmar S] [--nombre N] --deshacer "ORDEN" -- ORDEN...
+#   uke-deadman estado            temporizadores armados y el registro
+#   uke-deadman desarmar N        confirma a mano (desde una sesión nueva)
+#   uke-deadman deshacer N        ejecuta ya la orden de deshacer de N
+#
+# UKE_DEADMAN_SIN_CONFIRMAR=1 no confirma (para probar que la tablet se deshace sola).
+# Necesita el turno 'sistema' (deploy/turno/uke-turno): este script no lo pide.
+# Registro en la tablet: /var/log/uke-deadman.log. Las órdenes se pasan a sh -c como root.
+set -u
+R=$(git -C "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" rev-parse --show-toplevel)
+KEY=${UKE_KEY:-$R/build/rootfs/uke-arch-root}; HOST=${UKE_HOST:-root@uke}
+# -o ControlPath=none: cada llamada es una conexión TCP nueva; así confirmar prueba que la red volvió.
+S() { timeout "${T:-60}" ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=10 -o ControlPath=none -o ControlMaster=no "$HOST" "$@"; }
+q() { printf '%q' "$1"; }
+
+cmd=${1:-}; shift || true
+case "$cmd" in
+paso)
+	confirmar=90 nombre=paso-$(date +%H%M%S) deshacer=
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			--confirmar) confirmar=${2:?}; shift 2 ;;
+			--nombre) nombre=${2:?}; shift 2 ;;
+			--deshacer) deshacer=${2:?}; shift 2 ;;
+			--) shift; break ;;
+			*) echo "argumento desconocido: $1" >&2; exit 2 ;;
+		esac
+	done
+	[ -n "$deshacer" ] && [ $# -gt 0 ] || { echo "uso: $0 paso --deshacer ORDEN -- ORDEN..." >&2; exit 2; }
+	orden="$*"
+	u=uke-deadman-$nombre
+	echo "[1/3] armo $u: deshace en ${confirmar}s si no confirmo"
+	S "printf '%s %s armado (%ss): %s | deshacer: %s\n' \"\$(date -Is)\" $(q "$nombre") $confirmar $(q "$orden") $(q "$deshacer") >> /var/log/uke-deadman.log; \
+	   systemd-run --quiet --unit=$u --on-active=${confirmar}s --timer-property=AccuracySec=1s \
+	   sh -c $(q "echo \"\$(date -Is) $nombre: SIN CONFIRMAR, deshago\" >> /var/log/uke-deadman.log; sync; $deshacer; sync") \
+	   && systemctl list-timers --no-legend $u.timer" || { echo "ABORTADO: no se pudo armar"; exit 1; }
+	echo "[2/3] paso, desprendido"
+	S "systemd-run --quiet --unit=$u-paso --collect sh -c $(q "$orden; echo \"\$(date -Is) $nombre: paso terminó (\$?)\" >> /var/log/uke-deadman.log")" \
+		|| echo "  (la conexión del paso se cortó: normal si el paso toca la red)"
+	echo "[3/3] confirmo por una conexión nueva (hasta ${confirmar}s)"
+	fin=$(( $(date +%s) + confirmar - 10 ))
+	[ "${UKE_DEADMAN_SIN_CONFIRMAR:-0}" = 1 ] && fin=0
+	while [ "$(date +%s)" -lt "$fin" ]; do
+		if T=15 S "systemctl stop $u.timer && printf '%s %s confirmado por ssh nuevo\n' \"\$(date -Is)\" $(q "$nombre") >> /var/log/uke-deadman.log && echo CONFIRMADO" 2>/dev/null | grep -q CONFIRMADO; then
+			echo "confirmado: el paso se queda (deshacer a mano: $0 deshacer $nombre)"
+			S "printf '%s\n' $(q "$deshacer") > /run/uke-deadman-$nombre.deshacer"
+			exit 0
+		fi
+		sleep 5
+	done
+	echo "SIN CONFIRMAR: la tablet deshará el paso sola (temporizador $u)."; exit 1 ;;
+estado)
+	S 'systemctl list-timers --all --no-legend "uke-deadman-*" 2>/dev/null; tail -n 15 /var/log/uke-deadman.log 2>/dev/null' ;;
+desarmar)
+	n=${1:?nombre}; S "systemctl stop uke-deadman-$n.timer && echo desarmado" ;;
+deshacer)
+	n=${1:?nombre}; S "f=/run/uke-deadman-$n.deshacer; [ -f \$f ] || { echo 'no guardé la orden de deshacer de $n'; exit 1; }; sh -c \"\$(cat \$f)\" && echo \"\$(date -Is) $n: deshecho a mano\" >> /var/log/uke-deadman.log && rm -f \$f && echo deshecho" ;;
+*) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

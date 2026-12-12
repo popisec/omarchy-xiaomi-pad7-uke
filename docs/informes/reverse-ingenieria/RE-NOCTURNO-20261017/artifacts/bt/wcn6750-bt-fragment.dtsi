@@ -1,0 +1,79 @@
+/* BORRADOR — NO APLICAR SIN REVISIÓN (RE-BT-WCN6750.md)
+ * Fragmento DT mainline para BT WCN6750 (uart10 serial@888000 + nodo serdev).
+ * Integración prevista: mismo pipeline fdtoverlay que los frags wifi (dtbo),
+ * o directo en xiaomi-uke.dts. Requiere ANTES el grupo regulators-3 pmr735a
+ * (plantilla en lamma-qrd.dts:397, vreg_s3e_2p4 1.6-2.4V) para vddrfa2p2.
+ *
+ * Mapeo vendor -> mainline verificado en RE-BT-WCN6750.md §1-§2:
+ *   TLMM 156 (bt-reset) -> enable-gpios | TLMM 80 (sw-ctrl) -> swctrl-gpios
+ *   SMPB3 s3 (968-1040mV) -> vddaon/vddbtcxmx/vddrfacmn/vddrfa0p8
+ *   SMPB1 s1 (1856-2040mV) -> vddrfa1p7 | SMPB2 s2 (1256-1408mV) -> vddrfa1p2
+ *   PM735A S3 (1.6-2.4V) -> vddrfa2p2 | LDOB7 (1.8V) -> vddio
+ */
+
+/* 0) Grupo pmr735a (falta en xiaomi-uke.dts; copiar de lamma-qrd.dts:397):
+&apps_rsc {
+	regulators-3 {
+		compatible = "qcom,pmr735a-rpmh-regulators";
+		qcom,pmic-id = "e";
+
+		vreg_s3e_2p4: smps3 {
+			regulator-name = "vreg_s3e_2p4";
+			regulator-min-microvolt = <1600000>;
+			regulator-max-microvolt = <2400000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+};
+*/
+
+/* 1) vddasd: el vendor NO tiene rail ASD pero hci_qca.c qca_init_regulators()
+ * hace bulk_get de los 9 vregs (HECHO, hci_qca.c:2358-2374): sin esta supply
+ * el probe falla. Opción conservadora: fixed-regulator always-on 0.95V/200uA.
+ * REVISAR contra esquema/ABL antes de hornear: alternativa es colgarlo de un
+ * rail existente. NO VERIFICADO eléctricamente. */
+&soc {
+	vreg_bt_asd: regulator-bt-asd {
+		compatible = "regulator-fixed";
+		regulator-name = "vreg_bt_asd";
+		regulator-min-microvolt = <950000>;
+		regulator-max-microvolt = <950000>;
+		regulator-always-on;
+	};
+};
+
+/* 2) UART + nodo serdev (uart10 ya existe en palawan.dtsi:1344, disabled;
+ * pinctrl qup_uart10_default (gpio42/43 TX/RX) + qup_uart10_cts_rts
+ * (gpio40/41), qup1_se2 — coincide con el 888000 vendor). */
+&uart10 {
+	status = "okay";
+
+	bluetooth: bluetooth {
+		compatible = "qcom,wcn6750-bt";
+
+		/* TLMM 156 = qcom,bt-reset-gpio vendor; mainline lo maneja
+		 * como bt_en: OUT_LOW en probe, pulso 0 -> 50ms -> 1 -> 50ms
+		 * en setup (hci_qca.c:1807-1817). flags 0 = ACTIVE_HIGH. */
+		enable-gpios = <&tlmm 156 GPIO_ACTIVE_HIGH>;
+		/* TLMM 80 = qcom,bt-sw-ctrl-gpio vendor; mainline lo abre
+		 * GPIOD_IN y es OBLIGATORIO para wcn6750 (probe falla sin
+		 * él, hci_qca.c:2492-2500). Solo lectura de estado. */
+		swctrl-gpios = <&tlmm 80 GPIO_ACTIVE_HIGH>;
+
+		vddio-supply     = <&vreg_l7b_1p8>;
+		vddaon-supply    = <&vreg_s3b_1p04>;
+		vddbtcxmx-supply = <&vreg_s3b_1p04>;
+		vddrfacmn-supply = <&vreg_s3b_1p04>;
+		vddrfa0p8-supply = <&vreg_s3b_1p04>;
+		vddrfa1p7-supply = <&vreg_s1b_2p04>;
+		vddrfa1p2-supply = <&vreg_s2b_1p4>;
+		vddrfa2p2-supply = <&vreg_s3e_2p4>;
+		vddasd-supply    = <&vreg_bt_asd>;
+
+		/* init 115200 -> oper min(proto 3M, max-speed); ejemplo del
+		 * binding wcn6750: 3200000. Si inestable, quitar y cae a 3M. */
+		max-speed = <3200000>;
+		/* firmware-name opcional: sin ella usa qca/msbtfw12.mbn +
+		 * qca/msnv12.bin por ROM 1.2 (btqca.c). NO poner. */
+	};
+};

@@ -1,0 +1,10 @@
+extra-uke/qcom_q6v5_pas.ko: extra-uke/qcom_pil_info.ko extra-uke/qcom_common.ko extra-uke/qcom_glink_smem.ko extra-uke/qcom_q6v5.ko
+extra-uke/qcom_battmgr.ko: extra-uke/pmic_glink.ko
+extra-uke/qcom_glink_smem.ko:
+extra-uke/ucsi_glink.ko: extra-uke/pmic_glink.ko
+extra-uke/qcom_pd_mapper.ko:
+extra-uke/qcom_pil_info.ko:
+extra-uke/qcom_common.ko: extra-uke/qcom_glink_smem.ko
+extra-uke/qrtr-smd.ko:
+extra-uke/qcom_q6v5.ko:
+extra-uke/pmic_glink.ko:

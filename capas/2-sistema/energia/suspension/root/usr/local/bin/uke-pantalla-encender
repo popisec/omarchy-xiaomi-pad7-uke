@@ -1,0 +1,34 @@
+#!/bin/bash
+# uke-pantalla-encender [boton|despertar|manual] — DPMS on + deshacer el atenuado de hypridle (corre como omarchy). 26-oct-2026.
+#  boton:     lo llama uke-power-button cuando la pantalla estaba en reposo.
+#  despertar: after_sleep_cmd de hypridle. Al despertar por la funda no hay evento de entrada, asi que hypridle no hace su
+#             on-resume (dpms on, brillo) y la pantalla se quedaba negra. Solo actua si desperto la funda (o el boton) y la tapa
+#             esta abierta: un despertar por RTC o con la funda cerrada no enciende nada.
+# El atenuado se detecta por el marcador $XDG_RUNTIME_DIR/uke-reposo (lo pone el listener de atenuado de hypridle, lo quita su
+# on-resume); asi no se restaura un brillo guardado viejo cuando no hubo atenuado.
+R=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
+motivo=${1:-manual}
+log() { logger -t uke-pantalla -- "$*"; }
+if [ "$motivo" = despertar ]; then
+	irq=$(cat /sys/power/pm_wakeup_irq 2>/dev/null)
+	fuente=$(cat "/sys/kernel/irq/$irq/actions" 2>/dev/null)
+	case $fuente in
+	*lid-hall*|*pwrkey*) ;;
+	*) log "despertar por irq ${irq:-?} (${fuente:-?}): no se toca la pantalla"; exit 0 ;;
+	esac
+	# el gpio-keys de la funda informa SW_LID tras su debounce (400 ms): esperar a que logind tenga el estado nuevo
+	sleep 0.6
+	if [ "$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager LidClosed 2>/dev/null)" = "b true" ]; then
+		log "despertar por $fuente con la tapa cerrada: no se enciende"
+		exit 0
+	fi
+fi
+off=$(hyprctl monitors -j 2>/dev/null | jq '[.[] | select(.dpmsStatus == false)] | length' 2>/dev/null)
+hyprctl dispatch 'hl.dsp.dpms({ action = "on" })' >/dev/null 2>&1
+atenuada=no
+if [ -e "$R/uke-reposo" ]; then
+	brightnessctl -rd uke-backlight >/dev/null 2>&1 && atenuada=restaurada
+	date +%s%N > "$R/uke-reposo.fin"
+	rm -f "$R/uke-reposo"
+fi
+log "encender ($motivo${fuente:+, $fuente}): monitores_dpms_off=${off:-?} atenuado=$atenuada brillo=$(brightnessctl -d uke-backlight g 2>/dev/null)"

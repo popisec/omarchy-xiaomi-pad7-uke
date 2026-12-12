@@ -1,0 +1,82 @@
+--- a/dist/scripts/blue_light_filter.sh	2026-10-28 10:28:01.960685031 +0100
++++ b/dist/scripts/blue_light_filter.sh	2026-10-28 10:50:37.884616824 +0100
+@@ -7,6 +7,8 @@
+ UPDATE_INTERVAL=300
+ PIDDIR="${XDG_RUNTIME_DIR:-/tmp}/quickshell-bluelight"
+ 
++# uke (28-oct-2026): caching.sh mira $SERPANTINUM_DIR y la shell no lo exporta: con set -u moría aquí («unbound variable»).
++SERPANTINUM_DIR="${SERPANTINUM_DIR:-}"
+ source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/caching.sh"
+ 
+ qs_ensure_cache "bluelight"
+@@ -473,6 +475,70 @@
+     echo "running"
+ }
+ 
++# uke (28-oct-2026): wl-gammarelay-rs no está en los repos de Arch ARM; el filtro va con hyprsunset (extra), que cambia
++# la CTM del CRTC del DSI (comprobado: a 3500 K, verde 0,754 y azul 0,551; al salir vuelve a la identidad). Mismas
++# órdenes (set/reset/status) y un solo monitor: la temperatura va por «hyprctl hyprsunset», y reset para el proceso.
++output_exists() { [[ "$1" == "/" ]]; }
++object_path() { echo "/"; }
++
++set_property_safe() {
++    [[ "$2" == "Temperature" ]] || return 0
++    if [[ "$(hyprctl hyprsunset temperature 2>/dev/null)" == "$4" ]]; then
++        return 0
++    fi
++    if ! hyprctl hyprsunset temperature "$4" >/dev/null 2>&1; then
++        log "Failed to set temperature $4."
++        return 1
++    fi
++}
++
++gammarelay_running() {
++    [[ "$(hyprctl hyprsunset temperature 2>/dev/null)" =~ ^[0-9]+$ ]]
++}
++
++ensure_single_gammarelay() {
++    local count
++    count="$(pgrep -u "$(id -u)" -x hyprsunset 2>/dev/null | wc -l || true)"
++    if (( count > 1 )) || { (( count == 1 )) && ! gammarelay_running; }; then
++        pkill -u "$(id -u)" -x hyprsunset 2>/dev/null || true
++        local i=0
++        while pgrep -u "$(id -u)" -x hyprsunset >/dev/null 2>&1 && (( i < 100 )); do
++            sleep 0.01
++            i=$((i+1))
++        done
++    fi
++}
++
++gammarelay_start() {
++    local target_temp="${1:-$DAY_TEMP}"
++    require_binary hyprsunset
++
++    log "Starting hyprsunset."
++    nohup hyprsunset -t "$target_temp" </dev/null >/dev/null 2>&1 &
++    disown
++    local i=0
++    while ! gammarelay_running && (( i < 300 )); do
++        sleep 0.01
++        i=$((i+1))
++    done
++}
++
++gammarelay_reset() {
++    local output="${1:-}"
++
++    mkdir -p "$PIDDIR"
++    local lockfile="$PIDDIR/lock-$(pid_key "$output").lock"
++    exec 200>"$lockfile"
++    flock 200
++
++    stop_auto_loop "$output"
++    log "Stopping hyprsunset (it restores the identity matrix on exit)."
++    pkill -u "$(id -u)" -x hyprsunset 2>/dev/null || true
++
++    flock -u 200 2>/dev/null || true
++    exec 200>&-
++}
++
+ [[ $# -ge 1 ]] || usage
+ 
+ CMD="$1"

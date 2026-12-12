@@ -1,0 +1,459 @@
+#!/usr/bin/env python3
+"""uke-pen-mapper — ayudante de sesion del lapiz (usuario omarchy). 27-oct-2026.
+
+Le dice al demonio tactil (uke_pen_route, por /run/uke-lapiz.sock) DONDE el lapiz es lapiz (las ventanas visibles de las apps de
+«tableta» de ~/.config/uke-pen.conf) y que hace cada boton con la ventana activa. Fuera de esas zonas el demonio emite el lapiz
+como un dedo. Escucha los eventos de Hyprland (socket2) y manda el estado al cambiar y como latido cada LATIDO s; si muere, el
+demonio vuelve solo al comportamiento de siempre a los TTL s. Ejecuta las acciones «comando» y «hypr» que el demonio le devuelve.
+
+  uke-pen-mapper              servicio (systemd --user: uke-pen-mapper.service)
+  uke-pen-mapper --check [clase]   valida el fichero y muestra el mapa (de la clase dada o del general)
+  uke-pen-mapper --status     estado que se mandaria ahora (zonas en pixeles del panel, mapa de la ventana activa)
+Recarga: al guardar el fichero (se mira cada segundo) o con SIGHUP.
+"""
+import configparser, fnmatch, glob, json, os, select, signal, socket, subprocess, sys, time
+
+PEN_SOCK = "/run/uke-lapiz.sock"
+CONF = os.path.expanduser("~/.config/uke-pen.conf")
+CONF_DEFAULT = "/usr/local/share/uke/lapiz/uke-pen.conf"
+PANEL_W, PANEL_H = 3200, 2136           # espacio de to_screen de uke-touchd (nodos tactil, tableta y tactil del lapiz)
+LATIDO, TTL = 5.0, 15.0
+PTR_MAX = 65535
+# Matrices de calibracion de libinput que Hyprland aplica con input:touchdevice:transform / input:tablet:transform
+# (u', v') = (a u + b v + c, d u + e v + f), u y v normalizados del dispositivo; (u', v') normalizados del monitor
+MATRICES = {0: (1, 0, 0, 0, 1, 0), 1: (0, -1, 1, 1, 0, 0), 2: (-1, 0, 1, 0, -1, 1), 3: (0, 1, 0, -1, 0, 1)}
+BUTTONS = {"pequeno": "small", "pequeño": "small", "grande-arriba": "big_up", "grande-abajo": "big_down"}
+SIMPLE = {"ninguna": {"a": "none"}, "nada": {"a": "none"}, "clic-derecho": {"a": "click", "b": "right"},
+          "clic-medio": {"a": "click", "b": "middle"}, "clic": {"a": "click", "b": "left"}, "clic-izquierdo": {"a": "click", "b": "left"},
+          "boton-lapiz": {"a": "stylus"}, "goma": {"a": "eraser"}, "deshacer": "tecla ctrl+z", "rehacer": "tecla ctrl+shift+z"}
+
+KEYS = {"esc": 1, "escape": 1, "minus": 12, "menos": 12, "equal": 13, "igual": 13, "backspace": 14, "retroceso": 14, "tab": 15,
+        "leftbrace": 26, "rightbrace": 27, "enter": 28, "return": 28, "intro": 28, "ctrl": 29, "control": 29, "leftctrl": 29,
+        "semicolon": 39, "apostrophe": 40, "grave": 41, "shift": 42, "mayus": 42, "leftshift": 42, "backslash": 43, "comma": 51,
+        "coma": 51, "dot": 52, "period": 52, "punto": 52, "slash": 53, "rightshift": 54, "alt": 56, "leftalt": 56, "space": 57,
+        "espacio": 57, "capslock": 58, "f11": 87, "f12": 88, "rightctrl": 97, "print": 99, "sysrq": 99, "altgr": 100, "rightalt": 100,
+        "home": 102, "inicio": 102, "up": 103, "arriba": 103, "pageup": 104, "page_up": 104, "prior": 104, "repag": 104, "left": 105,
+        "izquierda": 105, "right": 106, "derecha": 106, "end": 107, "fin": 107, "down": 108, "abajo": 108, "pagedown": 109,
+        "page_down": 109, "next": 109, "avpag": 109, "insert": 110, "delete": 111, "supr": 111, "mute": 113, "volumedown": 114,
+        "volumeup": 115, "pause": 119, "super": 125, "meta": 125, "win": 125, "leftmeta": 125, "rightmeta": 126, "menu": 127,
+        "compose": 127, "nextsong": 163, "playpause": 164, "previoussong": 165, "stopcd": 166, "back": 158, "forward": 159,
+        "brightnessdown": 224, "brightnessup": 225}
+KEYS.update({c: n for c, n in zip("1234567890", range(2, 12))})
+KEYS.update({c: n for c, n in zip("qwertyuiop", range(16, 26))})
+KEYS.update({c: n for c, n in zip("asdfghjkl", range(30, 39))})
+KEYS.update({c: n for c, n in zip("zxcvbnm", range(44, 51))})
+KEYS.update({"f%d" % i: 58 + i for i in range(1, 11)})
+KEYS.update({"f%d" % i: 170 + i for i in range(13, 25)})          # KEY_F13 = 183 ... KEY_F24 = 194
+
+
+def log(*a):
+    print("uke-pen-mapper:", *a, flush=True)
+
+
+# ------------------------------------------------------------------ configuracion
+def parse_keys(combo):
+    codes = []
+    for k in combo.lower().replace(" ", "").split("+"):
+        if k not in KEYS:
+            raise ValueError("tecla desconocida «%s»" % k)
+        codes.append(KEYS[k])
+    if not codes:
+        raise ValueError("combinacion vacia")
+    return codes
+
+
+def parse_action(text):
+    """-> (accion para el demonio, orden para el ayudante o None)."""
+    t = text.strip()
+    s = SIMPLE.get(t.lower())
+    if isinstance(s, str):
+        t, s = s, None
+    if s is not None:
+        return dict(s), None
+    verb, _, arg = t.partition(" ")
+    verb, arg = verb.lower(), arg.strip()
+    if verb == "tecla":
+        return {"a": "keys", "codes": parse_keys(arg)}, None
+    if verb == "comando" and arg:
+        return {"a": "helper"}, ["sh", "-c", arg]
+    if verb == "hypr" and arg:
+        return {"a": "helper"}, ["hyprctl", "eval", "hl.dispatch(%s)" % arg if arg.startswith("hl.dsp.") else arg]
+    raise ValueError("accion desconocida «%s»" % text)
+
+
+def parse_key(k):
+    """«pequeno», «pequeno.lejos», «pequeno+grande-arriba» -> clave del demonio («small», «small@far», «small+big_up»)."""
+    far = k.endswith(".lejos")
+    base = k[:-6] if far else k
+    parts = base.split("+")
+    if any(p not in BUTTONS for p in parts) or len(parts) > 2 or (far and len(parts) > 1) or len(set(parts)) != len(parts):
+        raise ValueError("boton desconocido «%s» (pequeno, grande-arriba, grande-abajo, «.lejos», «a+b»)" % k)
+    return "+".join(BUTTONS[p] for p in parts) + ("@far" if far else "")
+
+
+class Config:
+    def __init__(self, path):
+        self.path = path
+        cp = configparser.ConfigParser(delimiters=("=",), comment_prefixes=("#", ";"), inline_comment_prefixes=None,
+                                       interpolation=None, default_section="__ninguna__")
+        with open(path, encoding="utf-8") as f:
+            cp.read_file(f)
+        self.errors = []
+        g = cp["general"] if cp.has_section("general") else {}
+        self.tablet = (g.get("tableta", "uke-notes") or "").lower().split()
+        self.touch = (g.get("tactil", "si") or "si").strip().lower() not in ("no", "0", "false", "off")
+        self.maps = []                       # [(glob o None, {clave: (accion, orden)})]
+        for sec in cp.sections():
+            if sec == "botones":
+                pat = None
+            elif sec.startswith("app "):
+                pat = sec[4:].strip().lower()
+            else:
+                if sec != "general":
+                    self.errors.append("seccion desconocida [%s]" % sec)
+                continue
+            m = {}
+            for k, v in cp.items(sec):
+                try:
+                    m[parse_key(k.strip().lower())] = parse_action(v)
+                except ValueError as e:
+                    self.errors.append("[%s] %s: %s" % (sec, k, e))
+            self.maps.append((pat, m))
+        self.maps.sort(key=lambda pm: pm[0] is not None)           # [botones] primero, luego las apps en orden
+
+    def is_tablet(self, cls):
+        c = (cls or "").lower()
+        return any(fnmatch.fnmatchcase(c, p) for p in self.tablet)
+
+    def resolve(self, cls):
+        c = (cls or "").lower()
+        out = {}
+        for pat, m in self.maps:
+            if pat is None or fnmatch.fnmatchcase(c, pat):
+                out.update(m)
+        return out
+
+
+def load_config():
+    path = CONF if os.path.exists(CONF) else CONF_DEFAULT
+    return Config(path)
+
+
+# ------------------------------------------------------------------ Hyprland
+def hypr_dir():
+    rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+    sig = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if sig and os.path.exists(os.path.join(rt, "hypr", sig, ".socket.sock")):
+        return os.path.join(rt, "hypr", sig)
+    dirs = sorted((d for d in glob.glob(os.path.join(rt, "hypr", "*")) if os.path.exists(os.path.join(d, ".socket.sock"))),
+                  key=os.path.getmtime)
+    return dirs[-1] if dirs else None
+
+
+def hypr_req(d, req):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(2)
+    try:
+        s.connect(os.path.join(d, ".socket.sock"))
+        s.sendall(req.encode())
+        buf = b""
+        while True:
+            b = s.recv(65536)
+            if not b:
+                break
+            buf += b
+        return buf.decode(errors="replace")
+    finally:
+        s.close()
+
+
+def hypr_json(d, what):
+    return json.loads(hypr_req(d, "j/" + what))
+
+
+def getoption_int(d, name, default=0):
+    try:
+        v = hypr_json(d, "getoption " + name)
+        return int(v.get("int", default))
+    except (ValueError, OSError, AttributeError, TypeError):
+        return default
+
+
+# ------------------------------------------------------------------ geometria
+def mon_logical(m):
+    s = m.get("scale") or 1
+    w, h = m["width"] / s, m["height"] / s
+    return (h, w) if m.get("transform", 0) % 2 else (w, h)
+
+
+def panel_affine(m, tf):
+    """Afin panel(px) -> logico global para el monitor m con la matriz de transform tf: (X, Y) = (A px + B py + C, D px + E py + F)."""
+    a, b, c, d, e, f = MATRICES.get(tf % 4, MATRICES[0])
+    lw, lh = mon_logical(m)
+    return (a * lw / PANEL_W, b * lw / PANEL_H, c * lw + m["x"], d * lh / PANEL_W, e * lh / PANEL_H, f * lh + m["y"])
+
+
+def invert(A):
+    a, b, c, d, e, f = A
+    det = a * e - b * d
+    return (e / det, -b / det, (b * f - c * e) / det, -d / det, a / det, (c * d - a * f) / det)
+
+
+def apply(A, x, y):
+    return A[0] * x + A[1] * y + A[2], A[3] * x + A[4] * y + A[5]
+
+
+def window_rects(clients, monitors, cfg, tf):
+    """Rectangulos en pixeles del panel de las ventanas visibles de las apps de tableta (recortados al monitor del panel)."""
+    vis = set()
+    for m in monitors:
+        vis.add(m.get("activeWorkspace", {}).get("id"))
+        sw = m.get("specialWorkspace", {}).get("id")
+        if sw:
+            vis.add(sw)
+    panel = next((m for m in monitors if m.get("name") == "DSI-1"), monitors[0] if monitors else None)
+    if panel is None:
+        return []
+    A = panel_affine(panel, tf)
+    inv = invert(A)
+    lw, lh = mon_logical(panel)
+    out = []
+    for c in clients:
+        if not c.get("mapped", True) or c.get("hidden") or c.get("workspace", {}).get("id") not in vis or not cfg.is_tablet(c.get("class")):
+            continue
+        x0, y0 = c["at"]
+        x1, y1 = x0 + c["size"][0], y0 + c["size"][1]
+        x0, y0 = max(x0, panel["x"]), max(y0, panel["y"])
+        x1, y1 = min(x1, panel["x"] + lw), min(y1, panel["y"] + lh)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        pts = [apply(inv, x, y) for x, y in ((x0, y0), (x1, y0), (x0, y1), (x1, y1))]
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        out.append([int(min(xs)), int(min(ys)), int(round(max(xs))), int(round(max(ys)))])
+    return out
+
+
+def ptr_affine(monitors, tf):
+    """Afin panel(px) -> puntero absoluto 0..65535 sobre la caja de todos los monitores (lo que hace Hyprland con un raton absoluto)."""
+    panel = next((m for m in monitors if m.get("name") == "DSI-1"), monitors[0] if monitors else None)
+    if panel is None:
+        return None
+    boxes = [(m["x"], m["y"]) + tuple(mon_logical(m)) for m in monitors]
+    bx, by = min(b[0] for b in boxes), min(b[1] for b in boxes)
+    bw, bh = max(b[0] + b[2] for b in boxes) - bx, max(b[1] + b[3] for b in boxes) - by
+    A = panel_affine(panel, tf)
+    kx, ky = PTR_MAX / bw, PTR_MAX / bh
+    return [A[0] * kx, A[1] * kx, (A[2] - bx) * kx, A[3] * ky, A[4] * ky, (A[5] - by) * ky]
+
+
+# ------------------------------------------------------------------ servicio
+class Mapper:
+    def __init__(self):
+        self.cfg, self.cfg_mtime = None, None
+        self.reload()
+        rt = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())
+        self.reply = os.path.join(rt, "uke-pen-mapper.sock")
+        if os.path.exists(self.reply):
+            os.unlink(self.reply)
+        self.rsock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.rsock.bind(self.reply)
+        os.chmod(self.reply, 0o600)                # solo el demonio (root) y este usuario
+        self.out = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.hd = None
+        self.ev = None
+        self.ev_buf = b""
+        self.cmds = {}
+        self.last, self.last_sent, self.last_err = None, 0.0, None
+        self.refresh_at = []
+
+    def reload(self):
+        try:
+            path = CONF if os.path.exists(CONF) else CONF_DEFAULT
+            mt = os.stat(path).st_mtime
+            if self.cfg is not None and (path, mt) == self.cfg_mtime:
+                return False
+            cfg = Config(path)
+            self.cfg, self.cfg_mtime = cfg, (path, mt)
+            log("configuracion %s cargada (%d secciones de botones, tableta: %s)%s" % (
+                path, len(cfg.maps), " ".join(cfg.tablet) or "-", "; ERRORES: " + " | ".join(cfg.errors) if cfg.errors else ""))
+            return True
+        except (OSError, configparser.Error) as e:
+            if self.cfg is None:
+                self.cfg = Config.__new__(Config)
+                self.cfg.tablet, self.cfg.touch, self.cfg.maps, self.cfg.errors, self.cfg.path = ["uke-notes"], True, [], [], "-"
+            log("no se pudo leer la configuracion (%r): sigo con la anterior" % (e,))
+            self.cfg_mtime = None
+            return False
+
+    def connect_events(self):
+        self.hd = hypr_dir()
+        if self.hd is None:
+            return False
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(os.path.join(self.hd, ".socket2.sock"))
+            s.setblocking(False)
+            self.ev, self.ev_buf = s, b""
+            log("conectado a Hyprland (%s)" % os.path.basename(self.hd))
+            return True
+        except OSError:
+            self.ev = None
+            return False
+
+    def state(self):
+        clients = hypr_json(self.hd, "clients")
+        monitors = hypr_json(self.hd, "monitors")
+        active = hypr_json(self.hd, "activewindow")
+        tf = getoption_int(self.hd, "input:touchdevice:transform", 0)
+        if tf < 0:
+            tf = next((m.get("transform", 0) for m in monitors if m.get("name") == "DSI-1"), 0)
+        cls = active.get("class", "") if isinstance(active, dict) else ""
+        m = self.cfg.resolve(cls)
+        self.cmds = {k: v[1] for k, v in m.items() if v[1] is not None}
+        ctl = {"rects": window_rects(clients, monitors, self.cfg, tf), "ptr": ptr_affine(monitors, tf),
+               "btn": {k: v[0] for k, v in m.items()}, "reply": self.reply, "ttl": TTL, "touch": self.cfg.touch}
+        return ctl, cls
+
+    def push(self, force=False):
+        try:
+            ctl, cls = self.state()
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            if repr(e) != self.last_err:
+                log("no se pudo leer el estado de Hyprland (%r)" % (e,))
+                self.last_err = repr(e)
+            self.ev = None
+            return
+        now = time.monotonic()
+        if ctl == self.last and not force and now - self.last_sent < LATIDO:
+            return
+        if ctl != self.last:
+            log("ventana activa %s: %d zonas de lapiz %s, botones %s" % (cls or "-", len(ctl["rects"]), ctl["rects"],
+                                                                          ", ".join("%s=%s" % kv for kv in sorted(_short(ctl["btn"]).items()))))
+        try:
+            self.out.sendto(json.dumps({"ctl": ctl}).encode(), PEN_SOCK)
+            self.last_err = None
+        except OSError as e:
+            if repr(e) != self.last_err:
+                log("el demonio del lapiz no responde en %s (%r): reintento" % (PEN_SOCK, e))
+                self.last_err = repr(e)
+        self.last, self.last_sent = ctl, now
+
+    def on_reply(self):
+        while True:
+            try:
+                data = self.rsock.recv(4096)
+            except BlockingIOError:
+                return
+            try:
+                m = json.loads(data.decode())
+            except (ValueError, UnicodeDecodeError):
+                continue
+            if not isinstance(m, dict) or not m.get("down"):
+                continue
+            cmd = self.cmds.get(m.get("run"))
+            if cmd is None:
+                continue
+            env = dict(os.environ)
+            if self.hd:
+                env["HYPRLAND_INSTANCE_SIGNATURE"] = os.path.basename(self.hd)
+            try:
+                subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
+                log("boton %s -> %s" % (m.get("run"), " ".join(cmd)))
+            except OSError as e:
+                log("boton %s: no se pudo ejecutar %s (%r)" % (m.get("run"), cmd, e))
+
+    def run(self):
+        self.rsock.setblocking(False)
+        hup = []
+        signal.signal(signal.SIGHUP, lambda *_: hup.append(1))
+        next_cfg = 0.0
+        while True:
+            now = time.monotonic()
+            if self.ev is None and not self.connect_events():
+                time.sleep(2)
+                continue
+            if hup or now >= next_cfg:
+                if self.reload() or hup:
+                    self.push(force=True)
+                hup.clear()
+                next_cfg = now + 1.0
+            due = [t for t in self.refresh_at if t <= now]
+            if due:
+                self.refresh_at = [t for t in self.refresh_at if t > now]
+                self.push()
+            if now - self.last_sent >= LATIDO:
+                self.push(force=True)
+            timeout = min([next_cfg, self.last_sent + LATIDO] + self.refresh_at) - time.monotonic()
+            try:
+                r, _, _ = select.select([self.ev, self.rsock], [], [], max(0.01, timeout))
+            except (OSError, ValueError):
+                self.ev = None
+                continue
+            if self.rsock in r:
+                self.on_reply()
+            if self.ev in r:
+                try:
+                    b = self.ev.recv(65536)
+                except OSError:
+                    b = b""
+                if not b:
+                    log("Hyprland cerro el socket de eventos: reconecto")
+                    self.ev = None
+                    continue
+                self.ev_buf += b
+                lines = self.ev_buf.split(b"\n")
+                self.ev_buf = lines.pop()
+                if any(l.split(b">>")[0] in EVENTS for l in lines):
+                    t = time.monotonic()
+                    self.push()
+                    self.refresh_at += [t + 0.3, t + 1.0]          # las animaciones de las ventanas cambian «at» y «size» despues
+
+
+EVENTS = {b"activewindow", b"activewindowv2", b"openwindow", b"closewindow", b"movewindow", b"movewindowv2", b"workspace",
+          b"workspacev2", b"focusedmon", b"focusedmonv2", b"fullscreen", b"changefloatingmode", b"monitoradded", b"monitorremoved",
+          b"configreloaded", b"activespecial", b"activespecialv2", b"windowtitle"}
+
+
+def _short(btn):
+    out = {}
+    for k, a in btn.items():
+        t = a["a"]
+        out[k] = t + ("(%s)" % ",".join(map(str, a["codes"])) if t == "keys" else "(%s)" % a["b"] if t == "click" else "")
+    return out
+
+
+def main(argv):
+    if len(argv) > 1 and argv[1] == "--check":
+        try:
+            cfg = load_config()
+        except (OSError, configparser.Error) as e:
+            print("ERROR: %s" % e)
+            return 1
+        cls = argv[2] if len(argv) > 2 else ""
+        print("fichero: %s" % cfg.path)
+        print("tableta: %s   tactil: %s" % (" ".join(cfg.tablet), "si" if cfg.touch else "no"))
+        print("clase «%s»: %s" % (cls, "LAPIZ (tableta)" if cfg.is_tablet(cls) else "dedo"))
+        for k, (a, cmd) in sorted(cfg.resolve(cls).items()):
+            print("  %-16s %s%s" % (k, json.dumps(a), "  -> " + " ".join(cmd) if cmd else ""))
+        for e in cfg.errors:
+            print("ERROR: %s" % e)
+        return 1 if cfg.errors else 0
+    if len(argv) > 1 and argv[1] == "--status":
+        m = Mapper.__new__(Mapper)
+        m.cfg, m.cfg_mtime, m.reply = None, None, "(sin servicio)"
+        m.reload()
+        m.hd = hypr_dir()
+        if m.hd is None:
+            print("Hyprland no encontrado")
+            return 1
+        ctl, cls = m.state()
+        print("ventana activa: %s" % cls)
+        print(json.dumps(ctl, indent=1))
+        return 0
+    m = Mapper()
+    log("en marcha; respuestas en %s" % m.reply)
+    m.run()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

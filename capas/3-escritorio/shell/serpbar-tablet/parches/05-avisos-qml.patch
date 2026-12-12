@@ -1,0 +1,124 @@
+--- a/dist/quickshell/reusables/display/MarqueeText.qml
++++ b/dist/quickshell/reusables/display/MarqueeText.qml
+@@ -98,7 +98,7 @@
+         height: textRow.height
+         y: Math.round((root.height - height) / 2)
+ 
+-        property variant source: textSource
++        property Item source: textSource
+         property vector2d itemSize: Qt.vector2d(width, height)
+         property vector2d srcSize: Qt.vector2d(textRow.width, textRow.height)
+         property real offset: -root.scrollX
+--- a/dist/quickshell/reusables/media/WavySeekBar.qml
++++ b/dist/quickshell/reusables/media/WavySeekBar.qml
+@@ -58,8 +58,10 @@
+     // so the phase loops over 10 cycles without a jump.
+     property real phase: 0
+     NumberAnimation on phase {
++        // OJO: ligar `paused` a `running` hacia que Qt llamase setPaused() sobre una
++        // animacion ya parada (aviso de Qt). Se liga a bar.active, igual que running.
+         running: bar.active
+-        paused: running && !(bar.playing || bar.ampFactor > 0.001)
++        paused: bar.active && !(bar.playing || bar.ampFactor > 0.001)
+         from: 0
+         to: Math.PI * 20
+         duration: bar.cycleMs * 10
+--- a/dist/quickshell/singletons/audio/MprisController.qml
++++ b/dist/quickshell/singletons/audio/MprisController.qml
+@@ -14,7 +14,7 @@
+         for (let i = 0; i < players.length; i++) {
+             states.push(players[i].isPlaying);
+             states.push(players[i].canControl);
+-            states.push(players[i].busName);
++            states.push(players[i].dbusName);
+         }
+         return states;
+     }
+@@ -24,10 +24,10 @@
+     readonly property MprisPlayer activePlayer: {
+         let _ = _playerWatch;
+         try {
+-            let players = Mpris.players.values.filter(p => p).sort((a, b) => (a.busName || "").localeCompare(b.busName || ""));
++            let players = Mpris.players.values.filter(p => p).sort((a, b) => (a.dbusName || a.identity || "").localeCompare(b.dbusName || b.identity || ""));
+             let playing = players.find(p => p.isPlaying);
+             if (playing) return playing;
+-            let last = root.lastPlayingBus !== "" ? players.find(p => p.busName === root.lastPlayingBus) : null;
++            let last = root.lastPlayingBus !== "" ? players.find(p => (p.dbusName || p.identity) === root.lastPlayingBus) : null;
+             if (last) return last;
+             let loaded = players.find(p => p.playbackState !== MprisPlaybackState.Stopped && p.trackTitle !== "");
+             if (loaded) return loaded;
+@@ -39,7 +39,7 @@
+         }
+     }
+ 
+-    readonly property string activePlayerId: activePlayer ? (activePlayer.busName || activePlayer.identity || "") : ""
++    readonly property string activePlayerId: activePlayer ? (activePlayer.dbusName || activePlayer.identity || "") : ""
+     readonly property bool hasActivePlayer: activePlayer !== null
+     readonly property bool isPlaying: {
+         try {
+@@ -87,7 +87,7 @@
+ 
+     onActivePlayerChanged: {
+         if (root.activePlayer && root.activePlayer.isPlaying) {
+-            root.lastPlayingBus = root.activePlayer.busName || "";
++            root.lastPlayingBus = root.activePlayer.dbusName || root.activePlayer.identity || "";
+         }
+         if (root.activePlayer) {
+             root.livePosition = root.activePlayer.position;
+--- a/dist/quickshell/singletons/info/SystemInfo.qml
++++ b/dist/quickshell/singletons/info/SystemInfo.qml
+@@ -44,7 +44,6 @@
+         cpuFile.reload();
+         memFile.reload();
+         uptimeFile.reload();
+-        chassisFile.reload();
+ 
+         hwProc.running = false;
+         hwProc.running = true;
+@@ -75,20 +74,8 @@
+         root.fetch();
+     }
+ 
+-    FileView {
+-        id: chassisFile
+-        path: "/sys/class/dmi/id/chassis_type"
+-        onLoaded: {
+-            let txt = text();
+-            if (txt) {
+-                let code = parseInt(txt.trim());
+-                let laptopCodes = [8, 9, 10, 11, 14, 30, 31, 32];
+-                if (laptopCodes.indexOf(code) !== -1) {
+-                    root.isDesktop = false;
+-                }
+-            }
+-        }
+-    }
++    // uke-tablet: /sys/class/dmi/id/chassis_type no existe en ARM (sin DMI) y el FileView
++    // escupía un WARN en cada arranque. Se lee junto al resto de datos de hardware en hwProc.
+ 
+     FileView {
+         id: osReleaseFile
+@@ -265,7 +252,7 @@
+                     "has_battery=1; break; " +
+                 "fi; " +
+             "done; " +
+-            "echo \"$gpu|$disk_mod|$df_out|$avatar|$has_battery\""
++            "echo \"$gpu|$disk_mod|$df_out|$avatar|$has_battery|$(cat /sys/class/dmi/id/chassis_type 2>/dev/null)\""
+         ]
+         stdout: StdioCollector {
+             onStreamFinished: {
+@@ -282,6 +269,14 @@
+                     if (p[6] === "1") {
+                         root.isDesktop = false;
+                     }
++                    // chassis_type (si existe): 8/9/10/11/14/30/31/32 = portátil/tablet
++                    if (p.length >= 8 && p[7]) {
++                        let code = parseInt(p[7].trim());
++                        let laptopCodes = [8, 9, 10, 11, 14, 30, 31, 32];
++                        if (laptopCodes.indexOf(code) !== -1) {
++                            root.isDesktop = false;
++                        }
++                    }
+                 }
+             }
+         }

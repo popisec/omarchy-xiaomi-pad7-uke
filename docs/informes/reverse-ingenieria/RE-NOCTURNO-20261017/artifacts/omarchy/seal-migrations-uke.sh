@@ -1,0 +1,1 @@
+../../../../../../capas/3-escritorio/shell/omarchy/files/seal-migrations-uke.sh

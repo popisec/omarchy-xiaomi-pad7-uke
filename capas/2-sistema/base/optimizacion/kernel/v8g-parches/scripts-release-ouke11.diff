@@ -1,0 +1,38 @@
+--- a/usr/local/sbin/uke-audio-up.sh
++++ b/usr/local/sbin/uke-audio-up.sh
+@@ -49,7 +49,7 @@
+ 
+ cmd_up() {
+ 	[ "$(id -u)" = 0 ] || { echo "hace falta root" >&2; return 1; }
+-	case "$(uname -r)" in *senemos*ouke[4589]*|*senemos*ouke10*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8/ouke9/ouke10: no hago nada"; return 1 ;; esac
++	case "$(uname -r)" in *senemos*ouke[4589]*|*senemos*ouke10*|*senemos*ouke11*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8/ouke9/ouke10/ouke11: no hago nada"; return 1 ;; esac
+ 	local krel; krel=$(uname -r)
+ 	local f
+ 	for f in uke_audio_e2d snd-q6apm; do
+--- a/usr/local/sbin/uke-audio-amps-up.sh
++++ b/usr/local/sbin/uke-audio-amps-up.sh
+@@ -90,7 +90,7 @@
+ cmd_up() {
+ 	[ "$(id -u)" = 0 ] || { echo "hace falta root" >&2; return 1; }
+ 	[ -e "$ROOT/etc/uke/no-audio-amps" ] && { say "interruptor no-audio-amps: omito"; return 1; }
+-	case "$(uname -r)" in *senemos*ouke[4589]*|*senemos*ouke10*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8/ouke9/ouke10: no hago nada"; return 1 ;; esac
++	case "$(uname -r)" in *senemos*ouke[4589]*|*senemos*ouke10*|*senemos*ouke11*) ;; *) say "kernel $(uname -r) no es senemos ouke4/ouke5/ouke8/ouke9/ouke10/ouke11: no hago nada"; return 1 ;; esac
+ 	local f
+ 	[ "${UKE_AUDIO_NEED_APM:-1}" = 0 ] || [ -e "$APM_OK" ] || { say "la etapa 1 no dejo el marcador de APM vivo ($APM_OK): no monto ASoC (colgaria); omito"; return 1; }
+ 	if [ "$CARD_MOD" = uke_audio_e9a ]; then
+--- a/usr/lib/uke-camaras/uke-camaras-up.sh
++++ b/usr/lib/uke-camaras/uke-camaras-up.sh
+@@ -9,11 +9,13 @@
+ # v8b (23-oct-2026): los .ko de la release ouke8 viven en $U/ouke8/ (los de ouke5 siguen en $U: el rollback a v7/v8a no toca nada)
+ # v8d (27-oct-2026): los de ouke9 en $U/ouke9/ (los ouke8 se quedan: el rollback a v8c no toca nada)
+ # v8e (28-oct-2026): los de ouke10 en $U/ouke10/ (los ouke9 se quedan: el rollback a v8d no toca nada)
++# v8f (11-nov-2026): los de ouke11 en $U/ouke11/ (los ouke10 se quedan: el rollback a v8e no toca nada)
+ case "$(uname -r)" in
+ 	7.2.9-senemos.1.4054.3-ouke5) ;;
+ 	7.2.9-senemos.1.4054.3-ouke8) [ -n "${UKE_CAM_DIR:-}" ] || U=$U/ouke8; [ -d "$U" ] || { echo "uke-camaras: sin $U (modulos ouke8 sin instalar), no se carga"; exit 0; } ;;
+ 	7.2.9-senemos.1.4054.3-ouke9) [ -n "${UKE_CAM_DIR:-}" ] || U=$U/ouke9; [ -d "$U" ] || { echo "uke-camaras: sin $U (modulos ouke9 sin instalar), no se carga"; exit 0; } ;;
+ 	7.2.9-senemos.1.4054.3-ouke10) [ -n "${UKE_CAM_DIR:-}" ] || U=$U/ouke10; [ -d "$U" ] || { echo "uke-camaras: sin $U (modulos ouke10 sin instalar), no se carga"; exit 0; } ;;
++	7.2.9-senemos.1.4054.3-ouke11) [ -n "${UKE_CAM_DIR:-}" ] || U=$U/ouke11; [ -d "$U" ] || { echo "uke-camaras: sin $U (modulos ouke11 sin instalar), no se carga"; exit 0; } ;;
+ 	*) echo "uke-camaras: kernel distinto, no se carga"; exit 0 ;;
+ esac
+ NOF=; [ -e /etc/uke/no-camara-frontal ] && NOF=1

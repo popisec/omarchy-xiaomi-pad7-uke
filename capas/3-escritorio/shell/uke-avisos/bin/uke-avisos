@@ -1,0 +1,64 @@
+#!/bin/bash
+# uke-avisos — interruptor del centro de avisos propio de la uke (plugin uke.avisos).
+#   uke-avisos status            quién tiene org.freedesktop.Notifications y en qué estado está
+#   uke-avisos on                activa uke.avisos (el shell apaga omarchy.notifications: es su clon)
+#   uke-avisos off               vuelve al de Omarchy en un paso (el shell lo restaura)
+#   uke-avisos prueba [caso…]    manda avisos de prueba: simple accion respuesta progreso imagen critico codigo grupo
+# Se ejecuta como usuario-uke dentro de la sesión gráfica. Plan: docs/planes/PLAN-NOTIFICACIONES-20261206.md
+set -euo pipefail
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+ID=uke.avisos
+
+servidor() {
+	busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+		org.freedesktop.Notifications GetServerInformation 2>/dev/null || echo "(nadie responde)"
+}
+
+case "${1:-status}" in
+status)
+	echo "plugin instalado: $([ -f "$HOME/.config/omarchy/plugins/$ID/manifest.json" ] && echo sí || echo no)"
+	echo "backend IPC:      $(omarchy-shell notifications backend 2>/dev/null || echo 'omarchy.notifications (sin método backend)')"
+	echo "servidor D-Bus:   $(servidor)"
+	echo "capacidades:      $(busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetCapabilities 2>/dev/null || true)"
+	echo "no molestar:      $(omarchy-shell notifications isDnd 2>/dev/null || true)"
+	jq -c '{plugins: [.plugins[]?.id], disabledPlugins, cloneSourceRestores}' "$HOME/.config/omarchy/shell.json" 2>/dev/null || true ;;
+on)
+	omarchy-shell shell setPluginEnabled "$ID" true
+	sleep 3; servidor ;;
+off)
+	omarchy-shell shell setPluginEnabled "$ID" false
+	# Por si el clon no estaba en la lista: que el original quede encendido.
+	omarchy-shell shell setPluginEnabled omarchy.notifications true >/dev/null 2>&1 || true
+	sleep 3; servidor ;;
+prueba)
+	shift || true
+	casos=("$@"); [ ${#casos[@]} -gt 0 ] || casos=(simple accion respuesta progreso imagen critico codigo grupo)
+	for c in "${casos[@]}"; do
+		case $c in
+		simple) notify-send -a "Prueba" "Aviso sencillo" "Desliza a un lado para descartarlo; tócalo para abrir." ;;
+		accion) (r=$(notify-send -a "Nextcloud" -A "abrir=Abrir carpeta" -A "luego=Más tarde" -w "Sincronizado" "12 ficheros en Documentos/Uni"); echo "acción: $r" >"${XDG_RUNTIME_DIR}/uke-avisos-accion") & ;;
+		respuesta)
+			# notify-send no sabe pedir respuesta: se manda con gdbus (acción inline-reply) y se escucha la señal NotificationReplied.
+			(gdbus monitor --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+				| grep --line-buffered -m1 NotificationReplied >"${XDG_RUNTIME_DIR}/uke-avisos-respuesta") &
+			gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+				--method org.freedesktop.Notifications.Notify "Fractal" 0 "org.gnome.Fractal" "Ana" \
+				"¿Quedamos mañana a las 10 en la biblioteca?" '["inline-reply", "Responder", "default", "Abrir"]' \
+				'{"x-kde-reply-placeholder-text": <"Escribe a Ana…">}' 15000 >/dev/null ;;
+		progreso)
+			id=$(notify-send -a "Descargas" -p -h int:value:0 "Descargando" "apuntes-calculo.pdf")
+			for v in 20 45 70 90 100; do sleep 1; notify-send -a "Descargas" -r "$id" -h int:value:$v "Descargando" "apuntes-calculo.pdf"; done
+			notify-send -a "Descargas" -r "$id" "Descarga terminada" "apuntes-calculo.pdf (2,4 MB)" ;;
+		imagen)
+			img=$(ls -t "$HOME"/Pictures/*.png "$HOME"/Imágenes/*.png "$HOME"/Pictures/Screenshots/*.png 2>/dev/null | head -1 || true)
+			[ -n "$img" ] || img=/usr/share/omarchy/logo.svg
+			notify-send -a "Captura" -i "$img" "Captura guardada" "$(basename "$img")" ;;
+		critico) notify-send -a "Batería" -u critical "Batería al 5 %" "Conecta el cargador" ;;
+		codigo) notify-send -a "Banco" "Código de verificación" "Tu código es 482913. No lo compartas." ;;
+		grupo) for i in 1 2 3; do notify-send -a "Telegram" "Grupo de clase" "Mensaje $i"; sleep 0.4; done ;;
+		*) echo "caso desconocido: $c" >&2 ;;
+		esac
+		sleep 0.6
+	done ;;
+*) sed -n 2,8p "$0"; exit 1 ;;
+esac

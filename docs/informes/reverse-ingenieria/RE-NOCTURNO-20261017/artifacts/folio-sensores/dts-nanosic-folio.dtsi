@@ -1,0 +1,34 @@
+// BORRADOR — folio keyboard MCU Nanosic 803 (Xiaomi Pad 7 «uke»)
+// Fuente: DT vendor (nodo /soc/qcom,qupv3_0_geni_se@ac0000/i2c@a8c000/nanosic@4c)
+//         + RE de nanosic_driver.ko (scmversion g076d8ae002eb).
+// Estado: BORRADOR NO PROBADO. El driver mainline NO EXISTE: hay que escribirlo
+// (i2c + HID LL custom, ver RE-FOLIO-SENSORES.md §1). Los descriptores HID
+// extraídos están en artifacts/folio-sensores/hid-desc-{keyboard,mouse,touch,consumer}.bin.
+//
+// Pegar dentro del nodo &i2c5 (QUP0 SE a8c000) del DTS del port, con:
+//   vdd = pmxr2230_l22 (3.3V fijo), dvdd = pmxr2230_l23 (1.8V fijo),
+//   pinctrl states gpio127+128 (default) / gpio98 (sleep) según SoC.
+
+keyboard-mcu@4c {
+	compatible = "nanosic,803";	/* NO EXISTE en mainline: driver nuevo */
+	reg = <0x4c>;
+
+	/* TLMM (gpio base 0 en este SoC): irq=116 reset=127 sleep=98 status=128 */
+	/* Formato vendor: <phandle pin flags>; mainline usa <pin flags> */
+	/* irq_pin flags=0x2001, resto flags=0x0 */
+	// interrupt-parent = <&tlmm>;
+	// interrupts = <116 0x2001>;	/* verificar celdas contra tlmm del port */
+
+	// vdd-supply = <&pmxr2230_l22>;	/* 3.3V fijo (DT vendor) */
+	// dvdd-supply = <&pmxr2230_l23>;	/* 1.8V fijo (DT vendor) */
+	// pinctrl-0 = <&nanosic_keyboard_default>;
+	// pinctrl-names = "default";
+
+	/* Parámetros del filtro touchpad (solo los usa el driver filtro
+	 * xiaomi_keyboard_driver, NO el driver de transporte; se documentan
+	 * aquí para no perderlos):
+	 * edge left 0-320, right 2879-3199, top 0-427, bottom 1708-2135;
+	 * shield-frame-count-limit 140; one-swipe 40000; two-swipe 2500;
+	 * two-pinch 2500; three-swipe 10000; two-fingers-gesture 925444.
+	 */
+};

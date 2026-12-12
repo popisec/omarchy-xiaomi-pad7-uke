@@ -1,0 +1,21 @@
+Opciones de lanzamiento de Esoteric Ebb (Steam -> boton derecho -> Propiedades -> Opciones de lanzamiento)
+==========================================================================================================
+Para copiar y pegar, UNA VARIANTE cada vez.
+
+[A] Ver que pasa dentro del juego (no cambia nada del sistema; solo HUD):
+    DXVK_HUD=fps,gpuload,memory %command%
+
+[B] Proteger los buffers mientras carga (cgroup con memoria protegida; el kernel no reclama de ahi):
+    systemd-run --user --scope -p MemoryMin=4G -- %command%
+    (combinado con [A]:  DXVK_HUD=fps,gpuload,memory systemd-run --user --scope -p MemoryMin=4G -- %command%)
+
+[C] Menos shmem de sincronizacion de wine (esync usa /dev/shm):
+    PROTON_NO_ESYNC=1 %command%
+
+[D] Todo junto, para la prueba "buena":
+    DXVK_HUD=fps,gpuload,memory PROTON_NO_ESYNC=1 systemd-run --user --scope -p MemoryMin=4G -- %command%
+
+Antes de cada prueba, para saber con cuanto margen se empieza:
+    free -m; grep -E "^(Shmem|AnonPages)" /proc/meminfo
+
+No empezar a jugar con menos de 4,5 GiB "available": es cuando el pico de la carga no cabe.

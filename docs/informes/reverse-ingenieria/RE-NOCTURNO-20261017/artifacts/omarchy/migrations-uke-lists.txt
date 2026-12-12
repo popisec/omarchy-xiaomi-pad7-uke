@@ -1,0 +1,56 @@
+# Clasificación de las 106 migraciones (omarchy 4.0.4-2) para la uke/aarch64
+# Generado offline 17-oct-2026 desde build/stage-escritorio/omarchy-4.0.4-2-aarch64.pkg.tar.zst
+# (usr/share/omarchy/migrations/*.sh) + db-sync/sync/{omarchy,extra}.db del 11-oct.
+# Leyenda: SELLAR = crear marcador sin ejecutar · EJECUTAR = corre (vigilar si *) ·
+# NOOP = sale solo con exit 0 en la uke por sus guardas.
+#
+# --- SELLAR (1) ---
+# 1781984677.sh  Normalize Snapper snapshot services — SELLAR. Sin
+#   /etc/snapper/configs/root ni timers, needs_repair=1 y corre
+#   install/config/snapper.sh, que exige binario snapper ausente (y rootfs
+#   ext4, no btrfs): fallo seguro → abortaría omarchy-migrate y cada update.
+#
+# --- EJECUTAR* (vigilar salida; resuelven en repos aarch64, efecto real) ---
+# 1778623107.sh  mpv-mpris (EXTRA ok) — instala mpv-mpris.
+# 1780517689.sh  yt-dlp extension (EXTRA ok) — toca flags de chromium si existe.
+# 1780739888.sh  dua-cli (EXTRA ok).
+# 1781286586.sh  tensaku (OMARCHY edge ok) — reemplaza satty.
+# 1781793381.sh  udiskie (EXTRA ok) — activa automount (DESKTOP-OMARCHY-REVISION §6: falta en stage; ESTO lo pone).
+# 1782002156.sh  NetworkManager (EXTRA ok) — enable --now NM, retira networkd. QUERIDO en uke.
+# 1784521870.sh  migration-notifier loop — systemctl --user sobre unidad omarchy (existe en settings).
+# 1784568652.sh  mask NetworkManager-wait-online — QUERIDO (acelera escritorio).
+# 1784672586.sh  quickshell-git (OMARCHY edge ok: quickshell-git-0.3.2.r0.g4f508be-2) — cambia el shell a -git con --ask 4. Vigilar: churn del shell que dibuja.
+# 1784909971.sh  mise wrappers (mise-bin en OMARCHY edge ok).
+# 1784914435.sh  wifi powersave off — QUERIDO (wifi inestable).
+# 1785090473.sh  libfprint-git (OMARCHY edge ok) — repara fingerprint.
+# 1785511354.sh  qrencode (EXTRA ok).   1785608251.sh  ddcutil (EXTRA ok).
+# 1785637426.sh  omacalc (OMARCHY edge ok).   1786273938.sh  herdr (OMARCHY edge ok).
+# 1786355450.sh  ttfx (OMARCHY edge ok).   1786386460.sh  libvips (EXTRA ok).
+# 1786447584.sh  zbar (EXTRA ok).   1786952219.sh  mise-bin (OMARCHY edge ok).
+# 1787133200.sh  webp (qt6-imageformats EXTRA ok).
+# 1787399318.sh  vuelve a quickshell empaquetado (0.3.1+: mata síncrono) — DESHACE parcialmente a 1784672586; orden temporal los hace compatibles.
+# 1784763917.sh  chromium copy-url host — no-op sin chromium (omarchy-chromium existe en edge; si se instala luego, el hook post-update lo cubre).
+# 1785166747.sh  chromium native hosts — idem.   1785543725/1785591762.sh  whatsapp-slim — idem.
+# 1787815267.sh  printer (cups-pk-helper EXTRA ok).   1788009111.sh  cups-browsed — no-op si ausente (guard omarchy-pkg-present).
+# 1787589206.sh  firmas repo omarchy — exige keyring 40DFB630... (ya instalado omarchy-keyring-20251027); verifica antes de sed.
+# 1788124236.sh  sshd hardening — patrón skip() con exit 0 si no puede reparar (no bloquea); VERIFICAR authorized_keys de alarm ANTES (la tablet vive de SSH por NCM).
+# 1787580187.sh  docker group — opt-in; revisar si docker existe (si no, previsible no-op).
+#
+# --- NOOP esperado en uke (guardas verificadas en el fuente) ---
+# 1789325478.sh  kernel linux-omarchy — `[[ $(uname -m) == x86_64 ]] || exit 0`.
+# 1789444024.sh  headers — solo si linux-omarchy/linux-t2 presentes (no-op).
+# 1785273276.sh  T2 BCE — `[[ -f $conf ]]` (ausente en uke).
+# 1785944594.sh  T2 defaults — lspci 106b:180[12] (Apple T2; uke=Qualcomm).
+# 1786137597.sh  T2 re-run — mismo check T2 (con manejo pipefail/141 comentado).
+# 1786391100.sh  Broadcom WPA — lspci 14e4:* (uke: WCN6750 ath11k, no Broadcom).
+# 1786482992.sh  limine cmdline rebuild — `omarchy-cmd-present limine-mkinitcpio || exit 0`.
+# 1786605598.sh  nvidia initramfs — mismo guard + nvidia.conf ausente.
+# 1784917531.sh  plymouth initramfs — mismo guard (limine-mkinitcpio ausente → no-op).
+# 1784476564.sh  mkinitcpio hooks — doble guard (layout no-latino + fichero + cmd-present).
+# 1782049344.sh  desactiva limine-snapper-notify — rm -f + stop con || true (inocuo).
+# 1784809452.sh  snapper timeline — `command -v snapper || exit 0` (ausente → no-op).
+# 1784401744.sh  hardware backfill — lspci Intel/AMD/Apple (uke: ninguno) → array vacío → no instala.
+# Resto (~60): pura config de usuario (temas, symlinks, gsettings, toggles, hooks, units --user con || true) — sin dependencias de arch.
+#
+# NOTA sobre `paru`: ausente en edge+extra, pero NINGUNA migración lo llama (AUR va por yay, presente en edge). Riesgo solo vía menú Install manual.
+# NOTA 1787399318 vs 1784672586: el orden de ejecución es el que resuelve la aparente contradicción (primero -git, luego vuelta al empaquetado).

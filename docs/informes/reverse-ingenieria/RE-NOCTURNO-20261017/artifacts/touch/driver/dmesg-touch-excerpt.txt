@@ -1,0 +1,1293 @@
+[    1.611716] init: Parsing file /odm/etc/init/vendor.xiaomi.hw.touchfeature-service.rc...
+[    2.730650] MI_TP_I][xiaomi_touch_probe:971]: enter
+[    2.730654] MI_TP_A][xiaomi_touch_sys_init:613]: enter
+[    2.730741] MI_TP_A][xiaomi_touch_evdev_init:378]: enter
+[    2.730757] MI_TP_I][xiaomi_touch_probe:981]: over
+[    3.690691] [01:32:46.694] [NVT-ts] nvt_driver_init 6190: start
+[    3.690697] SPI driver NVT-ts has no spi_device_id for novatek,NVT-ts-spi
+[    3.690963] [01:32:46.695] [NVT-ts] nvt_ts_probe 5018: start
+[    3.690971] [01:32:46.695] [NVT-ts] nvt_ts_probe 5026: spi controller thread PID is 874, set prio to 99
+[    3.690988] [01:32:46.695] [NVT-ts] nvt_parse_dt 2381: novatek,irq-gpio=387
+[    3.690991] [01:32:46.695] [NVT-ts] nvt_parse_dt 2384: novatek,pen-support=1
+[    3.690994] [01:32:46.695] [NVT-ts] nvt_parse_dt 2387: novatek,stylus-resol-double=1
+[    3.690997] [01:32:46.695] [NVT-ts] nvt_parse_dt 2390: novatek,lcd_id-gpio=359
+[    3.691003] [01:32:46.695] [NVT-ts] nvt_parse_dt 2394: lcd_id_value = 1, this panel is CSOT
+[    3.691005] [01:32:46.695] [NVT-ts] nvt_parse_dt 2398: not support novatek,spi-rd-fast-addr
+[    3.691008] [01:32:46.695] [NVT-ts] nvt_parse_dt 2415: read touch gamemode parameter config1:[2, 2, 1, 2, 1]
+[    3.691010] [01:32:46.695] [NVT-ts] nvt_parse_dt 2426: read touch gamemode parameter config2:[2, 2, 2, 2, 1]
+[    3.691013] [01:32:46.695] [NVT-ts] nvt_parse_dt 2437: read touch gamemode parameter config3:[2, 2, 3, 2, 1]
+[    3.691033] [01:32:46.695] [NVT-ts] nvt_pinctrl_init 4937: nvt_pinctrl_init Enter
+[    3.706864] [01:32:46.711] [NVT-ts] nvt_ts_check_chip_ver_trim 3352: check chip ver trim with chip_ver_trim_addr=0x1fb104, swrst_sif_addr=0x1fb43e, crc_err_flag_addr=0x1fb535
+[    3.712102] [01:32:46.716] [NVT-ts] nvt_bootloader_reset 1753: end
+[    3.712399] [01:32:46.716] [NVT-ts] nvt_ts_check_chip_ver_trim 3379: buf[1]=0x0E, buf[2]=0x00, buf[3]=0x04, buf[4]=0x32, buf[5]=0x65, buf[6]=0x03
+[    3.712403] [01:32:46.716] [NVT-ts] nvt_ts_check_chip_ver_trim 3398: This is NVT touch IC
+[    3.712577] [01:32:46.716] [NVT-ts] nvt_ts_check_chip_ver_trim 3407: Cascade Chip
+[    3.712580] [01:32:46.716] [NVT-ts] nvt_ts_check_chip_ver_trim 3424: set reg chip_ver_trim_addr=0x1fb104, swrst_sif_addr=0x1fb43e, crc_err_flag_addr=0x1fb535
+[    3.712584] [01:32:46.716] [NVT-ts] nvt_ts_probe 5155: abs_x_max=2136, abs_y_max=3200!
+[    3.712691] input: NVTCapacitiveTouchScreen as /devices/virtual/input/input11
+[    3.712741] [01:32:46.717] [xiaomi-keyboard] xiaomi_keyboard_input_connect 473: not match device: NVTCapacitiveTouchScreen
+[    3.712788] input: NVTCapacitivePenM80p as /devices/virtual/input/input12
+[    3.712846] [01:32:46.717] [xiaomi-keyboard] xiaomi_keyboard_input_connect 473: not match device: NVTCapacitivePenM80p
+[    3.712902] input: NVTCapacitivePenP81c as /devices/virtual/input/input13
+[    3.712925] [01:32:46.717] [xiaomi-keyboard] xiaomi_keyboard_input_connect 473: not match device: NVTCapacitivePenP81c
+[    3.712960] [01:32:46.717] [NVT-ts] nvt_ts_probe 5351: int_trigger_type=1
+[    3.713215] [01:32:46.717] [NVT-ts] nvt_irq_enable 671: enable=0, desc->depth=1
+[    3.713222] [01:32:46.717] [NVT-ts] nvt_ts_probe 5360: request irq 359 succeed
+[    3.713499] [01:32:46.717] [NVT-ts] nvt_ts_probe 5380: NVT_TOUCH_ESD_PROTECT is 0
+[    3.713509] [01:32:46.717] [NVT-ts] nvt_flash_proc_init 2170: Succeeded!
+[    3.713512] [01:32:46.717] [NVT-ts] nvt_flash_proc_init 2173: ============================================================
+[    3.713515] [01:32:46.717] [NVT-ts] nvt_flash_proc_init 2174: Create /proc/NVTSPI
+[    3.713517] [01:32:46.717] [NVT-ts] nvt_flash_proc_init 2175: ============================================================
+[    3.713521] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4558: create proc/nvt_fw_version Succeeded!
+[    3.713524] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4566: create proc/nvt_baseline Succeeded!
+[    3.713527] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4574: create proc/nvt_raw Succeeded!
+[    3.713530] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4582: create proc/nvt_diff Succeeded!
+[    3.713533] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4591: create proc/nvt_pen_diff Succeeded!
+[    3.713535] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4601: create proc/nvt_pen_switch Succeeded!
+[    3.713538] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4612: create proc/xm_htc_op_mode Succeeded!
+[    3.713544] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4620: create proc/xm_htc_idle_wake_th Succeeded!
+[    3.713547] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4628: create proc/xm_htc_stylus_enable Succeeded!
+[    3.713549] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4636: create proc/xm_htc_stylus_only Succeeded!
+[    3.713552] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4644: create proc/xm_htc_raw_data_type Succeeded!
+[    3.713554] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4653: create proc/xm_htc_gesture_switch Succeeded!
+[    3.713556] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4661: create proc/xm_htc_sw_reset Succeeded!
+[    3.713559] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4669: create proc/xm_htc_fh_enable Succeeded!
+[    3.713561] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4677: create proc/xm_htc_scan_freq_no Succeeded!
+[    3.713563] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4685: create proc/xm_htc_scan_freq Succeeded!
+[    3.713566] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4694: create proc/xm_htc_hand_scan_rate Succeeded!
+[    3.713568] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4702: create proc/xm_htc_pen_scan_rate Succeeded!
+[    3.713570] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4710: create proc/xm_htc_calibration Succeeded!
+[    3.713572] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4718: create proc/xm_htc_int_state Succeeded!
+[    3.713574] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4726: create proc/xm_htc_single_step Succeeded!
+[    3.713576] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4734: create proc/xm_htc_game_mode Succeeded!
+[    3.713578] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4742: create proc/xm_htc_charger Succeeded!
+[    3.713580] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4750: create proc/xm_htc_gesture_dbclk Succeeded!
+[    3.713581] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4758: create proc/xm_htc_flg_buf Succeeded!
+[    3.713584] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4766: create proc/xm_htc_ic_log_level Succeeded!
+[    3.713586] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4774: create proc/xm_htc_filter_level Succeeded!
+[    3.713587] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4782: create proc/xm_htc_report_coordinate Succeeded!
+[    3.713590] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4790: create proc/xm_htc_idle_baseline_update Succeeded!
+[    3.713593] [01:32:46.717] [NVT-ts] nvt_extra_proc_init 4797: create proc/xm_htc_click_gesture_enable Succeeded!
+[    3.713611] [01:32:46.717] [NVT-ts] nvt_mp_proc_init 2900: create /proc/nvt_selftest Succeeded!
+[    3.713812] [01:32:46.718] [NVT-ts] nvt_lockdown_info_read 4729: end
+[    3.713816] [01:32:46.718] [NVT-ts] nvt_fw_version_info_read 4758: end
+[    3.713817] [01:32:46.718] [NVT-ts] nvt_ts_probe 5530: hardware_param.config_file_name=o82_nova_thp_config.ini
+[    3.713820] [01:32:46.718] [NVT-ts] nvt_ts_probe 5531: hardware_param.driver_version=nvt_version_2024.01.13-001
+[    3.713822] [01:32:46.718] [NVT-ts] nvt_ts_probe 5532: hardware_param.fw_version=fw_ver:0x0E  fw_type:0x01  nvt_pid:0x5981
+[    3.713823] [01:32:46.718] [NVT-ts] nvt_ts_probe 5533: hardware_param.x_resolution=2136
+[    3.713825] [01:32:46.718] [NVT-ts] nvt_ts_probe 5534: hardware_param.y_resolution=3200
+[    3.713827] [01:32:46.718] [NVT-ts] nvt_ts_probe 5535: hardware_param.rx_num=40, ts->x_num=0
+[    3.713829] [01:32:46.718] [NVT-ts] nvt_ts_probe 5536: hardware_param.tx_num=60, ts->y_num=0
+[    3.713831] [01:32:46.718] [NVT-ts] nvt_ts_probe 5537: hardware_param.super_resolution_factor=10
+[    3.713833] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3559: nvt_init_touchmode_data,ENTER
+[    3.713835] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:0, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713838] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:1, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713840] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:2, set cur:0, get cur:0, def:2 min:0 max:4
+[    3.713842] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:3, set cur:0, get cur:0, def:2 min:0 max:4
+[    3.713843] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:4, set cur:0, get cur:0, def:2 min:0 max:4
+[    3.713845] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:5, set cur:0, get cur:0, def:2 min:0 max:4
+[    3.713847] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:6, set cur:1, get cur:1, def:1 min:1 max:3
+[    3.713849] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:7, set cur:0, get cur:0, def:2 min:0 max:3
+[    3.713851] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:8, set cur:0, get cur:0, def:0 min:0 max:3
+[    3.713853] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:9, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713855] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:10, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713857] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:11, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713859] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:12, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713861] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:13, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713863] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:14, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713865] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:15, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713866] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:16, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713868] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:17, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713870] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:18, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713872] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:19, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713874] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:20, set cur:0, get cur:0, def:0 min:-1 max:24
+[    3.713876] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:21, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713878] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:22, set cur:0, get cur:0, def:0 min:1 max:65535
+[    3.713880] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:23, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713882] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:24, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713884] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:25, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713886] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:26, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713888] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:27, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713890] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:28, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713891] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:29, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713893] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:30, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713895] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:31, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713897] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:32, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713899] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:33, set cur:0, get cur:0, def:0 min:0 max:1
+[    3.713901] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:34, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713903] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:35, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713905] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:36, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713906] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:37, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713908] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:38, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713910] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:39, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713912] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:40, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713914] [01:32:46.718] [NVT-ts] nvt_init_touchmode_data 3671: mode:41, set cur:0, get cur:0, def:0 min:0 max:0
+[    3.713916] MI_TP_I][register_touch_panel:362]: enter
+[    3.713939] [01:32:46.718] [NVT-ts] nvt_lockdown_info_read 4729: end
+[    3.713942] MI_TP_I][register_touch_panel:469]: x_resolution=2136, y_resolution=3200, rx_num=40, tx_num=60, super_resolution_factor=10, frame_data_page_size=2, frame_data_buf_size=10, raw_data_page_size=8, raw_data_buf_size=5, config_file_name=o82_nova_thp_config.ini, driver_version=nvt_version_2024.01.13-001, fw_version=fw_ver:0x0E  fw_type:0x01  nvt_pid:0x5981
+[    3.713946] MI_TP_I][xiaomi_touch_init_touch_mode:289]: touch id = 0 enter
+[    3.713950] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,game-mode-array:  1,  0,  0,  0,  0, 
+[    3.713951] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,active-mode-array:  1,  0,  0,  0,  0, 
+[    3.713953] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,up-threshold-array:  4,  0,  3,  3,  3, 
+[    3.713955] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,tolerance-array:  4,  0,  2,  2,  2, 
+[    3.713956] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,aim-sensitivity-array:  4,  0,  2,  2,  2, 
+[    3.713958] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,tap-stability-array:  4,  0,  2,  2,  2, 
+[    3.713959] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,edge-filter-array:  3,  0,  2,  2,  2, 
+[    3.713961] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,panel-orien-array:  3,  0,  0,  0,  0, 
+[    3.713962] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,report-rate-array:  3,  0,  0,  0,  0, 
+[    3.713963] MI_TP_I][parse_u32_array_param_dt:279]: mi_tp,expert-mode-array:  3,  1,  1,  1,  1, 
+[    3.713964] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,cornerzone-filter-hor1-array property
+[    3.713966] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,cornerzone-filter-hor2-array property
+[    3.713967] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,cornerzone-filter-ver-array property
+[    3.713968] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,deadzone-filter-hor-array property
+[    3.713969] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,deadzone-filter-ver-array property
+[    3.713970] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,edgezone-filter-hor-array property
+[    3.713971] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,edgezone-filter-ver-array property
+[    3.713972] MI_TP_E][parse_u32_array_param_dt:263]: Can't find mi_tp,cornerfilter-area-step-array property
+[    3.713974] MI_TP_I][register_touch_panel:476]: current panel_register_mask is 1
+[    3.714007] MI_TP_I][xiaomi_register_panel_notifier_work:723]: Start register panel notifier
+[    3.714319] [01:32:46.718] [NVT-ts] nvt_irq_enable 671: enable=1, desc->depth=0
+[    3.714582] [01:32:46.718] [NVT-ts] nvt_ts_probe 5589: Lockdown:0x53,0x42,0x32,0x91,0x4f,0x81,0x32,0xff
+[    3.714585] [01:32:46.718] [NVT-ts] nvt_ts_probe 5591: READ LOCKDOWN!!!
+[    3.714589] [01:32:46.718] [NVT-ts] nvt_ts_probe 5596: end
+[    3.714688] [01:32:46.718] [NVT-ts] nvt_driver_init 6199: finished
+[    5.045524] init: processing action (post-fs-data) from (/odm/etc/init/vendor.xiaomi.hw.touchfeature-service.rc:5)
+[    6.159722] init: starting service 'touchfeature-service'...
+[    6.164849] init: ... started service 'touchfeature-service' has pid 1808
+[    6.362387] MI_TP_I][show_panel_color:191]: panel_color is 2
+[    6.421242] [00:16:53.163] [NVT-ts] nvt_panel_vendor_read 4287: nvt_panel_vendor_read Get panel vendor: 83
+[    6.421254] MI_TP_I][show_panel_vendor:176]: panel_vendor is S
+[    6.481066] [00:16:53.223] [NVT-ts] nvt_panel_display_read 4318: nvt_panel_display_read Get panel display: 66
+[    6.481076] MI_TP_I][show_panel_display:206]: panel_display is B
+[    6.532994] [00:16:53.275] [NVT-ts] nvt_touch_vendor_read 4265: nvt_touch_vendor_read Get touch vendor: 4
+[    6.533003] MI_TP_I][show_touch_vendor:230]: touch_vendor is 4
+[    8.679299] [00:16:55.422] [NVT-ts] nvt_set_charge_state 4236: Power supply state:0
+[    8.679994] MI_TP_E][get_xiaomi_touch_driver_param:159]: panel in touch id 1 hasn't register, return!
+[    8.682505] init: processing action (boot) from (/odm/etc/init/vendor.xiaomi.hw.touchfeature-service.rc:10)
+[    8.704729] MI_TP_I][xiaomi_touch_dev_ioctl:276]: select touch id 0
+[    8.704735] MI_TP_I][xiaomi_touch_dev_ioctl:282]: start frame data buf index is 0
+[    8.704737] MI_TP_I][xiaomi_touch_dev_ioctl:284]: start raw data buf index is 0
+[    8.704753] MI_TP_I][xiaomi_touch_dev_ioctl:267]: select mmap area 1
+[    8.704762] MI_TP_I][xiaomi_touch_dev_mmap:190]: select mmap area 1
+[    8.704763] MI_TP_I][xiaomi_touch_dev_mmap:192]: mmap frame data mmap
+[    8.704765] MI_TP_I][xiaomi_touch_dev_mmap:212]: remap_pfn_range 8947072, size:81920, success
+[    8.704770] MI_TP_I][xiaomi_touch_dev_ioctl:267]: select mmap area 2
+[    8.704773] MI_TP_I][xiaomi_touch_dev_mmap:190]: select mmap area 2
+[    8.704774] MI_TP_I][xiaomi_touch_dev_mmap:195]: mmap raw data mmap
+[    8.704775] MI_TP_I][xiaomi_touch_dev_mmap:212]: remap_pfn_range 8960384, size:163840, success
+[    8.722854] MI_TP_I][proc_tp_write:179]: hal version is 2025.11.28-0001-0001 base ini 2025-10-29-001
+[    8.722860] MI_TP_I][proc_tp_write:180]: fw version is fw_ver:0x0E  fw_type:0x01  nvt_pid:0x5981
+[    8.722863] MI_TP_I][proc_tp_write:181]: driver version is nvt_version_2024.01.13-001
+[    8.722867] MI_TP_I][proc_tp_write:182]: xiaomi-touch version is 2024.09.02-01
+[    8.722956] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1004
+[    8.722962] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1004,val:1
+[    8.722968] [00:16:55.465] [NVT-ts] nvt_set_cur_value 3995: mode:1004, value:1, bTouchIsAwake:1
+[    8.834332] [00:16:55.577] [NVT-ts] nvt_pen_charge_state_notifier_callback 4212: pen_charge_connect is 0
+[    8.834346] [00:16:55.577] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:-1
+[    8.835305] [00:16:55.578] [NVT-ts] nvt_set_charge_state 4236: Power supply state:1
+[    8.835511] MI_TP_E][get_xiaomi_touch_driver_param:159]: panel in touch id 1 hasn't register, return!
+[    8.870908] [00:16:55.613] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x04, value: 0
+[    8.980201] [00:16:55.722] [NVT-ts] nvt_set_extend_custom_cmd 1085: -- send cmd failed, buf[1] = 0xBF
+[    8.981198] [00:16:55.723] [NVT-ts] nvt_read_fw_history 2638: fw history 0x121AFC: 
+[    8.981220] [00:16:55.723] [NVT-ts] nvt_read_fw_history 2647: 93 DA B2 9B 02 3F E1 8D  33 01 10 08 FD 97 BE CE
+[    8.981229] [00:16:55.723] [NVT-ts] nvt_read_fw_history 2647: 45 A7 1D 6E A2 77 95 1D  80 17 72 57 7F 57 CE E6
+[    8.981240] [00:16:55.723] [NVT-ts] nvt_read_fw_history 2647: 4D 4F 1B EA 17 13 98 83  19 6C 5A 04 58 53 3C 77
+[    8.981252] [00:16:55.723] [NVT-ts] nvt_read_fw_history 2647: D9 87 77 F9 DE BD D6 0E  6D 4F CE 81 96 BD 28 FA
+[    8.981691] [00:16:55.724] [NVT-ts] nvt_read_fw_history 2638: fw history 0x121B3C: 
+[    8.981705] [00:16:55.724] [NVT-ts] nvt_read_fw_history 2647: C3 8E B7 17 E4 FE 1F B1  19 63 43 AE 1C 00 25 41
+[    8.981713] [00:16:55.724] [NVT-ts] nvt_read_fw_history 2647: CE 3E CF 7D 5E C9 5A 29  90 10 82 C4 BF 2E 6D 0F
+[    8.981722] [00:16:55.724] [NVT-ts] nvt_read_fw_history 2647: 64 5F 0F 3C AD C5 1F 06  7A AA AC 3E 10 C5 3B 21
+[    8.981730] [00:16:55.724] [NVT-ts] nvt_read_fw_history 2647: 35 4E DF F2 EB C4 95 2C  2A 51 0C 0B DD 89 8D D9
+[    8.981854] [00:16:55.724] [NVT-ts] nvt_xm_htc_set_stylus_enable 1486: nvt_set_extend_custom_cmd fail! ret=-1
+[    8.981864] [00:16:55.724] [NVT-ts] update_pen_status 3852: nvt_xm_htc_set_stylus_enable fail! ret=-1
+[    8.981871] [00:16:55.724] [NVT-ts] update_pen_status 3880: nvt_set_pen_switch fail! ret=-1
+[    8.981878] [00:16:55.724] [NVT-ts] update_pen_status 3883: --
+[    9.121813] [00:16:55.864] [NVT-ts] nvt_lockdown_info_read 4729: end
+[    9.220185] MI_TP_I][xiaomi_touch_dev_ioctl:276]: select touch id 0
+[    9.220196] MI_TP_I][xiaomi_touch_dev_ioctl:282]: start frame data buf index is 0
+[    9.220199] MI_TP_I][xiaomi_touch_dev_ioctl:284]: start raw data buf index is 1
+[    9.220210] MI_TP_I][xiaomi_touch_dev_ioctl:276]: select touch id 1
+[    9.220214] MI_TP_E][get_xiaomi_touch_data:147]: panel in touch id 1 hasn't register, return!
+[    9.220255] MI_TP_E][get_xiaomi_touch_data:144]: touch id -1 hasn't select, return!
+[    9.306705] [00:16:56.049] [NVT-ts] nvt_set_charge_state 4236: Power supply state:0
+[    9.307667] MI_TP_E][get_xiaomi_touch_driver_param:159]: panel in touch id 1 hasn't register, return!
+[    9.600229] [00:16:56.342] [NVT-ts] nvt_set_charge_state 4236: Power supply state:1
+[    9.600869] MI_TP_E][get_xiaomi_touch_driver_param:159]: panel in touch id 1 hasn't register, return!
+[    9.725515] MI_TP_I][xiaomi_drm_panel_notifier_callback:672]: Notification type:2, early_trigger:0
+[    9.725518] MI_TP_I][xiaomi_drm_panel_notifier_callback:678]: TDDI_FB_BLANK_UNBLAN
+[    9.725543] MI_TP_I][xiaomi_drm_panel_notifier_callback:710]: notification complete
+[    9.725558] MI_TP_I][xiaomi_touch_resume_work:561]: touch id 0 enter
+[    9.725561] MI_TP_E][xiaomi_touch_resume_work:565]: touch id 0 is resume, stop resume
+[    9.919434] MI_TP_I][xiaomi_touch_dev_ioctl:276]: select touch id 0
+[    9.919436] MI_TP_I][xiaomi_touch_dev_ioctl:282]: start frame data buf index is 0
+[    9.919437] MI_TP_I][xiaomi_touch_dev_ioctl:284]: start raw data buf index is 1
+[    9.938760] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 20
+[    9.938768] MI_TP_E][xiaomi_touch_set_mode_value:502]: error param. mode 20, value -1, xiaomi_touch_driver_param 00000000b54988d3, xiaomi_touch_data 000000006676c967
+[    9.948823] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 40
+[    9.948827] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:40,val:0
+[    9.948829] MI_TP_E][xiaomi_touch_set_mode_value:643]: touch id 0 don't not support mode 40
+[    9.949355] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 24
+[    9.949358] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:24,val:0
+[    9.949360] MI_TP_I][xiaomi_touch_set_mode_value:590]: Touch_Stylus_Quick_Note_Mode value [0]
+[    9.949385] MI_TP_I][xiaomi_touch_switch_mode_work:240]: touch id 0 enter
+[    9.949390] MI_TP_I][xiaomi_get_gesture_type:128]: gesture type: 0
+[    9.949393] [00:16:56.692] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[    9.949397] [00:16:56.692] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[    9.949403] [00:16:56.692] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   10.318622] [00:16:57.061] [NVT-ts] nvt_get_fw_info 1899: FW info is broken! fw_ver=0xBB, ~fw_ver=0x3D
+[   10.319071] [00:16:57.061] [NVT-ts] nvt_get_fw_info 1899: FW info is broken! fw_ver=0xBB, ~fw_ver=0x3D
+[   10.319357] [00:16:57.062] [NVT-ts] nvt_get_fw_info 1899: FW info is broken! fw_ver=0xBB, ~fw_ver=0x3D
+[   10.319551] [00:16:57.062] [NVT-ts] nvt_get_fw_info 1899: FW info is broken! fw_ver=0xBB, ~fw_ver=0x3D
+[   10.319555] [00:16:57.062] [NVT-ts] nvt_get_fw_info 1909: retry_count:3, Set default fw_ver=0, abs_x_max=2136, abs_y_max=3200, max_button_num=0!
+[   10.319559] [00:16:57.062] [NVT-ts] nvt_ic_get_fw_version 4737: nvt_get_fw_info ERROR
+[   10.319711] [00:16:57.062] [NVT-ts] nvt_lockdown_info_read 4729: end
+[   12.530287] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 34
+[   12.530293] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:34,val:0
+[   12.530295] MI_TP_I][xiaomi_touch_set_mode_value:596]: Touch_Singletap_Mode value [0]
+[   12.530450] MI_TP_I][xiaomi_touch_switch_mode_work:240]: touch id 0 enter
+[   12.530458] MI_TP_I][xiaomi_get_gesture_type:128]: gesture type: 0
+[   12.530465] [00:16:59.273] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   12.530472] [00:16:59.273] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   12.530483] [00:16:59.273] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   12.532268] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 14
+[   12.532276] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:14,val:0
+[   12.532277] MI_TP_I][xiaomi_touch_set_mode_value:551]: Touch_Doubletap_Mode value [0]
+[   12.532315] MI_TP_I][xiaomi_touch_switch_mode_work:240]: touch id 0 enter
+[   12.532323] MI_TP_I][xiaomi_get_gesture_type:128]: gesture type: 0
+[   12.532329] [00:16:59.275] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   12.532519] [00:16:59.275] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   12.532529] [00:16:59.275] [NVT-ts] nvt_set_gesture_mode 3688: Screen on, set gesture flag(00), ic state is 4
+[   13.440041] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   13.440049] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[   13.440053] [00:17:00.182] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[   13.440057] [00:17:00.182] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:-1
+[   13.479163] [00:17:00.221] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x04, value: 0
+[   13.587124] [00:17:00.329] [NVT-ts] nvt_set_extend_custom_cmd 1085: -- send cmd failed, buf[1] = 0xBF
+[   13.587323] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2638: fw history 0x121AFC: 
+[   13.587327] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: 93 DA B2 9B 02 3F E1 8D  33 01 10 08 FD 97 BE CE
+[   13.587329] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: 45 A7 1D 6E A2 77 95 1D  80 17 72 57 7F 57 CE E6
+[   13.587331] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: 4D 4F 1B EA 17 13 98 83  19 6C 5A 04 58 53 3C 77
+[   13.587333] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: D9 87 77 F9 DE BD D6 0E  6D 4F CE 81 96 BD 28 FA
+[   13.587646] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2638: fw history 0x121B3C: 
+[   13.587649] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: C3 8E B7 17 E4 FE 1F B1  19 63 43 AE 1C 00 25 41
+[   13.587651] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: CE 3E CF 7D 5E C9 5A 29  90 10 82 C4 BF 2E 6D 0F
+[   13.587653] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: 64 5F 0F 3C AD C5 1F 06  7A AA AC 3E 10 C5 3B 21
+[   13.587656] [00:17:00.330] [NVT-ts] nvt_read_fw_history 2647: 35 4E DF F2 EB C4 95 2C  2A 51 0C 0B DD 89 8D D9
+[   13.587753] [00:17:00.330] [NVT-ts] nvt_xm_htc_set_stylus_enable 1486: nvt_set_extend_custom_cmd fail! ret=-1
+[   13.587756] [00:17:00.330] [NVT-ts] update_pen_status 3852: nvt_xm_htc_set_stylus_enable fail! ret=-1
+[   13.587758] [00:17:00.330] [NVT-ts] update_pen_status 3880: nvt_set_pen_switch fail! ret=-1
+[   13.587759] [00:17:00.330] [NVT-ts] update_pen_status 3883: --
+[   17.892641] [00:17:04.635] [NVT-ts] update_firmware_request 324: filename is novatek_nt36532_o82_fw_csot.bin
+[   17.892695] NVT-ts spi1.0: loading /vendor/firmware_mnt/image/novatek_nt36532_o82_fw_csot.bin failed with error -13
+[   17.892701] NVT-ts spi1.0: loading /vendor/firmware_mnt/image/kiwi/novatek_nt36532_o82_fw_csot.bin failed with error -13
+[   17.892855] NVT-ts spi1.0: loading /vendor/firmware/novatek_nt36532_o82_fw_csot.bin failed with error -13
+[   17.892863] NVT-ts spi1.0: loading /vendor/firmware/wlan/qca_cld/kiwi_v2/novatek_nt36532_o82_fw_csot.bin failed with error -13
+[   17.892874] NVT-ts spi1.0: Direct firmware load for novatek_nt36532_o82_fw_csot.bin failed with error -2
+[   17.892877] NVT-ts spi1.0: Falling back to sysfs fallback for: novatek_nt36532_o82_fw_csot.bin
+[   17.948129] ueventd: firmware: loading 'novatek_nt36532_o82_fw_csot.bin' for '/devices/platform/soc/ac0000.qcom,qupv3_0_geni_se/a90000.spi/spi_master/spi1/spi1.0/firmware/novatek_nt36532_o82_fw_csot.bin'
+[   17.948467] ueventd: found /odm/firmware/novatek_nt36532_o82_fw_csot.bin for /devices/platform/soc/ac0000.qcom,qupv3_0_geni_se/a90000.spi/spi_master/spi1/spi1.0/firmware/novatek_nt36532_o82_fw_csot.bin
+[   17.950189] ueventd: loading /devices/platform/soc/ac0000.qcom,qupv3_0_geni_se/a90000.spi/spi_master/spi1/spi1.0/firmware/novatek_nt36532_o82_fw_csot.bin took 2ms
+[   17.951338] [00:17:04.694] [NVT-ts] nvt_get_fw_need_write_size 55: fw_need_write_size = 245760(0x3c000), NVT end flag
+[   17.951350] [00:17:04.694] [NVT-ts] nvt_bin_header_parser 147: cascade_2nd_header_info = 1
+[   17.951353] [00:17:04.694] [NVT-ts] nvt_bin_header_parser 179: ovly_info = 0, ilm_dlm_num = 2, ovly_sec_num = 0, info_sec_num = 14, partition = 16
+[   17.960656] [00:17:04.703] [NVT-ts] nvt_bootloader_reset 1753: end
+[   17.975093] [00:17:04.717] [NVT-ts] nvt_tx_auto_copy_mode 1582: tx auto copy mode 2 enable
+[   18.079761] [00:17:04.822] [NVT-ts] nvt_update_firmware 869: Update firmware success! <128397 us>
+[   18.088673] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1966: nvt-ts: frame_len = 5176  Xiaomi Host Touch Polling Info 
+[   18.088685] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 61  
+[   18.088687] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088690] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 38  
+[   18.088692] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 14  
+[   18.088694] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 11  
+[   18.088696] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088698] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088700] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1969: 00  
+[   18.088702] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088703] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088705] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088707] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088709] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 2F  
+[   18.088710] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 32  
+[   18.088712] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 3C  
+[   18.088714] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1969: 28  
+[   18.088716] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088718] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088719] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088721] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088723] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 58  
+[   18.088724] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 08  
+[   18.088726] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 80  
+[   18.088728] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1969: 0C  
+[   18.088729] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088731] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088733] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088734] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088736] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088738] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088739] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088741] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1969: 00  
+[   18.088743] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 03  
+[   18.088744] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: C0  
+[   18.088746] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 12  
+[   18.088748] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088750] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088751] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088753] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1971: 00  
+[   18.088755] [00:17:04.831] [NVT-ts] nvt_get_xm_htc_poll_info 1973: 
+[   18.089889] [00:17:04.832] [NVT-ts] nvt_get_fw_info 1927: fw_ver=0x11, fw_type=0x01, PID=0x5993, abs_x_max=32000, abs_y_max=21360, max_button_num=0
+[   18.089923] [00:17:04.832] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:1, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:-1
+[   18.126882] [00:17:04.869] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x04, value: 0
+[   18.217778] [00:17:04.960] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 3 times
+[   18.217863] [00:17:04.960] [NVT-ts] update_pen_status 3883: --
+[   18.546909] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   18.546922] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   18.546929] [00:17:05.289] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   18.586901] [00:17:05.329] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   18.609303] [00:17:05.352] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   19.055193] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   19.055206] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   19.055212] [00:17:05.797] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   19.094935] [00:17:05.837] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   19.117582] [00:17:05.860] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   19.162165] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   19.162179] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[   19.162186] [00:17:05.904] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[   19.162194] [00:17:05.904] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[   19.162345] [00:17:05.905] [NVT-ts] update_pen_status 3883: --
+[   19.305269] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   19.305283] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   19.305290] [00:17:06.048] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   19.305298] [00:17:06.048] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[   19.305316] [00:17:06.048] [NVT-ts] update_pen_status 3883: --
+[   19.342921] [00:17:06.085] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   19.364532] [00:17:06.107] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   20.497164] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   20.497178] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   20.497185] [00:17:07.239] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   20.534910] [00:17:07.277] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   20.556642] [00:17:07.299] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   20.747163] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   20.747177] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   20.747184] [00:17:07.489] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   20.787052] [00:17:07.529] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   20.809477] [00:17:07.552] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   25.047186] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   25.047203] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   25.047211] [00:17:11.789] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   25.086949] [00:17:11.829] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   25.108691] [00:17:11.851] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   25.297087] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   25.297100] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   25.297107] [00:17:12.039] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   25.334935] [00:17:12.077] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   25.356756] [00:17:12.099] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   28.246653] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   28.246667] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   28.246674] [00:17:14.989] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   28.282910] [00:17:15.025] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   28.304580] [00:17:15.047] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   28.496655] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   28.496669] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   28.496676] [00:17:15.239] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   28.535056] [00:17:15.277] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   28.578109] [00:17:15.320] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 1 times
+[   30.446241] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   30.446256] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   30.446263] [00:17:17.189] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   30.482903] [00:17:17.225] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   30.504587] [00:17:17.247] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   30.696232] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   30.696248] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   30.696255] [00:17:17.439] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   30.735015] [00:17:17.477] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   30.756648] [00:17:17.499] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   31.317971] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   31.317985] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   31.317993] [00:17:18.060] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   31.354896] [00:17:18.097] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   31.379115] [00:17:18.121] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   31.567946] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   31.567960] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   31.567966] [00:17:18.310] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   31.606923] [00:17:18.349] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   31.628481] [00:17:18.371] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   32.549842] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   32.549855] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   32.549862] [00:17:19.292] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   32.586898] [00:17:19.329] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   32.608536] [00:17:19.351] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   32.799869] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   32.799882] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   32.799889] [00:17:19.542] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   32.838985] [00:17:19.581] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   32.862271] [00:17:19.605] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   35.516655] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   35.516669] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   35.516676] [00:17:22.259] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   35.554896] [00:17:22.297] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   35.579141] [00:17:22.321] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   36.083505] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   36.083519] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   36.083526] [00:17:22.826] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   36.122910] [00:17:22.865] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   36.145862] [00:17:22.888] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   36.333519] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   36.333531] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   36.333537] [00:17:23.076] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   36.370912] [00:17:23.113] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   36.392687] [00:17:23.135] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   36.783288] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   36.783303] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   36.783310] [00:17:23.526] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   36.822922] [00:17:23.565] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   36.846012] [00:17:23.588] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   37.033303] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   37.033318] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   37.033324] [00:17:23.776] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   37.070960] [00:17:23.813] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   37.092750] [00:17:23.835] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   38.041879] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   38.041897] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   38.041904] [00:17:24.784] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   38.079087] [00:17:24.821] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   38.101105] [00:17:24.843] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   38.458536] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   38.458551] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   38.458558] [00:17:25.201] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   38.495034] [00:17:25.237] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   38.517070] [00:17:25.259] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   38.708450] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   38.708466] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   38.708473] [00:17:25.451] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   38.746994] [00:17:25.489] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   38.771169] [00:17:25.513] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   41.783498] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   41.783510] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   41.783517] [00:17:28.526] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   41.822942] [00:17:28.565] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   41.844803] [00:17:28.587] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   42.336296] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   42.336313] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   42.336321] [00:17:29.079] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   42.375008] [00:17:29.117] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   42.397984] [00:17:29.140] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   42.586370] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   42.586388] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   42.586396] [00:17:29.329] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   42.623041] [00:17:29.365] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   42.645225] [00:17:29.387] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   45.135467] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   45.135485] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   45.135493] [00:17:31.878] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   45.175037] [00:17:31.917] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   45.198118] [00:17:31.940] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   45.385500] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   45.385521] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   45.385528] [00:17:32.128] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   45.422991] [00:17:32.165] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   45.444857] [00:17:32.187] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   46.335618] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   46.335632] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   46.335648] [00:17:33.078] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   46.375001] [00:17:33.117] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   46.398059] [00:17:33.140] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   46.585481] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   46.585496] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   46.585502] [00:17:33.328] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   46.622900] [00:17:33.365] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   46.644536] [00:17:33.387] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   48.268839] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   48.268851] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   48.268857] [00:17:35.011] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   48.310941] [00:17:35.053] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   48.334705] [00:17:35.077] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   48.518897] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   48.518906] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   48.518912] [00:17:35.261] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   48.558915] [00:17:35.301] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   48.581165] [00:17:35.323] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   49.052113] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   49.052133] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   49.052143] [00:17:35.794] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   49.090994] [00:17:35.833] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   49.115417] [00:17:35.858] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   49.426541] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   49.426559] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   49.426568] [00:17:36.169] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   49.463409] [00:17:36.206] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   49.485332] [00:17:36.228] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   49.676599] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   49.676616] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   49.676623] [00:17:36.419] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   49.714975] [00:17:36.457] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   49.737172] [00:17:36.479] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   59.133815] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   59.133831] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   59.133839] [00:17:45.876] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   59.170930] [00:17:45.913] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   59.194918] [00:17:45.937] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   59.383560] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   59.383573] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   59.383580] [00:17:46.126] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   59.423127] [00:17:46.165] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   59.445559] [00:17:46.188] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   59.476062] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   59.476069] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[   59.476072] [00:17:46.218] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[   59.476076] [00:17:46.218] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:0
+[   59.476084] [00:17:46.218] [NVT-ts] update_pen_status 3883: --
+[   59.749343] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   59.749355] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   59.749362] [00:17:46.492] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   59.786911] [00:17:46.529] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   59.808630] [00:17:46.551] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   59.999347] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   59.999360] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   59.999366] [00:17:46.742] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   60.038918] [00:17:46.781] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   60.061273] [00:17:46.804] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   61.157538] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   61.157554] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   61.157561] [00:17:47.900] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   61.195011] [00:17:47.937] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   61.216968] [00:17:47.959] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   61.616076] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   61.616089] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   61.616095] [00:17:48.358] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   61.654965] [00:17:48.397] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   61.677985] [00:17:48.420] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   61.866086] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   61.866102] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   61.866109] [00:17:48.608] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   61.902996] [00:17:48.645] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   61.924583] [00:17:48.667] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   62.107233] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   62.107248] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[   62.107255] [00:17:48.850] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[   62.107262] [00:17:48.850] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[   62.107281] [00:17:48.850] [NVT-ts] update_pen_status 3883: --
+[   62.265879] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   62.265898] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   62.265906] [00:17:49.008] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   62.303140] [00:17:49.045] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   62.324777] [00:17:49.067] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   62.515857] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   62.515876] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   62.515884] [00:17:49.258] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   62.554935] [00:17:49.297] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   62.578498] [00:17:49.321] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   63.888651] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   63.888669] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[   63.888678] [00:17:50.631] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[   63.888687] [00:17:50.631] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:0
+[   63.888711] [00:17:50.631] [NVT-ts] update_pen_status 3883: --
+[   66.349325] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   66.349339] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   66.349345] [00:17:53.092] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   66.386996] [00:17:53.129] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   66.408874] [00:17:53.151] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   68.099469] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   68.099484] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   68.099491] [00:17:54.842] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   68.143014] [00:17:54.885] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   68.165663] [00:17:54.908] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   68.566230] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   68.566246] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   68.566253] [00:17:55.308] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   68.602928] [00:17:55.345] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   68.624659] [00:17:55.367] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   68.816207] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   68.816222] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   68.816228] [00:17:55.558] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   68.855007] [00:17:55.597] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   68.878755] [00:17:55.621] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   69.182714] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   69.182729] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   69.182735] [00:17:55.925] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   69.218980] [00:17:55.961] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   69.240660] [00:17:55.983] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   69.666086] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   69.666098] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   69.666104] [00:17:56.408] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   69.703030] [00:17:56.445] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   69.724686] [00:17:56.467] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   69.916100] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   69.916111] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   69.916117] [00:17:56.658] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   69.954985] [00:17:56.697] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   69.978438] [00:17:56.721] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   70.228896] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   70.228909] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[   70.228915] [00:17:56.971] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[   70.228924] [00:17:56.971] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[   70.228939] [00:17:56.971] [NVT-ts] update_pen_status 3883: --
+[   71.182811] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   71.182967] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   71.182975] [00:17:57.925] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   71.222908] [00:17:57.965] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   71.245300] [00:17:57.988] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   71.432781] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   71.432792] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   71.432798] [00:17:58.175] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   71.471088] [00:17:58.213] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   71.492883] [00:17:58.235] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   71.799325] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   71.799338] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   71.799345] [00:17:58.542] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   71.839046] [00:17:58.581] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   71.861902] [00:17:58.604] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   72.049323] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   72.049336] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   72.049342] [00:17:58.792] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   72.087125] [00:17:58.829] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   72.108815] [00:17:58.851] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   74.666191] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   74.666226] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   74.666244] [00:18:01.408] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   74.703066] [00:18:01.445] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   74.724568] [00:18:01.467] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   74.916102] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   74.916114] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   74.916120] [00:18:01.658] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   74.955086] [00:18:01.697] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   74.979830] [00:18:01.722] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   75.899315] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   75.899327] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   75.899333] [00:18:02.642] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   75.938992] [00:18:02.681] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   75.962584] [00:18:02.705] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   76.290539] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   76.290554] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   76.290561] [00:18:03.033] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   76.327142] [00:18:03.069] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   76.349200] [00:18:03.091] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   76.541096] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   76.541131] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   76.541147] [00:18:03.283] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   76.579083] [00:18:03.321] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   76.604736] [00:18:03.347] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   77.558263] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   77.558512] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   77.558526] [00:18:04.301] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   77.594923] [00:18:04.337] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   77.616276] [00:18:04.359] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   77.808244] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   77.808265] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   77.808275] [00:18:04.551] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   77.847482] [00:18:04.590] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   77.871389] [00:18:04.614] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   80.587710] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   80.587715] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[   80.587717] [00:18:07.330] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[   80.587720] [00:18:07.330] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:0
+[   80.587727] [00:18:07.330] [NVT-ts] update_pen_status 3883: --
+[   80.797593] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   80.797604] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   80.797610] [00:18:07.540] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   80.834964] [00:18:07.577] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   80.856735] [00:18:07.599] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   81.047594] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   81.047607] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   81.047613] [00:18:07.790] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   81.086902] [00:18:07.829] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   81.110358] [00:18:07.853] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   82.965043] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   82.965080] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   82.965099] [00:18:09.707] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   83.003278] [00:18:09.746] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   83.030690] [00:18:09.773] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   83.214709] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   83.214731] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   83.214739] [00:18:09.957] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   83.251101] [00:18:09.993] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   83.272990] [00:18:10.015] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   84.217182] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   84.217189] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[   84.217192] [00:18:10.959] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[   84.217196] [00:18:10.959] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[   84.217204] [00:18:10.959] [NVT-ts] update_pen_status 3883: --
+[   84.231539] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   84.231552] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   84.231559] [00:18:10.974] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   84.270943] [00:18:11.013] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   84.294045] [00:18:11.036] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   84.481462] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   84.481476] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   84.481482] [00:18:11.224] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   84.518933] [00:18:11.261] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   84.540703] [00:18:11.283] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   84.768970] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[   84.768978] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[   84.768981] [00:18:11.511] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[   84.768985] [00:18:11.511] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:0
+[   84.768993] [00:18:11.511] [NVT-ts] update_pen_status 3883: --
+[   86.131529] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   86.131545] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   86.131551] [00:18:12.874] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   86.171020] [00:18:12.913] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   86.194080] [00:18:12.936] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   86.381575] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   86.381594] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   86.381604] [00:18:13.124] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   86.418996] [00:18:13.161] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   86.441667] [00:18:13.184] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   88.284364] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   88.284378] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   88.284384] [00:18:15.027] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   88.322997] [00:18:15.065] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   88.346449] [00:18:15.089] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   88.534342] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   88.534354] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   88.534398] [00:18:15.277] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   88.570909] [00:18:15.313] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   88.592817] [00:18:15.335] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   93.423817] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   93.423859] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   93.423881] [00:18:20.166] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   93.463671] [00:18:20.206] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   93.485878] [00:18:20.228] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   93.673621] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[   93.673663] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[   93.673685] [00:18:20.416] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[   93.711464] [00:18:20.454] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[   93.733745] [00:18:20.476] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[   99.876910] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[   99.876950] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[   99.876972] [00:18:26.619] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[   99.914939] [00:18:26.657] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[   99.938233] [00:18:26.680] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  100.127163] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  100.127198] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  100.127213] [00:18:26.869] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  100.167246] [00:18:26.909] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  100.189576] [00:18:26.932] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  103.151648] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  103.151694] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  103.151714] [00:18:29.894] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  103.191269] [00:18:29.934] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  103.214105] [00:18:29.956] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  103.400727] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  103.400757] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  103.400769] [00:18:30.143] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  103.439165] [00:18:30.181] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  103.462403] [00:18:30.205] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  117.695772] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  117.695808] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  117.695829] [00:18:44.438] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  117.734975] [00:18:44.477] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  117.758809] [00:18:44.501] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  117.946163] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  117.946202] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  117.946221] [00:18:44.688] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  117.984039] [00:18:44.726] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  118.008023] [00:18:44.750] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  121.825294] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  121.825323] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  121.825339] [00:18:48.568] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  121.862962] [00:18:48.605] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  121.886378] [00:18:48.629] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  122.075492] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  122.075541] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  122.075561] [00:18:48.818] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  122.115058] [00:18:48.857] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  122.138256] [00:18:48.881] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  131.076444] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  131.076493] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  131.076517] [00:18:57.819] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  131.115208] [00:18:57.857] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  131.137562] [00:18:57.880] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  131.324301] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  131.324339] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  131.324360] [00:18:58.067] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  131.365431] [00:18:58.108] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  131.388036] [00:18:58.130] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  224.116333] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  224.116367] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  224.116385] [00:20:30.859] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  224.154998] [00:20:30.897] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  224.179814] [00:20:30.922] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  224.366293] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  224.366326] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  224.366345] [00:20:31.109] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  224.403050] [00:20:31.145] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  224.425592] [00:20:31.168] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  224.754586] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[  224.754593] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[  224.754596] [00:20:31.497] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[  224.754600] [00:20:31.497] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[  224.754609] [00:20:31.497] [NVT-ts] update_pen_status 3883: --
+[  224.840630] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  224.840644] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  224.840651] [00:20:31.583] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  224.879050] [00:20:31.621] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  224.903178] [00:20:31.645] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  225.090611] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  225.090625] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  225.090631] [00:20:31.833] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  225.127054] [00:20:31.869] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  225.148777] [00:20:31.891] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  225.799365] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  225.799379] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  225.799386] [00:20:32.542] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  225.838958] [00:20:32.581] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  225.861462] [00:20:32.604] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  226.048996] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  226.049014] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  226.049023] [00:20:32.791] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  226.086935] [00:20:32.829] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  226.109007] [00:20:32.851] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  226.315961] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[  226.315974] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:1
+[  226.315981] [00:20:33.058] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:1, bTouchIsAwake:1
+[  226.315990] [00:20:33.058] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:1, enable_last_time:0
+[  226.316012] [00:20:33.058] [NVT-ts] update_pen_status 3883: --
+[  226.807511] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  226.807523] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  226.807530] [00:20:33.550] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  226.846924] [00:20:33.589] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  226.869927] [00:20:33.612] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  226.942613] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 33
+[  226.942625] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:33,val:0
+[  226.942632] [00:20:33.685] [NVT-ts] nvt_set_cur_value 3995: mode:33, value:0, bTouchIsAwake:1
+[  226.942640] [00:20:33.685] [NVT-ts] update_pen_status 3829: ++, enforce_send_cmd:0, bluetooth:0, charge:0, gamemode:0, game_in_whitelist:0, enable_last_time:0
+[  226.942658] [00:20:33.685] [NVT-ts] update_pen_status 3883: --
+[  227.057531] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  227.057544] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  227.057550] [00:20:33.800] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  227.094936] [00:20:33.837] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  227.116708] [00:20:33.859] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  227.599039] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  227.599052] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  227.599058] [00:20:34.341] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  227.638903] [00:20:34.381] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  227.661345] [00:20:34.404] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  227.849076] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  227.849093] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  227.849104] [00:20:34.591] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  227.886983] [00:20:34.629] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  227.911312] [00:20:34.654] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  228.632329] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  228.632343] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  228.632350] [00:20:35.375] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  228.671094] [00:20:35.413] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  228.695456] [00:20:35.438] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  228.882605] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  228.882628] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  228.882642] [00:20:35.625] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  228.919063] [00:20:35.661] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  228.941418] [00:20:35.684] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  229.490949] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  229.490973] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  229.490987] [00:20:36.233] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  229.531071] [00:20:36.273] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  229.557235] [00:20:36.299] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  229.740944] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  229.740967] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  229.740980] [00:20:36.483] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  229.779248] [00:20:36.521] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  229.805076] [00:20:36.547] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  230.207604] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  230.207634] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  230.207648] [00:20:36.950] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  230.247152] [00:20:36.989] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  230.274295] [00:20:37.017] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  230.458115] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  230.458227] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  230.458246] [00:20:37.200] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  230.495522] [00:20:37.238] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  230.518090] [00:20:37.260] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  230.841969] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  230.841996] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  230.842010] [00:20:37.584] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  230.879529] [00:20:37.622] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  230.907050] [00:20:37.649] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  231.091932] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  231.091962] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  231.091976] [00:20:37.834] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  231.131106] [00:20:37.873] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  231.154440] [00:20:37.897] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  231.674378] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  231.674393] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  231.674399] [00:20:38.417] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  231.710907] [00:20:38.453] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  231.732851] [00:20:38.475] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  231.924375] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  231.924390] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  231.924398] [00:20:38.667] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  231.963037] [00:20:38.705] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  231.986598] [00:20:38.729] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  232.549300] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  232.549312] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  232.549318] [00:20:39.292] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  232.586923] [00:20:39.329] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  232.608706] [00:20:39.351] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  232.799322] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  232.799338] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  232.799345] [00:20:39.542] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  232.838964] [00:20:39.581] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  232.861790] [00:20:39.604] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  234.482617] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  234.482634] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  234.482642] [00:20:41.225] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  234.518974] [00:20:41.261] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  234.540836] [00:20:41.283] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  234.732716] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  234.732734] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  234.732742] [00:20:41.475] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  234.771034] [00:20:41.513] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  234.795336] [00:20:41.538] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  236.166195] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  236.166215] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  236.166223] [00:20:42.908] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  236.206947] [00:20:42.949] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  236.231870] [00:20:42.974] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  236.416181] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  236.416201] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  236.416209] [00:20:43.158] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  236.455011] [00:20:43.197] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  236.478097] [00:20:43.220] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  237.324580] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  237.324604] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  237.324613] [00:20:44.067] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  237.363105] [00:20:44.105] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  237.391510] [00:20:44.134] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  237.574654] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  237.574688] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  237.574705] [00:20:44.317] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  237.610980] [00:20:44.353] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  237.633197] [00:20:44.375] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  238.182627] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  238.182648] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  238.182656] [00:20:44.925] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  238.219111] [00:20:44.961] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  238.241063] [00:20:44.983] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  238.432639] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  238.432661] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  238.432670] [00:20:45.175] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  238.471082] [00:20:45.213] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  238.495396] [00:20:45.238] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  238.907748] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  238.907768] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  238.907775] [00:20:45.650] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  238.946914] [00:20:45.689] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  238.970548] [00:20:45.713] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  239.365975] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  239.365995] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  239.366003] [00:20:46.108] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  239.403094] [00:20:46.145] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  239.424987] [00:20:46.167] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  239.616017] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  239.616039] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  239.616049] [00:20:46.358] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  239.655097] [00:20:46.397] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  239.679027] [00:20:46.421] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  241.066042] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  241.066062] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  241.066070] [00:20:47.808] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  241.103180] [00:20:47.845] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  241.125440] [00:20:47.868] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  241.432161] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  241.432178] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  241.432187] [00:20:48.174] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  241.471192] [00:20:48.213] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  241.495381] [00:20:48.238] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  241.682154] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  241.682174] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  241.682183] [00:20:48.424] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  241.719144] [00:20:48.461] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  241.741167] [00:20:48.483] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  244.016222] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  244.016238] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  244.016246] [00:20:50.758] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  244.055171] [00:20:50.797] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  244.079668] [00:20:50.822] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  244.266217] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  244.266239] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  244.266248] [00:20:51.008] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  244.303054] [00:20:51.045] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  244.325135] [00:20:51.067] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  244.682903] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  244.682923] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  244.682931] [00:20:51.425] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  244.722935] [00:20:51.465] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  244.746045] [00:20:51.488] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  244.932917] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  244.932936] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  244.932944] [00:20:51.675] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  244.971107] [00:20:51.713] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  244.995445] [00:20:51.738] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  249.213991] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  249.214013] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  249.214022] [00:20:55.956] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  249.251214] [00:20:55.993] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  249.273142] [00:20:56.015] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  249.464119] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  249.464151] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  249.464167] [00:20:56.206] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  249.503185] [00:20:56.245] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  249.530269] [00:20:56.273] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  250.213879] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  250.213913] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  250.213928] [00:20:56.956] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  250.251455] [00:20:56.994] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  250.280107] [00:20:57.022] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  250.463915] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  250.463947] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  250.463964] [00:20:57.206] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  250.503348] [00:20:57.246] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  250.530366] [00:20:57.273] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  250.997428] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  250.997448] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  250.997457] [00:20:57.740] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  251.035048] [00:20:57.777] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  251.056884] [00:20:57.799] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  251.247614] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  251.247643] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  251.247659] [00:20:57.990] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  251.287251] [00:20:58.029] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  251.311460] [00:20:58.054] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  251.655449] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  251.655484] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  251.655502] [00:20:58.398] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  251.695153] [00:20:58.437] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  251.722221] [00:20:58.464] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  252.163927] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  252.163961] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  252.163979] [00:20:58.906] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  252.203087] [00:20:58.945] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  252.231170] [00:20:58.973] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  252.563979] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  252.564014] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  252.564032] [00:20:59.306] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  252.603100] [00:20:59.345] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  252.630404] [00:20:59.373] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  252.813996] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  252.814023] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  252.814039] [00:20:59.556] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  252.851115] [00:20:59.593] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  252.873012] [00:20:59.615] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  253.322483] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  253.322500] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  253.322508] [00:21:00.065] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  253.358953] [00:21:00.101] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  253.380945] [00:21:00.123] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  253.572469] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  253.572490] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  253.572499] [00:21:00.315] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  253.611058] [00:21:00.353] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  253.636849] [00:21:00.379] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  256.725375] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  256.725413] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  256.725432] [00:21:03.468] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  256.763043] [00:21:03.505] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  256.787823] [00:21:03.530] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  256.975303] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  256.975339] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  256.975358] [00:21:03.718] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  257.015393] [00:21:03.758] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  257.037563] [00:21:03.780] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  258.729995] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  258.730016] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  258.730025] [00:21:05.472] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  258.767043] [00:21:05.509] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  258.789020] [00:21:05.531] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  259.246570] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  259.246590] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  259.246598] [00:21:05.989] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  259.282935] [00:21:06.025] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  259.304871] [00:21:06.047] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  259.496622] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  259.496662] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  259.496678] [00:21:06.239] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  259.534965] [00:21:06.277] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  259.559623] [00:21:06.302] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  260.063341] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  260.063364] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  260.063373] [00:21:06.806] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  260.103108] [00:21:06.845] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  260.125541] [00:21:06.868] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  260.529974] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  260.529995] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  260.530003] [00:21:07.272] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  260.567187] [00:21:07.309] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  260.589347] [00:21:07.332] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  260.980197] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  260.980216] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  260.980225] [00:21:07.722] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  261.018998] [00:21:07.761] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  261.042233] [00:21:07.784] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  261.230211] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  261.230230] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  261.230237] [00:21:07.972] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  261.267047] [00:21:08.009] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  261.289139] [00:21:08.031] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  264.063232] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  264.063271] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  264.063291] [00:21:10.806] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  264.103446] [00:21:10.846] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  264.125804] [00:21:10.868] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  264.312478] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  264.312504] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  264.312517] [00:21:11.055] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  264.351047] [00:21:11.093] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  264.373253] [00:21:11.115] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  272.370377] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  272.370411] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  272.370428] [00:21:19.113] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  272.407225] [00:21:19.149] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  272.429375] [00:21:19.172] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  272.620249] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  272.620273] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  272.620288] [00:21:19.363] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  272.659160] [00:21:19.401] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  272.683115] [00:21:19.425] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  295.758015] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  295.758030] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  295.758037] [00:21:42.500] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  295.795068] [00:21:42.537] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  295.816880] [00:21:42.559] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  296.007890] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  296.007903] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  296.007910] [00:21:42.750] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  296.046902] [00:21:42.789] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  296.068743] [00:21:42.811] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  298.484676] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  298.484711] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  298.484731] [00:21:45.227] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  298.523286] [00:21:45.266] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  298.545506] [00:21:45.288] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  298.734637] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  298.734666] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  298.734682] [00:21:45.477] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  298.770971] [00:21:45.513] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  298.792502] [00:21:45.535] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  310.400208] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  310.400235] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  310.400245] [00:21:57.142] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  310.438956] [00:21:57.181] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  310.460938] [00:21:57.203] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  310.651104] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  310.651139] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  310.651160] [00:21:57.393] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  310.691678] [00:21:57.434] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  310.714023] [00:21:57.456] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  326.539136] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  326.539155] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  326.539164] [00:22:13.281] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  326.579014] [00:22:13.321] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  326.600889] [00:22:13.343] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  326.789096] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  326.789116] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  326.789125] [00:22:13.531] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  326.826931] [00:22:13.569] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  326.849010] [00:22:13.591] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  328.461949] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  328.461979] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  328.461997] [00:22:15.204] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  328.498978] [00:22:15.241] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  328.521236] [00:22:15.263] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  328.711967] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  328.711996] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  328.712014] [00:22:15.454] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  328.751125] [00:22:15.493] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  328.773522] [00:22:15.516] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  331.287484] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  331.287526] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  331.287548] [00:22:18.030] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  331.327153] [00:22:18.069] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  331.349571] [00:22:18.092] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  331.537950] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  331.537987] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  331.538005] [00:22:18.280] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  331.577279] [00:22:18.320] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  331.599924] [00:22:18.342] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  363.282977] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  363.282995] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  363.283002] [00:22:50.025] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  363.323167] [00:22:50.065] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  363.345367] [00:22:50.088] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  363.532918] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  363.532937] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  363.532944] [00:22:50.275] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  363.571265] [00:22:50.314] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  363.593571] [00:22:50.336] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  365.242319] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  365.242343] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  365.242357] [00:22:51.985] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  365.278998] [00:22:52.021] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  365.301251] [00:22:52.043] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  365.492290] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  365.492323] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  365.492342] [00:22:52.235] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  365.531024] [00:22:52.273] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  365.553249] [00:22:52.295] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  368.060160] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  368.060205] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  368.060228] [00:22:54.802] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  368.100673] [00:22:54.843] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  368.123411] [00:22:54.866] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  368.308801] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  368.308831] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  368.308842] [00:22:55.051] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  368.347651] [00:22:55.090] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  368.369909] [00:22:55.112] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  386.384595] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  386.384614] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  386.384623] [00:23:13.127] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  386.422935] [00:23:13.165] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  386.445116] [00:23:13.187] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  386.634618] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  386.634641] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  386.634651] [00:23:13.377] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  386.671201] [00:23:13.413] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  386.693493] [00:23:13.436] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  389.719794] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  389.719826] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  389.719845] [00:23:16.462] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  389.759309] [00:23:16.502] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  389.781623] [00:23:16.524] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  389.969988] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  389.970021] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  389.970038] [00:23:16.712] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  390.009132] [00:23:16.751] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  390.031307] [00:23:16.774] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  398.397898] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  398.397931] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  398.397948] [00:23:25.140] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  398.434955] [00:23:25.177] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  398.457079] [00:23:25.199] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  398.647756] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  398.647785] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  398.647804] [00:23:25.390] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  398.687288] [00:23:25.430] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  398.712743] [00:23:25.455] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  402.675173] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  402.675194] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  402.675203] [00:23:29.417] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  402.714922] [00:23:29.457] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  402.738603] [00:23:29.481] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  402.924888] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  402.924903] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  402.924910] [00:23:29.667] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  402.963142] [00:23:29.705] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  402.985465] [00:23:29.728] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  407.501939] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  407.501973] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  407.501991] [00:23:34.244] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  407.538979] [00:23:34.281] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  407.561356] [00:23:34.304] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  407.751883] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  407.751916] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  407.751934] [00:23:34.494] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  407.791164] [00:23:34.533] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  407.813292] [00:23:34.556] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  412.674074] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1071
+[  412.674094] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1071,val:1
+[  412.674111] [00:23:39.416] [NVT-ts] nvt_set_cur_value 3995: mode:1071, value:1, bTouchIsAwake:1
+[  412.711189] [00:23:39.453] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x19, value: 1
+[  412.734420] [00:23:39.477] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times
+[  412.924177] MI_TP_I][xiaomi_touch_mode:679]: cmd: 0, mode: 1000
+[  412.924218] MI_TP_I][xiaomi_touch_set_mode_value:506]: touch_id:0, mode:1000,val:1
+[  412.924242] [00:23:39.666] [NVT-ts] nvt_set_cur_value 3995: mode:1000, value:1, bTouchIsAwake:1
+[  412.963437] [00:23:39.706] [NVT-ts] nvt_set_extend_custom_cmd 1050: ++ sub_cmd: 0x01, value: 2
+[  412.987057] [00:23:39.729] [NVT-ts] nvt_set_extend_custom_cmd 1090: -- send cmd success, tried 0 times

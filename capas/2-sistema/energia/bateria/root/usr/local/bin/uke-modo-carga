@@ -1,0 +1,69 @@
+#!/usr/bin/python3
+# uke-modo-carga — si la tablet arranco por el cargador (no por el usuario), no inicia el escritorio (greetd; sddm hasta Omarchy 4.6.0) y se queda
+# cargando con pantalla apagada y perfil Ahorro; el boton de encendido arranca el escritorio. 20-oct-2026.
+# Siempre registra el pureason de cada arranque en /var/log/uke-bateria/arranques.log (para calibrar la lista).
+# 1-nov-2026 (el dueño: «no se queda apagada, cuando le doy a apagar se reinicia»): con el cable puesto el ABL la vuelve a
+# encender siempre (PON-CARGADOR-VIABILIDAD-20261020.md §4), asi que el modo carga hace de «apagada»: pantalla a 0 y apagado
+# DE VERDAD en cuanto se desenchufa el cable (sin VBUS el PMIC ya no la enciende). Antes la pantalla volvia a 21 tras ponerla
+# a 0 (algo la restaura en el arranque): ahora se reimpone en cada vuelta.
+import os, select, struct, subprocess, sys, time
+USB = "/sys/class/power_supply/qcom-battmgr-usb/online"; BL = "/sys/class/backlight/uke-backlight/brightness"
+DESENCHUFADO_S = 6          # segundos seguidos sin cable antes de apagar (evita un parpadeo de online al arrancar)
+CONF = "/etc/uke/modo-carga.conf"; FLAG = "/run/uke-modo-carga"; FORZAR = "/var/lib/uke-bateria/forzar-escritorio"
+def cmdline():
+    d = {}
+    for t in open("/proc/cmdline").read().split():
+        if "=" in t: k, v = t.split("=", 1); d[k] = v
+    return d
+def conf():
+    v = {"PUREASON_CARGADOR": "0x40010"}
+    try:
+        for ln in open(CONF):
+            ln = ln.strip()
+            if ln and not ln.startswith("#") and "=" in ln: k, x = ln.split("=", 1); v[k] = x.strip('"')
+    except OSError: pass
+    return v
+def log(msg):
+    os.makedirs("/var/log/uke-bateria", exist_ok=True)
+    open("/var/log/uke-bateria/arranques.log", "a").write(f"{time.strftime('%F %T')} {msg}\n")
+def esperar_boton():
+    dev = None
+    for n in os.listdir("/dev/input/by-path"):
+        if n.endswith("pwrkey-event"): dev = "/dev/input/by-path/" + n
+    if not dev: log("modo-carga: sin evento pwrkey; arranco escritorio"); return
+    sin_cable = None
+    with open(dev, "rb", buffering=0) as f:
+        while True:
+            if select.select([f], [], [], 2)[0]:
+                b = f.read(24)
+                if len(b) == 24:
+                    _, _, t, c, v = struct.unpack("llHHi", b)
+                    if t == 1 and c == 116 and v == 1: return    # KEY_POWER pulsado
+                continue
+            leer = lambda p: open(p).read().strip() if os.path.exists(p) else ""
+            if leer(BL) not in ("", "0"):
+                try: open(BL, "w").write("0")
+                except OSError: pass
+            if leer(USB) == "0":
+                sin_cable = sin_cable or time.monotonic()
+                if time.monotonic() - sin_cable >= DESENCHUFADO_S and not os.path.exists(FORZAR):
+                    log("modo carga: cable desenchufado -> apagado")
+                    subprocess.run(["sh", "-c", "sync; systemctl poweroff"], timeout=30)
+                    time.sleep(60); sin_cable = None   # si el apagado no llega, seguir esperando (nunca arrancar el escritorio sin boton)
+            else:
+                sin_cable = None
+def decide():
+    c = cmdline(); pr = c.get("bootinfo.pureason", "?"); k = conf()
+    log(f"arranque pureason={pr} pdreason={c.get('bootinfo.pdreason','?')} silent={c.get('silent_boot.mode','?')}")
+    if os.path.exists(FORZAR) or pr not in k["PUREASON_CARGADOR"].split():
+        return                                   # arranque normal
+    open(FLAG, "w").write(pr)                    # greetd.service tiene ConditionPathExists=!/run/uke-modo-carga
+    log("modo carga: arranque por cargador; escritorio NO iniciado hasta pulsar encendido")
+def boton():
+    subprocess.run(["sh", "-c", "cat /sys/class/backlight/uke-backlight/brightness > /run/uke-modo-carga.bl; echo 0 > /sys/class/backlight/uke-backlight/brightness; /usr/local/bin/uke-perfil root-set ahorro; rfkill block bluetooth"], timeout=20)
+    esperar_boton()
+    log("modo carga: boton de encendido -> arranco escritorio")
+    try: os.remove(FLAG)
+    except OSError: pass
+    subprocess.run(["sh", "-c", "rfkill unblock bluetooth; b=$(cat /run/uke-modo-carga.bl 2>/dev/null); echo ${b:-102} > /sys/class/backlight/uke-backlight/brightness 2>/dev/null; systemctl start greetd.service"], timeout=30)
+{"decide": decide, "boton": boton}[sys.argv[1] if len(sys.argv) > 1 else "decide"]()

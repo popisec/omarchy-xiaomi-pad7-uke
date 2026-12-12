@@ -1,0 +1,436 @@
+{
+ "elementos": [
+  {
+   "id": "koi-cuerpo",
+   "titulo": "Koi adulto: cuerpo, cabeza y aletas",
+   "grupo": "Peces",
+   "a": "koi-cuerpo-a.png",
+   "b": "koi-cuerpo-b.png",
+   "cambio": "Cuerpo en forma de torpedo con la cabeza redondeada, aletas pectorales como palas macizas y un filo de luz arriba-izquierda.",
+   "porque": "A parecía una zanahoria con pinchos; B se lee como un pez gordito que flota, con las aletas a la vista.",
+   "riesgo": "Pierde algo de finura: el pez se ve más rechoncho."
+  },
+  {
+   "id": "koi-cola",
+   "titulo": "Koi adulto: cola",
+   "grupo": "Peces",
+   "a": "koi-cola-a.png",
+   "b": "koi-cola-b.png",
+   "cambio": "La cola es un abanico de dos lóbulos macizo, más claro en la base y más transparente en las puntas, sin tramado.",
+   "porque": "A salía como hilos sueltos en forma de X; B es una cola que se reconoce y sigue la onda del cuerpo.",
+   "riesgo": "Al ser maciza, se ve algo más pesada que una aleta de verdad."
+  },
+  {
+   "id": "koi-viejo",
+   "titulo": "Koi viejo",
+   "grupo": "Peces",
+   "a": "koi-viejo-a.png",
+   "b": "koi-viejo-b.png",
+   "cambio": "Más ancho y pesado, aletas más largas, colores apagados (desaturados en vez de grises), cola algo gastada y barbillas de 2 px.",
+   "porque": "Se nota que es grande y viejo sin perder su variedad; A solo parecía un koi descolorido.",
+   "riesgo": "La cola gastada puede leerse como «enfermo» en vez de «viejo»."
+  },
+  {
+   "id": "koi-joven",
+   "titulo": "Koi joven",
+   "grupo": "Peces",
+   "a": "koi-joven-a.png",
+   "b": "koi-joven-b.png",
+   "cambio": "Cuerpo de torpedo algo más ancho, cola maciza más larga y dos aletitas tramadas.",
+   "porque": "A era una cápsula blanca con una raya; B ya es un koi pequeño.",
+   "riesgo": ""
+  },
+  {
+   "id": "koi-alevin",
+   "titulo": "Alevines",
+   "grupo": "Peces",
+   "a": "koi-alevin-a.png",
+   "b": "koi-alevin-b.png",
+   "cambio": "Cada alevín es una astilla recta de 5 px con un ojo oscuro delante, cuerpo pálido, punta de cola que se mece y 1 px de sombra.",
+   "porque": "A eran gusanitos en zigzag; B se lee como un banco de pececillos alineados.",
+   "riesgo": "Son más discretos: a distancia se ven menos que los de A."
+  },
+  {
+   "id": "huevos",
+   "titulo": "Huevos",
+   "grupo": "Peces",
+   "a": "huevos-a.png",
+   "b": "huevos-b.png",
+   "cambio": "La puesta es un racimo apretado de huevos claros sobre una mancha de «gelatina» verdosa, junto al nenúfar y a la vista.",
+   "porque": "En A los huevos eran granos sueltos del mismo amarillo que el pienso (y en la escena quedaban tapados por la hoja).",
+   "riesgo": "La gelatina añade un color nuevo a la paleta."
+  },
+  {
+   "id": "hundimiento",
+   "titulo": "Hundimiento (muerte)",
+   "grupo": "Peces",
+   "a": "hundimiento-a.png",
+   "b": "hundimiento-b.png",
+   "cambio": "Al tumbarse de costado enseña el vientre claro y esconde una aleta; el resto de la secuencia igual (con el pez y el loto nuevos).",
+   "porque": "En A el paso «de costado» no se distinguía de «quieto»; el vientre claro lo cuenta sin palabras.",
+   "riesgo": "Es algo más explícito; puede resultar triste."
+  },
+  {
+   "id": "var-kohaku",
+   "titulo": "Kohaku",
+   "grupo": "Variedades",
+   "a": "var-kohaku-a.png",
+   "b": "var-kohaku-b.png",
+   "cambio": "Sillas rojas de borde irregular solo sobre el lomo, con el morro y el arranque de la cola blancos.",
+   "porque": "Es el dibujo clásico del kohaku: el blanco limpio en los extremos es lo que lo hace elegante.",
+   "riesgo": "Incluye el cuerpo nuevo (ver «Koi adulto»)."
+  },
+  {
+   "id": "var-sanke",
+   "titulo": "Sanke",
+   "grupo": "Variedades",
+   "a": "var-sanke-a.png",
+   "b": "var-sanke-b.png",
+   "cambio": "Kohaku con menos rojo más un par de manchitas negras redondas solo en el lomo, nunca en la cabeza.",
+   "porque": "La regla de «negro solo en el lomo» es la que distingue al sanke del showa.",
+   "riesgo": "Incluye el cuerpo nuevo; el negro es pequeño y puede pasar desapercibido."
+  },
+  {
+   "id": "var-showa",
+   "titulo": "Showa",
+   "grupo": "Variedades",
+   "a": "var-showa-a.png",
+   "b": "var-showa-b.png",
+   "cambio": "Fondo negro con sillas rojas y dos ventanas blancas, morro negro y aletas negras en la base (rasgo típico del showa).",
+   "porque": "A era casi todo rojo-negro sin orden; B tiene los tres colores repartidos y las aletas lo delatan.",
+   "riesgo": "Incluye el cuerpo nuevo."
+  },
+  {
+   "id": "var-ogon",
+   "titulo": "Ogon",
+   "grupo": "Variedades",
+   "a": "var-ogon-a.png",
+   "b": "var-ogon-b.png",
+   "cambio": "Brillo metálico: una franja clara en el lado de la luz, la cabeza más dorada y aletas doradas (no verdosas).",
+   "porque": "El ogon es un pez «de metal»; sin brillo parecía un pez amarillo plano.",
+   "riesgo": "Incluye el cuerpo nuevo."
+  },
+  {
+   "id": "var-tancho",
+   "titulo": "Tancho",
+   "grupo": "Variedades",
+   "a": "var-tancho-a.png",
+   "b": "var-tancho-b.png",
+   "cambio": "El círculo rojo va en la cabeza, redondo, entre y detrás de los ojos, con blanco alrededor.",
+   "porque": "En A el rojo quedaba en la punta del morro y parecía una nariz roja.",
+   "riesgo": "Incluye el cuerpo nuevo."
+  },
+  {
+   "id": "var-asagi",
+   "titulo": "Asagi",
+   "grupo": "Variedades",
+   "a": "var-asagi-a.png",
+   "b": "var-asagi-b.png",
+   "cambio": "Cabeza clara, lomo azul con escamas (damero sutil de dos azules), naranja solo en mejillas, flancos traseros y aletas.",
+   "porque": "A tenía dos rayas naranjas de punta a punta que parecían un contorno; B se parece a un asagi de verdad.",
+   "riesgo": "El damero de escamas podría titilar un poco cuando el pez se dobla."
+  },
+  {
+   "id": "var-karasu",
+   "titulo": "Karasu",
+   "grupo": "Variedades",
+   "a": "var-karasu-a.png",
+   "b": "var-karasu-b.png",
+   "cambio": "Negro azulado con un filo de luz gris arriba-izquierda y las puntas de las aletas blancas.",
+   "porque": "Un pez negro en agua oscura desaparecía; el filo y las puntas blancas lo dibujan.",
+   "riesgo": "Las puntas blancas son de un karasu concreto (hajiro), no de todos."
+  },
+  {
+   "id": "var-bekko",
+   "titulo": "Bekko",
+   "grupo": "Variedades",
+   "a": "var-bekko-a.png",
+   "b": "var-bekko-b.png",
+   "cambio": "Manchitas negras redondas en fila por el lomo, como un camino de piedras.",
+   "porque": "Así es el bekko; las manchas grandes de A parecían agujeros.",
+   "riesgo": "Incluye el cuerpo nuevo; cambio pequeño."
+  },
+  {
+   "id": "agua-dia",
+   "titulo": "Agua de día",
+   "grupo": "Agua y estanque",
+   "a": "agua-dia-a.png",
+   "b": "agua-dia-b.png",
+   "cambio": "Menos tramado (bandas de agua limpias con bordes de 1–2 px) y cáusticas como trazos sueltos de 3–5 px de una red de celdas.",
+   "porque": "El agua de A era arenosa y dejaba diagonales largas; B es más tranquila y los brillos parecen luz del sol en el fondo.",
+   "riesgo": "El agua de B tiene menos «textura» y puede parecer más plana."
+  },
+  {
+   "id": "agua-tarde",
+   "titulo": "Agua de tarde",
+   "grupo": "Agua y estanque",
+   "a": "agua-tarde-a.png",
+   "b": "agua-tarde-b.png",
+   "cambio": "El mismo agua más limpia y los mismos brillos cortos, en naranja.",
+   "porque": "Mismo motivo que de día: menos ruido y sin rayas largas.",
+   "riesgo": ""
+  },
+  {
+   "id": "agua-noche",
+   "titulo": "Agua de noche",
+   "grupo": "Agua y estanque",
+   "a": "agua-noche-a.png",
+   "b": "agua-noche-b.png",
+   "cambio": "Sin cáusticas de noche (no hay sol) y menos tramado.",
+   "porque": "Los brillos de A de noche no tenían sentido y ensuciaban el agua oscura; la luna queda como única luz.",
+   "riesgo": "La noche queda más quieta; puede parecer vacía sin luna."
+  },
+  {
+   "id": "piedras",
+   "titulo": "Piedras del fondo",
+   "grupo": "Agua y estanque",
+   "a": "piedras-a.png",
+   "b": "piedras-b.png",
+   "cambio": "Guijarros algo más claros que el agua, con canto iluminado y sombrita, en grupos de 1 a 3.",
+   "porque": "Las manchas oscuras de A parecían agujeros o bichos; B se lee como piedras en el fondo.",
+   "riesgo": "Se ven más: si hay muchas, compiten un poco con los peces."
+  },
+  {
+   "id": "loto",
+   "titulo": "Loto",
+   "grupo": "Agua y estanque",
+   "a": "loto-a.png",
+   "b": "loto-b.png",
+   "cambio": "Flor de pétalos puntiagudos de 7×7, clara arriba-izquierda y oscura abajo-derecha, con su sombra en la hoja.",
+   "porque": "La cruz rosa de A parecía un «+»; B es una flor.",
+   "riesgo": "Es más grande y tapa más hoja."
+  },
+  {
+   "id": "luna",
+   "titulo": "Luna (reflejo)",
+   "grupo": "Agua y estanque",
+   "a": "luna-a.png",
+   "b": "luna-b.png",
+   "cambio": "Disco macizo y más blanco con mares, borde sombreado, una fila que la onda desplaza, halo y destellos cortos.",
+   "porque": "La luna de A era un damero plano; B tiene cara de luna y se nota que es un reflejo en el agua.",
+   "riesgo": "Brilla más y llama más la atención de noche."
+  },
+  {
+   "id": "rana",
+   "titulo": "Rana",
+   "grupo": "Criaturas",
+   "a": "rana-a.png",
+   "b": "rana-b.png",
+   "cambio": "Rana verde-lima más clara que la hoja, con ojos saltones, raya dorsal clara, patas traseras dobladas y sombra.",
+   "porque": "En A era verde sobre verde y se confundía con el nenúfar; B se reconoce al momento.",
+   "riesgo": "Es un poco más grande (9 px de ancho)."
+  },
+  {
+   "id": "rana-croa",
+   "titulo": "Rana croando",
+   "grupo": "Criaturas",
+   "a": "rana-croa-a.png",
+   "b": "rana-croa-b.png",
+   "cambio": "Al croar le salen dos sacos blancos a los lados de la cabeza.",
+   "porque": "Hinchar el cuerpo 1 px no se veía; los sacos son el gesto de la rana verde de verdad.",
+   "riesgo": ""
+  },
+  {
+   "id": "libelula",
+   "titulo": "Libélula",
+   "grupo": "Criaturas",
+   "a": "libelula-a.png",
+   "b": "libelula-b.png",
+   "cambio": "Abdomen largo y anillado, ojos grandes y cuatro alas largas con su manchita oscura en la punta.",
+   "porque": "A parecía un avioncito o una cruz; B es una libélula.",
+   "riesgo": "Es más grande y más llamativa."
+  },
+  {
+   "id": "renacuajos",
+   "titulo": "Renacuajos",
+   "grupo": "Criaturas",
+   "a": "renacuajos-a.png",
+   "b": "renacuajos-b.png",
+   "cambio": "Cabeza redonda de 2×2 con brillo y cola de 3 px que ondula y se difumina.",
+   "porque": "Los guiones de A no tenían forma de nada.",
+   "riesgo": "Cambio pequeño."
+  },
+  {
+   "id": "garza",
+   "titulo": "Sombra de garza",
+   "grupo": "Criaturas",
+   "a": "garza-a.png",
+   "b": "garza-b.png",
+   "cambio": "Sombra de la garza volando: alas abiertas y curvadas con las plumas de la punta, pico delante y patas que asoman por detrás.",
+   "porque": "La garza posada vista desde arriba no se reconocía; un pájaro grande con las alas abiertas se entiende al instante.",
+   "riesgo": "Es grande (~36 px) y más dramática al pasar."
+  },
+  {
+   "id": "algas",
+   "titulo": "Algas",
+   "grupo": "Criaturas",
+   "a": "algas-a.png",
+   "b": "algas-b.png",
+   "cambio": "Matas de tres hojas en abanico, oscuras en la base y claras en la punta, con sombrita.",
+   "porque": "Los hilos de 1 px de A casi no se veían.",
+   "riesgo": "Se ven más: menos «fondo» y más protagonistas."
+  },
+  {
+   "id": "camino",
+   "titulo": "Camino de piedras",
+   "grupo": "Criaturas",
+   "a": "camino-a.png",
+   "b": "camino-b.png",
+   "cambio": "Piedras planas de 4–5 px con tres formas, luz, canto oscuro, algo de musgo y sombra, en línea ondulada.",
+   "porque": "Los ladrillos grises de A apenas se veían ni parecían piedras.",
+   "riesgo": "Ocupan algo más: caben unas 29 por fila en vez de ~35."
+  },
+  {
+   "id": "hojas-otono",
+   "titulo": "Hojas de otoño",
+   "grupo": "Estaciones y clima",
+   "a": "hojas-otono-a.png",
+   "b": "hojas-otono-b.png",
+   "cambio": "Tres formas que se reconocen (arce, hoja alargada con nervio, ginkgo) de 4–5 px con sombra.",
+   "porque": "Las motas de A parecían restos naranjas; B son hojas.",
+   "riesgo": "Más grandes: con 10 hojas el agua se llena más."
+  },
+  {
+   "id": "petalos",
+   "titulo": "Pétalos de primavera",
+   "grupo": "Estaciones y clima",
+   "a": "petalos-a.png",
+   "b": "petalos-b.png",
+   "cambio": "Pétalos de 2 px con sombra; parte de ellos se juntan en dos pequeñas balsas.",
+   "porque": "Las balsas de pétalos son la imagen típica del cerezo sobre el agua; sueltos parecían ruido.",
+   "riesgo": "Cambio pequeño."
+  },
+  {
+   "id": "hielo-copos",
+   "titulo": "Hielo y copos de invierno",
+   "grupo": "Estaciones y clima",
+   "a": "hielo-copos-a.png",
+   "b": "hielo-copos-b.png",
+   "cambio": "Borde de hielo ondulado y suave en dos capas (blanca junto a la orilla, azulada hacia el agua) con burbujas atrapadas; algunos copos en cruz y con sombra.",
+   "porque": "El borde dentado de A parecía un marco roto.",
+   "riesgo": "El hielo de A tenía un aire más «escarchado»."
+  },
+  {
+   "id": "niebla",
+   "titulo": "Niebla",
+   "grupo": "Estaciones y clima",
+   "a": "niebla-a.png",
+   "b": "niebla-b.png",
+   "cambio": "Jirones alargados que aclaran el agua un tono y velan un poco lo que hay encima, con bordes difuminados.",
+   "porque": "El damero blanco de A era muy duro; B parece bruma.",
+   "riesgo": "Es más sutil: en pantalla pequeña puede pasar desapercibida."
+  },
+  {
+   "id": "nube",
+   "titulo": "Sombra de nube",
+   "grupo": "Estaciones y clima",
+   "a": "nube-a.png",
+   "b": "nube-b.png",
+   "cambio": "La nube no pinta encima: oscurece el agua un tono dentro de una forma con varios lóbulos y borde suave.",
+   "porque": "El damero de A parecía una mancha sucia; B es sombra de verdad.",
+   "riesgo": ""
+  },
+  {
+   "id": "orilla-seca",
+   "titulo": "Orilla seca (calor)",
+   "grupo": "Estaciones y clima",
+   "a": "orilla-seca-a.png",
+   "b": "orilla-seca-b.png",
+   "cambio": "Franja de arena con borde ondulado, línea de barro húmedo donde toca el agua y guijarros con brillo.",
+   "porque": "El ruido marrón de A no se leía como orilla.",
+   "riesgo": "El borde escalonado puede parecer un muro."
+  },
+  {
+   "id": "luciernagas",
+   "titulo": "Luciérnagas",
+   "grupo": "Reacciones y secretos",
+   "a": "luciernagas-a.png",
+   "b": "luciernagas-b.png",
+   "cambio": "Centro casi blanco, cruz amarilla, halo tenue y su reflejo en el agua.",
+   "porque": "El halo verde oliva de A parecía suciedad; B brilla.",
+   "riesgo": ""
+  },
+  {
+   "id": "farolillos",
+   "titulo": "Farolillos",
+   "grupo": "Reacciones y secretos",
+   "a": "farolillos-a.png",
+   "b": "farolillos-b.png",
+   "cambio": "Farolillo flotante visto desde arriba (caja de papel con la luz dentro) con un charco de luz ámbar en el agua.",
+   "porque": "El halo marrón de A parecía tierra; B ilumina el agua.",
+   "riesgo": "De noche el charco de luz sale algo pardo."
+  },
+  {
+   "id": "fuegos",
+   "titulo": "Fuegos artificiales",
+   "grupo": "Reacciones y secretos",
+   "a": "fuegos-a.png",
+   "b": "fuegos-b.png",
+   "cambio": "Rayos continuos que pasan de casi blanco al color y caen un poco al final.",
+   "porque": "Los puntos sueltos de A no parecían una explosión.",
+   "riesgo": "Más llamativos; tapan más agua."
+  },
+  {
+   "id": "luna-fases",
+   "titulo": "Fases de la luna",
+   "grupo": "Reacciones y secretos",
+   "a": "luna-fases-a.png",
+   "b": "luna-fases-b.png",
+   "cambio": "La parte oscura de la luna se insinúa con un disco tenue, así la fase siempre se lee.",
+   "porque": "En A la luna creciente eran tres píxeles sueltos.",
+   "riesgo": ""
+  },
+  {
+   "id": "fugaz",
+   "titulo": "Estrella fugaz",
+   "grupo": "Reacciones y secretos",
+   "a": "fugaz-a.png",
+   "b": "fugaz-b.png",
+   "cambio": "Cabeza blanca con brillo y estela de 9 px que se apaga en cuatro tonos, sin tramado.",
+   "porque": "En A eran puntos sueltos que no se leían como un trazo.",
+   "riesgo": ""
+  },
+  {
+   "id": "fantasma",
+   "titulo": "Pez fantasma",
+   "grupo": "Reacciones y secretos",
+   "a": "fantasma-a.png",
+   "b": "fantasma-b.png",
+   "cambio": "Silueta con borde dorado pálido macizo e interior casi vacío, y estela de purpurina con destellos en cruz.",
+   "porque": "En A era un pez de ajedrez; B se lee como un pez de luz.",
+   "riesgo": "Puede parecer un dibujo de contorno (radiografía) más que un fantasma."
+  },
+  {
+   "id": "conjunto",
+   "titulo": "Escena completa de día",
+   "grupo": "Conjunto",
+   "a": "conjunto-a.png",
+   "b": "conjunto-b.png",
+   "cambio": "Todas las propuestas B juntas en la misma escena (con algas y camino de piedras en las dos).",
+   "porque": "Para ver si el conjunto es coherente y no solo cada pieza suelta.",
+   "riesgo": "Si se eligen B sueltas, el resultado será una mezcla de esta escena y la A."
+  }
+ ],
+ "sin_cambios": [
+  {
+   "titulo": "Nenúfar",
+   "motivo": "Se lee bien: disco con muesca, luz arriba-izquierda, venas y sombra. Lo que fallaba era la rana encima (ver «Rana»)."
+  },
+  {
+   "titulo": "Pienso y onda de toque",
+   "motivo": "Los granos con sombra y los anillos achatados funcionan; con los huevos nuevos ya no se confunden."
+  },
+  {
+   "titulo": "Piedrecita que rebota",
+   "motivo": "Los cuatro anillos que encogen y se juntan cuentan el rebote; la piedra es un instante y no necesita más."
+  },
+  {
+   "titulo": "Sombra del pez",
+   "motivo": "Probé una sombra más densa y sin aletas: sobre agua oscura apenas cambia. Con la cola nueva maciza la sombra de A ya sale limpia."
+  },
+  {
+   "titulo": "Burbujas",
+   "motivo": "1 px claro que sube: a este tamaño no hay nada mejor."
+  }
+ ]
+}

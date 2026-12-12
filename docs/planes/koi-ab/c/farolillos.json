@@ -1,0 +1,13 @@
+{
+ "id": "farolillos",
+ "titulo": "Farolillos",
+ "c": "farolillos-c.png",
+ "c2": "farolillos-c2.png",
+ "tira": "farolillos-tira.png",
+ "extra": "luz-con-koi.png",
+ "cambio": "El farolillo de B (caja de papel con la vela dentro), más grande y en tres colores de papel, y ahora ALUMBRA: oro junto al papel, naranja alrededor y una penumbra color vino más lejos. Tiñe el agua, los nenúfares y los peces que pasan, y deja un reflejo que tiembla debajo. C2 es el mismo farol dibujado «de pie», con tejadillo.",
+ "porque": "En A el halo parecía tierra y en B un charco pardo de 5 píxeles. Aquí la luz llega a 18 píxeles en cinco escalones limpios y no sale parda, porque la penumbra tira a vino en vez de a marrón. Un koi que pasa se enciende sin perder sus manchas (mira luz-con-koi.png) y dos faroles juntos suman luz.",
+ "riesgo": "Tres faroles encendidos tiñen de cálido buena parte del estanque de noche (es lo pedido, pero manda sobre todo lo demás). La penumbra vino puede parecer morada. C2 se reconoce mejor como farolillo, pero sería la única pieza del estanque que no está vista desde arriba.",
+ "animacion": "La llama cambia entre tres posturas unas tres veces por segundo y la luz respira 1 píxel con ella; el reflejo se corre a izquierda y derecha con el reloj del agua; el farol cabecea 1 píxel y deriva despacio. Al atardecer alumbra la mitad y de día casi solo se ve el papel.",
+ "shader": "El farol es un sprite de 7×7 con paleta. La luz es la función común iluminar() de luz.py (dos por farol: vela y charco): distancia al farol, tres escalones con tramado fijo y mezcla hacia el color. El reflejo son seis guiones con posiciones fijas que se corren 1 píxel según el reloj del agua."
+}

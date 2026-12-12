@@ -1,0 +1,12 @@
+{
+ "id": "var-asagi",
+ "titulo": "Asagi",
+ "c": "var-asagi-c.png",
+ "c2": "var-asagi-c2.png",
+ "tira": "var-asagi-tira.png",
+ "cambio": "Lomo azul claro con las escamas ordenadas en panal (un punto añil por escama), cabeza blanca de hielo con mofletes rojos, aletas de base naranja y «llamas» naranjas que engordan hacia la cola; la cola nace naranja y acaba en velo. De joven es celeste y el rojo solo apunta; de viejo el rojo ha trepado y la cabeza es marfil con pecas (ver la tira). C2 es el mismo pez en oscuro: lomo añil con la red clara.",
+ "porque": "A era un pez gris con dos rayas de contorno y B un damero apagado con la cabeza cuadrada. C usa azules limpios que se despegan del agua, las escamas se leen como escamas a tamaño real, el rojo va en cuatro acentos (mejillas, aletas, flancos traseros y arranque de la cola) en vez de un cerco, los mofletes le dan cara, y tiene luz propia: media espalda iluminada, destello en la frente y una chispa en el lomo.",
+ "riesgo": "Tiene más contraste que B, así que cuando la cola se dobla se ve cómo las escamas se desplazan con el cuerpo (se mueven, no parpadean: medido, siempre hay entre 15 y 17 puntos y casi ninguno aparece o desaparece). Lleva bastante naranja: si se quiere más sobrio, la llama del flanco se adelgaza cambiando un número. A 11 px el joven es casi solo color: la red son 2 o 3 puntos.",
+ "animacion": "Nada igual que el koi B. Las escamas son puntos pegados al cuerpo: acompañan la ondulación sin encenderse ni apagarse. Cada pocos segundos una chispa blanca salta de escama en escama de la cabeza a la cola (2 saltos por segundo), y al girar la mitad clara del lomo queda siempre hacia la luz.",
+ "shader": "Todo son reglas sobre las coordenadas de cuerpo que el shader ya calcula para B (a lo largo, a lo ancho y distancia al borde): 5 zonas de color y unos 15 tonos fijos, sin texturas. La red es una malla fija de puntos del cuerpo que se llevan a la pantalla; para cada píxel basta comprobar los 6 puntos vecinos."
+}

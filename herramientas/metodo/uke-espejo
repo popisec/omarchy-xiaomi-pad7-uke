@@ -1,0 +1,39 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke-espejo: la pantalla de la uke en una ventana del PC (VNC por un túnel SSH), para ver lo que pasa en la
+# tablet sin pedirle capturas al dueño. Idea tomada de derekross/omarchy-mobile, tools/phone-mirror (MIT).
+#
+#   uke-espejo [--control] [--puerto P]
+#
+# Arranca wayvnc en la sesión de omarchy escuchando SOLO en 127.0.0.1 de la tablet, abre un túnel ssh -L y
+# TigerVNC (vncviewer) en el PC, y para wayvnc al cerrar el visor. Por defecto solo mira (wayvnc
+# --disable-input): con --control el ratón y el teclado del PC llegan a la tablet. Ojo: un clic con --control
+# cae en la app activa, como un toque (AGENTS regla 9); para pruebas de toques usa el turno 'pantalla'.
+# Requiere wayvnc en la tablet (instalado el 31-oct) y tigervnc en el PC.
+set -u
+R=$(git -C "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" rev-parse --show-toplevel)
+KEY=${UKE_KEY:-$R/build/rootfs/uke-arch-root}; HOST=${UKE_HOST:-root@uke}
+control=0 puerto=5900
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--control) control=1; shift ;;
+		--puerto) puerto=${2:?}; shift 2 ;;
+		*) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+	esac
+done
+command -v vncviewer >/dev/null || { echo "falta vncviewer (tigervnc) en el PC" >&2; exit 1; }
+S() { ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=10 "$HOST" "$@"; }
+entrada=--disable-input; [ "$control" = 1 ] && entrada=
+
+S "U=\$(id -u omarchy); pkill -u omarchy -x wayvnc; setpriv --reuid=omarchy --regid=omarchy --init-groups env -i HOME=/home/omarchy \
+   PATH=/usr/bin XDG_RUNTIME_DIR=/run/user/\$U WAYLAND_DISPLAY=wayland-1 setsid nohup wayvnc $entrada --render-cursor \
+   127.0.0.1 $puerto >/tmp/uke-espejo.log 2>&1 </dev/null & sleep 1.5; pgrep -u omarchy -x wayvnc >/dev/null || { cat /tmp/uke-espejo.log; exit 1; }" \
+	|| { echo "wayvnc no arrancó en la tablet" >&2; exit 1; }
+parar() { S 'pkill -u omarchy -x wayvnc' 2>/dev/null; kill "$tunel" 2>/dev/null; echo "espejo parado"; }
+local_port=$(( puerto + 10000 ))
+ssh -i "$KEY" -o BatchMode=yes -o ExitOnForwardFailure=yes -N -L "127.0.0.1:$local_port:127.0.0.1:$puerto" "$HOST" &
+tunel=$!
+trap parar EXIT INT TERM
+sleep 1.5
+echo "espejo de la uke en 127.0.0.1:$local_port ($([ "$control" = 1 ] && echo 'con control' || echo 'solo mirar'))"
+vncviewer -SecurityTypes None -RemoteResize=0 -geometry 1600x1068 "127.0.0.1:$local_port"

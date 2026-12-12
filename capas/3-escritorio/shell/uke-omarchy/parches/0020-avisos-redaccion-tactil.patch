@@ -1,0 +1,59 @@
+# uke: los avisos de Omarchy dicen "click" y dan atajos "Super + ..." que en una
+# tablet táctil no sirven. omarchy-notification-send los reescribe al enviarlos
+# ("Click to" -> "Tap to", quita las pistas de Super). Adaptado de
+# derekross/omarchy-mobile, parche 0020 (MIT); sin la línea de Voxtype.
+#
+# Contra Omarchy 4.0.6 (4.0.6-1, el de la uke).
+diff --git i/bin/omarchy-notification-send w/bin/omarchy-notification-send
+--- i/bin/omarchy-notification-send
++++ w/bin/omarchy-notification-send
+@@ -136,6 +136,49 @@
+   fi
+ done
+ 
++# Touch phrasing (adapted from derekross/omarchy-mobile patch 0020, MIT). On a
++# touch-only device a notification is tapped, not clicked, and there is no
++# keyboard to follow a "Super + ..." hint, so those phrasings are reworded; any
++# other text passes through as written. The uke is detected by its uke-update;
++# OMARCHY_NOTIFICATION_PHRASING=touch|desktop overrides the detection.
++phrasing=${OMARCHY_NOTIFICATION_PHRASING:-}
++if [[ -z $phrasing ]]; then
++  phrasing=desktop
++  [[ -x /usr/bin/uke-update ]] && phrasing=touch
++fi
++
++touch_phrasing() {
++  local -n text=$1
++  local hint_re='^(.*) \([^)]*Super \+[^)]*\)(.*)$' line kept=() drop_lines=$2
++
++  case $text in
++  "Edit with "*" (or click this)") text="Tap to edit" ;;
++  "Open with "*" (or click this)") text="Tap to open" ;;
++  "Click to "*) text="Tap to ${text#Click to }" ;;
++  esac
++  text=${text//" (or click this)"/}
++
++  # "Do this (or press Super + X)." -> "Do this."
++  while [[ $text =~ $hint_re ]]; do
++    text=${BASH_REMATCH[1]}${BASH_REMATCH[2]}
++  done
++
++  # A body line that is only a keyboard hint has nothing to offer on a
++  # touch screen: drop it.
++  if ((drop_lines)) && [[ $text == *"Super + "* ]]; then
++    while IFS= read -r line; do
++      [[ $line == *"Super + "* ]] || kept+=("$line")
++    done <<<"$text"
++    text=$(printf '%s\n' "${kept[@]}")
++    ((${#kept[@]})) || text=""
++  fi
++}
++
++if [[ $phrasing == touch ]]; then
++  touch_phrasing headline 0
++  touch_phrasing description 1
++fi
++
+ case $urgency in
+ low) urgency_byte=0 ;;
+ normal) urgency_byte=1 ;;

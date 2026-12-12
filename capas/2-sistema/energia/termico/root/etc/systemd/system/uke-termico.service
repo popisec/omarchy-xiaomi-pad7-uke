@@ -1,0 +1,9 @@
+[Unit]
+Description=uke: freno termico provisional de la CPU (cooling devices cpufreq; el DT no los enlaza)
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/local/bin/uke-termico
+Restart=always
+RestartSec=5
+Nice=-5
+[Install]
+WantedBy=multi-user.target

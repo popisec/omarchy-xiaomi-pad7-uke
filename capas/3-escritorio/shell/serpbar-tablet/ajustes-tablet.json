@@ -1,0 +1,104 @@
+{
+  "_que": "Ajustes de serpbar propios de la tablet, mezclados por adapt-serpbar.py encima del settings.json del portatil. Las claves con _ se ignoran.",
+  "general": {
+    "_por_que": "Auditoria 26-oct §3.7: barra en espanol (el portatil la tiene en ingles y el locale de la tablet es C).",
+    "language": "es"
+  },
+  "dock": {
+    "_por_que": "Dock fuera (duenio, 27-oct 01:45, pulido-sistema paso 1). Sus apps son las de la tablet (auditoria 26-oct §3.9: las del portatil no existen aqui), por si se vuelve a encender.",
+    "enabled": false,
+    "apps": [
+      {
+        "name": "Steam",
+        "comment": "Steam (lanzador de la tablet)",
+        "desktop_id": "uke-steam",
+        "icon": "/home/omarchy/.local/share/icons/uke-steam.svg"
+      },
+      {
+        "name": "OpenCode",
+        "comment": "OpenCode en terminal",
+        "desktop_id": "uke-opencode",
+        "icon": "/home/omarchy/.local/share/icons/uke-opencode.svg"
+      },
+      {
+        "name": "Firefox",
+        "comment": "Navegador web",
+        "desktop_id": "firefox",
+        "icon": "/usr/share/icons/hicolor/32x32/apps/firefox.png"
+      },
+      {
+        "name": "Archivos",
+        "comment": "Gestor de ficheros",
+        "desktop_id": "org.gnome.Nautilus",
+        "icon": "/usr/share/icons/hicolor/scalable/apps/org.gnome.Nautilus.svg"
+      },
+      {
+        "name": "Apuntes",
+        "comment": "Notas manuscritas",
+        "desktop_id": "com.github.flxzt.rnote",
+        "icon": "/usr/share/icons/hicolor/scalable/apps/com.github.flxzt.rnote.svg"
+      },
+      {
+        "name": "Terminal",
+        "comment": "Terminal kitty",
+        "desktop_id": "kitty",
+        "icon": "kitty"
+      }
+    ]
+  },
+  "notifications": {
+    "_por_que": "Auditoria 26-oct §3.4: la ruta del portatil es de una instalacion vieja de serpantinum; el sonido real va con el plugin.",
+    "soundFile": "/home/omarchy/.config/omarchy/plugins/usuario.serpbar/dist/assets/sounds/notifications/Curious.mp3"
+  },
+  "theme": {
+    "_por_que": "Letra Inter (pulido-sistema 27-oct, paso 4, decision del duenio).",
+    "fontFamily": "Inter",
+    "colors_por_que": "Un solo acento (duenio, 9-nov 01:10): bluetooth y bateria dejan de tener color propio y toman el azul del wifi y del escritorio. Se quedan rojo (<15 %) y melocoton (<25 %) como avisos. Si la shell ignora theme.colors, el mismo cambio va en las tres caras (BtFace, BatFace, PillsFace) por parche.",
+    "colors": {
+      "mauve": "#7aa2f7",
+      "green": "#7aa2f7"
+    }
+  },
+  "bar": {
+    "modules": {
+      "_por_que": "Barra limpia (duenio, 8-nov 18:20): solo menu+escritorios, reloj aparte, y wifi/bt/bateria. El resto (volumen, brillo, cafeina, luz azul, wifi, bt, energia) vive en el panel que abre la bateria. Fuera: sysmon (el «0 %»), update, tray, navidrome, plugins y teclado. 10-nov: «apps» (ventanas abiertas) a la derecha de los escritorios; mide 0 px si no hay ventanas, asi que no ensucia la barra vacia.",
+      "left": [
+        "left",
+        "workspaces",
+        "tray"
+      ],
+      "center": [
+        "timedate"
+      ],
+      "right": [
+        "omarchy:cjkaufman.omascale",
+        "wifi",
+        "bt",
+        "bat"
+      ]
+    },
+    "monitors": {
+      "DSI-1": {
+        "_por_que": "48 px logicos son 7,5 mm y 56 son 8,7 mm: justo por debajo de los 9-10 mm que pide un dedo. 64 = 9,9 mm de barra y 48 de chip (7,4 mm), sin comerse la pantalla. Propuesta B de las tres que salieron el 9-nov.",
+        "height": 64
+      }
+    },
+    "groupColors": {
+      "_por_que": "Acentos Tokyo Night (pulido-sistema 27-oct, paso 9). Solo estos grupos; el resto, del portatil.",
+      "g_timedate": "#bb9af7",
+      "g_kb": "#ff9e64",
+      "g_wifi": "#7aa2f7",
+      "g_tray": "#7dcfff",
+      "g_omarchy:omaplug": "#9ece6a"
+    },
+    "_por_que_tray": "Bandeja del sistema (10-nov, orden del duenio): DSH/Hex/Steam registran icono de bandeja y su menu se abre al tocarlo; es lo que el portatil muestra a la derecha de Navidrome. Los chips 'apps' se quitan: no eran lo que pedia."
+  },
+  "display": {
+    "monitors": {
+      "DSI-1": {
+        "_por_que": "Sin widgets de escritorio de serpbar en la pantalla de la tablet (estado de la tablet a 27-oct).",
+        "enabled": false
+      }
+    }
+  }
+}

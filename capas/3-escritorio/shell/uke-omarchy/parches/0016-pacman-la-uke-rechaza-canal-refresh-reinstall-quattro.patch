@@ -1,0 +1,92 @@
+# uke: omarchy-channel-set, omarchy-refresh-pacman, omarchy-reinstall-pkgs y
+# omarchy-upgrade-to-quattro se niegan mientras uke-update esté instalado: los
+# cuatro reescriben /etc/pacman.conf con el x86_64 de Omarchy (sin Arch Linux ARM
+# ni uke-hold.conf) y actualizan todo, kernel/firmware/mesa incluidos. Son las
+# órdenes prohibidas de AGENTS.md (reglas nuevas, 2). Escape: UKE_PERMITIR_OMARCHY=1.
+# Adaptado de derekross/omarchy-mobile, parche 0016 (MIT).
+#
+# Contra Omarchy 4.6.0 (4.6.0-1, 5-dic-2026): el bloque va justo tras la primera línea "set -e…" de cada orden.
+--- i/bin/omarchy-channel-set
++++ w/bin/omarchy-channel-set
+@@ -6,6 +6,18 @@
+ 
+ set -euo pipefail
+ 
++# uke (Xiaomi Pad 7): this would rewrite /etc/pacman.conf with Omarchy's own
++# repositories (no Arch Linux ARM, no /etc/pacman.d/uke-hold.conf) and upgrade
++# everything from it, kernel, firmware and mesa included, which breaks the
++# tablet's boot, Wi-Fi and GPU. Refused while uke-update is installed (package
++# uke-omarchy).
++if [[ -x /usr/bin/uke-update && -z ${UKE_PERMITIR_OMARCHY:-} ]]; then
++  echo "omarchy-channel-set: prohibido en la uke. Reescribiría /etc/pacman.conf sin Arch Linux ARM ni" >&2
++  echo "/etc/pacman.d/uke-hold.conf y actualizaría el kernel, el firmware y mesa. Para actualizar:" >&2
++  echo "'omarchy update' (pasa por uke-update). Ver AGENTS.md de omarchy-uke, reglas nuevas, 2." >&2
++  exit 1
++fi
++
+ # Exit on a signal even while a child survives it, so the switch never runs on.
+ trap 'exit 129' HUP
+ trap 'exit 130' INT
+--- i/bin/omarchy-refresh-pacman
++++ w/bin/omarchy-refresh-pacman
+@@ -5,6 +5,18 @@
+ 
+ set -e
+ 
++# uke (Xiaomi Pad 7): this would rewrite /etc/pacman.conf with Omarchy's own
++# repositories (no Arch Linux ARM, no /etc/pacman.d/uke-hold.conf) and upgrade
++# everything from it, kernel, firmware and mesa included, which breaks the
++# tablet's boot, Wi-Fi and GPU. Refused while uke-update is installed (package
++# uke-omarchy).
++if [[ -x /usr/bin/uke-update && -z ${UKE_PERMITIR_OMARCHY:-} ]]; then
++  echo "omarchy-refresh-pacman: prohibido en la uke. Reescribiría /etc/pacman.conf sin Arch Linux ARM ni" >&2
++  echo "/etc/pacman.d/uke-hold.conf y actualizaría el kernel, el firmware y mesa. Para actualizar:" >&2
++  echo "'omarchy update' (pasa por uke-update). Ver AGENTS.md de omarchy-uke, reglas nuevas, 2." >&2
++  exit 1
++fi
++
+ channel="${1:-}"
+ if [[ -n $channel && $channel != "stable" && $channel != "rc" && $channel != "edge" ]]; then
+   echo "Invalid channel: $channel" >&2
+--- i/bin/omarchy-reinstall-pkgs
++++ w/bin/omarchy-reinstall-pkgs
+@@ -5,6 +5,18 @@
+ 
+ set -e
+ 
++# uke (Xiaomi Pad 7): this would rewrite /etc/pacman.conf with Omarchy's own
++# repositories (no Arch Linux ARM, no /etc/pacman.d/uke-hold.conf) and upgrade
++# everything from it, kernel, firmware and mesa included, which breaks the
++# tablet's boot, Wi-Fi and GPU. Refused while uke-update is installed (package
++# uke-omarchy).
++if [[ -x /usr/bin/uke-update && -z ${UKE_PERMITIR_OMARCHY:-} ]]; then
++  echo "omarchy-reinstall-pkgs: prohibido en la uke. Reescribiría /etc/pacman.conf sin Arch Linux ARM ni" >&2
++  echo "/etc/pacman.d/uke-hold.conf y actualizaría el kernel, el firmware y mesa. Para actualizar:" >&2
++  echo "'omarchy update' (pasa por uke-update). Ver AGENTS.md de omarchy-uke, reglas nuevas, 2." >&2
++  exit 1
++fi
++
+ # Reinstall all default Omarchy packages from the platform's default channel
+ # (stable, or edge on Apple Silicon) and downgrade any packages that are too new.
+ 
+--- i/bin/omarchy-upgrade-to-quattro
++++ w/bin/omarchy-upgrade-to-quattro
+@@ -7,6 +7,18 @@
+ 
+ set -euo pipefail
+ 
++# uke (Xiaomi Pad 7): this would rewrite /etc/pacman.conf with Omarchy's own
++# repositories (no Arch Linux ARM, no /etc/pacman.d/uke-hold.conf) and upgrade
++# everything from it, kernel, firmware and mesa included, which breaks the
++# tablet's boot, Wi-Fi and GPU. Refused while uke-update is installed (package
++# uke-omarchy).
++if [[ -x /usr/bin/uke-update && -z ${UKE_PERMITIR_OMARCHY:-} ]]; then
++  echo "omarchy-upgrade-to-quattro: prohibido en la uke. Reescribiría /etc/pacman.conf sin Arch Linux ARM ni" >&2
++  echo "/etc/pacman.d/uke-hold.conf y actualizaría el kernel, el firmware y mesa. Para actualizar:" >&2
++  echo "'omarchy update' (pasa por uke-update). Ver AGENTS.md de omarchy-uke, reglas nuevas, 2." >&2
++  exit 1
++fi
++
+ usage() {
+   cat <<'USAGE'
+ Usage: omarchy-upgrade-to-quattro [--yes] [--reboot] [--dev] [--channel stable|rc|edge] [--user USER]

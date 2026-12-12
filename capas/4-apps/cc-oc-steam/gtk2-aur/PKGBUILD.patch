@@ -1,0 +1,11 @@
+--- /tmp/claude-1000/-home-usuario-proyectos-omarchy-uke/1b0c6680-c3b1-42d1-becd-98a7863491d9/scratchpad/gtk2/PKGBUILD	2026-10-23 00:15:43.920119070 +0200
++++ deploy/cc-oc-steam/gtk2-aur/PKGBUILD.uke	2026-10-23 00:25:23.974888709 +0200
+@@ -92,7 +92,7 @@
+   )
+   install=gtk2.install
+ 
+-  make -C gtk DESTDIR="$pkgdir" install
++  make -C gtk DESTDIR="$pkgdir" INSTALL="$startdir/sync-install -c" install; sync
+ 
+   install -Dm644 /dev/stdin "$pkgdir/usr/share/gtk-2.0/gtkrc" <<END
+ gtk-icon-theme-name = "Adwaita"

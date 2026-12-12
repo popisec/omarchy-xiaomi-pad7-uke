@@ -1,0 +1,54 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# uke (on PATH only during uke-update): Omarchy's migrations, minus the ones
+# that touch what the uke doesn't have or must not change: bootloader and boot
+# entries, initramfs, Snapper, x86 kernels and drivers, fwupd, gum prompts, a
+# wholesale /etc/pacman.conf (install/cp/mv onto it, omarchy-refresh-pacman),
+# and anything naming the held packages or the hold itself (linux-firmware,
+# uke-hold, IgnorePkg). A held migration is marked done in
+# Omarchy's state (so the login notice doesn't keep offering it) and listed in
+# ~/.local/state/uke/update/held-migrations; after a review,
+# uke-update run-migration <name> runs it. UKE_HOLD_MIGRATIONS=0 holds nothing.
+# Adapted from derekross/omarchy-mobile (MIT).
+real=${UKE_REAL_BIN:-/usr/bin}/omarchy-migrate
+case ${1:-} in
+  --pending | --check | -h | --help) exec "$real" "$@" ;;
+esac
+
+pattern='limine|mkinitcpio|initcpio|efibootmgr|sbctl|snapper|grub-|bootctl|fwupd|/boot/|plymouth-set-default-theme|dracut|linux-omarchy|nvidia|linux-firmware|uke-hold|IgnorePkg|gum (confirm|choose|input|write|filter|file)|(install|cp|mv) [^|;&]*[[:space:]]"?/etc/pacman\.conf"?[[:space:]]*($|[;&|])|omarchy-refresh-pacman|omarchy-reinstall'
+if [[ ${UKE_HOLD_MIGRATIONS:-1} == 1 ]]; then
+  omarchy_path=${OMARCHY_PATH:-/usr/share/omarchy}
+  state=${OMARCHY_MIGRATION_STATE:-$HOME/.local/state/omarchy/migrations}
+  held=$HOME/.local/state/uke/update/held-migrations
+  for file in "$omarchy_path"/migrations/*.sh; do
+    [[ -f $file ]] || continue
+    name=${file##*/}
+    [[ -f $state/$name ]] && continue
+    match=$(grep -m1 -oE "$pattern" "$file" || true)
+    [[ -n $match ]] || continue
+    match=${match%%$'\n'*}
+    title=$(sed -n '1s/^echo "\(.*\)"$/\1/p' "$file")
+    mkdir -p "$state" "${held%/*}"
+    touch "$state/$name"
+    printf '%s\t%s\t%s\n' "$name" "$match" "${title:-}" >>"$held"
+    [[ -n ${UKE_UPDATE_DIR:-} ]] && printf '%s\t%s\t%s\n' "$name" "$match" "${title:-}" >>"$UKE_UPDATE_DIR/held-now"
+    echo "Retengo la migración ${name%.sh}${title:+ ($title)}: menciona $match."
+    echo "  Revísala y luego: uke-update run-migration $name"
+  done
+fi
+rc=0
+"$real" "$@" || rc=$?
+
+conf=${UKE_PACMAN_CONF:-/etc/pacman.conf}
+if ! grep -qE '^[[:space:]]*Include[[:space:]]*=[[:space:]]*/etc/pacman\.d/uke-hold\.conf' "$conf"; then
+  echo "¡OJO! Tras las migraciones, $conf ya no incluye /etc/pacman.d/uke-hold.conf." >&2
+  echo "  No vuelvas a actualizar hasta reponerlo (deploy/syu-qt612/README.md, rollback del hold)." >&2
+  rc=1
+fi
+first=$(sed -n 's/^[[:space:]]*\[\([^]]*\)\].*/\1/p' "$conf" | grep -vx options | head -1)
+if [[ $first != omarchy ]]; then
+  echo "¡OJO! Tras las migraciones, [$first] va antes que [omarchy] en $conf: Hyprland y quickshell" >&2
+  echo "  podrían venir de Arch Linux ARM. uke-update no actualizará hasta que [omarchy] vuelva a ir primero." >&2
+  rc=1
+fi
+exit "$rc"

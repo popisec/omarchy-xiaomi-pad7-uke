@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.tailscale",
+  "name": "Tailscale",
+  "version": "0.5.0",
+  "author": "uke",
+  "license": "MIT",
+  "description": "Tailscale on the home screen (uke, from cjkaufman.omascale): connected or not, the exit node (tap to change it), the tailnet's devices online first (tap copies the IP) and a big switch that asks twice before disconnecting. Uses the OmaScale backend (~/.config/omarchy/plugins/cjkaufman.omascale/bin/omascale status|toggle|exit-node|copy). «network»: the detail card measures latency with tailscale ping. 0.5: at 1×1 it is an icon with the state; at 1×1 and 2×2 a tap opens the full card in a sheet over the home screen.",
+  "kinds": [
+    "home-widget"
+  ],
+  "entryPoints": {
+    "homeWidget": "Widget.qml"
+  },
+  "homeWidget": {
+    "icon": "󰖂",
+    "size": [
+      3,
+      3
+    ],
+    "min": [
+      1,
+      1
+    ],
+    "max": [
+      6,
+      5
+    ],
+    "capabilities": [
+      "commands",
+      "network"
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+# /etc/uke/camaras.conf — valores iniciales de las camaras (los lee uke-camaras-up.sh y uke-camaras-lente.sh)
+EXP_R=3188   # trasera OV13B10, lineas (max a 30 fps con vblank por defecto)
+AG_R=512     # trasera, ganancia analogica (128 = 1x, max 1984)
+EXP_F=2498   # frontal OV08D10, lineas
+AG_F=512     # frontal, ganancia analogica (128 = 1x, max 2047)
+FOCO=200     # lente trasera 0..1023 (hipotesis: 200 ~ 1-2 m; 450-480 ~ 0,5 m medido)

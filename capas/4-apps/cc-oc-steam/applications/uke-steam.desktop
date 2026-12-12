@@ -1,0 +1,21 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Steam
+GenericName=Tienda y biblioteca de juegos
+Comment=Cliente arm64 nativo de Steam (beta del Steam Frame); juegos x86 vía FEX-Emu
+Exec=/home/omarchy/.local/bin/uke-steam %U
+Path=/home/omarchy
+Terminal=false
+Icon=/home/omarchy/.local/share/icons/uke-steam.svg
+Categories=Game;
+Keywords=steam;juegos;games;
+MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;
+StartupNotify=true
+StartupWMClass=steam
+Actions=BigPicture;
+# uke-cc-oc-steam
+
+[Desktop Action BigPicture]
+Name=Steam Big Picture (táctil)
+Exec=/home/omarchy/.local/bin/uke-steam --bigpicture

@@ -1,0 +1,6 @@
+[D-BUS Service]
+# uke (24-oct): la activacion D-Bus arranca NUESTRO llavero desbloqueado, no un
+# gnome-keyring-daemon --start con la coleccion login BLOQUEADA (ver deploy.sh).
+Name=org.gnome.keyring
+Exec=/bin/false
+SystemdService=uke-gnome-keyring.service

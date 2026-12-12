@@ -1,0 +1,14 @@
+# ~/.config/uke/actualizador.toml — ajustes del actualizador automático (todo opcional; estos son los valores por defecto)
+descarga_previa = "nunca"      # cargando | siempre | nunca: bajar los paquetes en segundo plano tras comprobar
+avisos = "errores"             # errores (fallos y reinicio pendiente; decisión del dueño 10-dic) | todo | nada: notificaciones (la barra lo enseña siempre)
+
+[ia]
+activa = true                  # reparación por IA cuando un update falla
+motor = "claude-code"
+modelo = "claude-sonnet-5-5"   # cualquier modelo de Claude Code; si no es de Claude, en la barra sale la otra mascota
+binario = ""                   # vacío = el Claude Code más nuevo de Claude Desktop (~/.config/Claude/claude-code/*/*/claude)
+token_fichero = "~/.config/uke/claude-token"  # token de `claude setup-token` (chmod 600): la sesión de escritorio caduca
+minutos = 20                   # tiempo máximo por intento
+max_turnos = 40
+por_dia = 2                    # reparaciones como mucho al día
+presupuesto_usd = 3.0

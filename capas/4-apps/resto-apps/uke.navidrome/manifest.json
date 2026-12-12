@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "uke.navidrome",
+  "name": "Navidrome (uke)",
+  "version": "0.5.0-uke",
+  "author": "backmeupplz (uke fork)",
+  "license": "MIT",
+  "description": "uke tablet Navidrome player (fork of backmeupplz.navidrome 0.2.1): editable queue, search, random and radio, offline albums, swipe gestures and a full-screen player. Runs as a shell service (no bar needed) and publishes now-playing to $XDG_RUNTIME_DIR/uke-navidrome/now.json for the home-screen widget; the panel uses the service, or its own under bars without serviceFor.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Navidrome",
+    "description": "Queue, library, search, radio, offline albums and a full-screen player",
+    "category": "Media",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

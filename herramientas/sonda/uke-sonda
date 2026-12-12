@@ -1,0 +1,21 @@
+#!/bin/bash
+# uke-sonda — vigila desde el PC si la uke esta viva (28-oct-2026). Corre en el PC como servicio de usuario (uke-sonda.service).
+# Cada 5 s: conexion TCP al puerto 22 (la contesta el kernel de la tablet aunque el espacio de usuario este atascado).
+# Cada 60 s: ssh con un comando de verdad (necesita sshd, PAM y disco). Solo escribe los CAMBIOS de estado y un latido por hora en
+# archivo/sonda/sonda-AAAA-MM.log. Cuelgue con TCP vivo y ssh muerto = kernel vivo con E/S o usuario atascado; los dos muertos =
+# kernel o red caidos (o tablet suspendida/fuera de casa: cruzarlo con el registro de la tablet). Motivo: registro-semana-20261028/errores.md.
+R=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
+KEY=$R/build/rootfs/uke-arch-root; IP=${UKE_SONDA_IP:-100.64.0.3}; D=$R/archivo/sonda; mkdir -p "$D"
+log() { echo "$(date '+%F %T') $*" >> "$D/sonda-$(date +%Y-%m).log"; }
+tcp=? ssh_=? n=0; latido=$(date +%s)
+log "inicio (ip $IP)"
+while true; do
+	timeout 4 bash -c ">/dev/tcp/$IP/22" 2>/dev/null && t=vivo || t=muerto
+	[ "$t" != "$tcp" ] && { log "tcp $tcp -> $t"; tcp=$t; }
+	if (( n % 12 == 0 )) || [ "$t" != vivo ]; then
+		u=$(timeout 20 ssh -i "$KEY" -o BatchMode=yes -o ConnectTimeout=8 root@"$IP" 'cut -d" " -f1 /proc/uptime' 2>/dev/null) && s=vivo || s=muerto
+		[ "$s" != "$ssh_" ] && { log "ssh $ssh_ -> $s${u:+ (uptime $u s)}"; ssh_=$s; }
+	fi
+	(( $(date +%s) - latido >= 3600 )) && { log "latido tcp=$tcp ssh=$ssh_"; latido=$(date +%s); }
+	n=$((n + 1)); sleep 5
+done

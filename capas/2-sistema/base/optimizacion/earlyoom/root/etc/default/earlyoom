@@ -1,0 +1,18 @@
+# uke (23-oct-2026, ram-optim): earlyoom porque el kernel no tiene CONFIG_PSI (systemd-oomd no funciona) y la RAM es de 7,4 GiB con zram de 4 GiB.
+# Hasta el 29-oct mataba solo si quedaban <5 % de RAM Y <10 % de swap (zram) libre; ahora solo por RAM (ver abajo). Sin comillas ni espacios en las regex: systemd parte $EARLYOOM_ARGS por espacios y no quita comillas.
+# --avoid: la sesion grafica, la barra, la red de rescate (sshd, tailscaled) y el nucleo del sistema. --prefer: apps grandes que se pueden reabrir.
+# Sin -n (necesita systembus-notify). Informe de memoria al journal cada hora (-r 3600).
+# 29-oct: -m 8 -s 100 = actua solo por RAM (<12 %, ~890 MB). Con -s 10 nunca actuaba: a las 14:47 el zram seguia ~73 % libre y la tablet
+# ya estaba atascada (swap 45 MB -> 1,1 GB en 30 s, PSI 21) hasta que la reinicio el watchdog. --prefer suma chromium (Kavita/webapps),
+# komikku, nautilus y gnome-text-editor (lo que abrieron los toques fantasma). app-estudio y claude-desktop no estan en --prefer.
+# 1-nov: --prefer suma los procesos de compilacion (cc1plus, cc1, rustc, ld*, ninja, make, cargo): el OOM del 28-oct 00:13 fue de 10 cc1plus +
+# rustc (docs/informes/bateria-energia/registro-semana-20261028/ANALISIS-VIVO-20261101.md §3). earlyoom compara por nombre de proceso (comm) y --prefer
+# suma +300 al oom_score. -s 100 se queda: es un AND con -m, asi que bajar -s solo haria que actuase menos; -p sobra (la unidad ya trae Nice=-20 y OOMScoreAdjust=-100).
+# 11-nov 02:28 (docs/informes/rendimiento/CUELGUE-MEMORIA-GPU-20261111.md §5.1): -m 12 -> -m 20 y la pila del juego delante en --prefer
+# (en el cuelgue del juego habia 1,37-1,60 GiB "disponibles", 18-21 %). 11-nov 11:24: otra sesion lo bajo a -m 8 sin nota (copia de la
+# version -m 20 en ~/backups/uke-juego-20261111/earlyoom.antes-m8). 6-dic, decidido con las sondas de juego /var/log/uke-perf/juego-202611{12,13}-*.csv
+# (~13 h de partidas SANAS con -m 8): mem_avail minima 975 MB (13 %, PSI10 10 %), 1,25 GB (17 %, PSI10 8 %) y 1,5-1,7 GB (20-23 %) en casi
+# todas las horas, PSI ~0. Con -m 20 (1,49 GiB) earlyoom habria matado el juego jugando bien. La RAM disponible no separa el cuelgue del
+# 11-nov (PSI 98 % con 18-21 % libre) del juego sano: ningun -m lo arregla; el arreglo es el kernel K1 (v8g). Se queda -m 8 (SIGKILL al 4 %).
+# 6-dic: --avoid cambia sddm|sddm-helper (ya no se usa) por greetd|start-hyprland (login desde Omarchy 4.6.0; start-hyprland es el padre-vigia de Hyprland).
+EARLYOOM_ARGS="-m 8 -s 100 -r 3600 --avoid ^(init|systemd|systemd-journal|systemd-logind|dbus-broker|Hyprland|quickshell|Xwayland|uwsm|greetd|start-hyprland|sshd|sshd-session|tailscaled|pipewire|wireplumber|NetworkManager)$ --prefer ^(Esoteric.*|wine.*|wineserver|FEX.*|FEXInterpreter|proton|pv-adverb|pressure-vessel.*|firefox|Isolated.Web.Co|Web.Content|steam|steamwebhelper|opencode|nextcloud|delfin|megapixels|chromium|komikku|nautilus|gnome-text-edit|cc1plus|cc1|rustc|cargo|ld|ld.bfd|ld.lld|lld|rust-lld|collect2|ninja|make)$"

@@ -1,0 +1,94 @@
+{
+ "al-dia": {
+  "fps": 1,
+  "frames": 2
+ },
+ "apps": {
+  "fps": 5,
+  "frames": 4
+ },
+ "bloqueado": {
+  "fps": 1,
+  "frames": 1
+ },
+ "comprobando": {
+  "fps": 3,
+  "frames": 2
+ },
+ "configurando": {
+  "fps": 5,
+  "frames": 2
+ },
+ "descargando": {
+  "fps": 8,
+  "frames": 4
+ },
+ "disponible": {
+  "fps": 4,
+  "frames": 8
+ },
+ "error": {
+  "fps": 2,
+  "frames": 2
+ },
+ "extras": {
+  "fps": 5,
+  "frames": 4
+ },
+ "hecho": {
+  "fps": 6,
+  "frames": 12
+ },
+ "instalando": {
+  "fps": 5,
+  "frames": 4
+ },
+ "llegada-claude": {
+  "fps": 6,
+  "frames": 4
+ },
+ "llegada-otro": {
+  "fps": 6,
+  "frames": 4
+ },
+ "preparando": {
+  "fps": 5,
+  "frames": 5
+ },
+ "reinicio": {
+  "fps": 1,
+  "frames": 1
+ },
+ "rendido-claude": {
+  "fps": 2,
+  "frames": 2
+ },
+ "rendido-otro": {
+  "fps": 2,
+  "frames": 2
+ },
+ "reparado-claude": {
+  "fps": 4,
+  "frames": 2
+ },
+ "reparado-otro": {
+  "fps": 4,
+  "frames": 2
+ },
+ "reparando-claude": {
+  "fps": 6,
+  "frames": 4
+ },
+ "reparando-otro": {
+  "fps": 6,
+  "frames": 4
+ },
+ "sin-red": {
+  "fps": 1,
+  "frames": 1
+ },
+ "verificando": {
+  "fps": 4,
+  "frames": 3
+ }
+}

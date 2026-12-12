@@ -1,0 +1,1 @@
+../../../plugins/omamobile.bar/CellularPanel.qml

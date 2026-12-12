@@ -1,0 +1,15 @@
+[Unit]
+Description=Sincroniza ~/Nextcloud con nextcloudcmd (sin ventana)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/uke-nextcloud-sync.env
+# 1-nov-2026: si el servidor no responde (Tailscale aun sin volver tras reanudar) la pasada se omite en vez de fallar (el codigo 1 de
+# ExecCondition no es un fallo; mas de 254 si lo seria). Quitar esta linea para volver a lo anterior.
+ExecCondition=/usr/local/bin/uke-nextcloud-sync --condicion
+ExecStart=/usr/local/bin/uke-nextcloud-sync
+Nice=10
+IOSchedulingClass=idle
+# la primera puesta al día tardó >30 min (26-oct): sin tope corto
+TimeoutStartSec=6h

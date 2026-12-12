@@ -1,0 +1,311 @@
+# uke: selector de imágenes (fondos y temas) para el dedo. Propio, 6-dic-2026.
+# 1. Arrastrar con un dedo mueve el carrusel: el desplazamiento de Omarchy es un
+#    HoverHandler (ratón por encima) que un táctil no genera. Un DragHandler
+#    (solo táctil/lápiz, sin robar el toque hasta pasar el umbral) lleva la
+#    posición siguiendo al dedo (una imagen por dos pasos de tira, ~2,2 cm),
+#    con inercia de ~0,15 s al soltar (máx. 4 imágenes, nada por debajo de 1
+#    imagen/s) y encaje en la imagen más cercana. Pasado un extremo la
+#    tira solo se desliza (un tercio) y vuelve al soltar.
+# 2. Cambiar de selección (toque, flechas, ratón) se anima: el carrusel se
+#    dibuja desde visualPos (posición continua) que sigue a la selección con
+#    NumberAnimation OutCubic de 220-520 ms (Style.duration: 0 con animaciones
+#    apagadas). Entre dos imágenes la que sale encoge y la que entra crece,
+#    con el solape de tiras constante.
+# 3. Si el fondo actual está fuera de las carpetas listadas (p. ej. de otro
+#    tema), entra el primero de la lista y sale seleccionado.
+# Lo de Omarchy sigue igual: toque en tira = seleccionar, en la seleccionada =
+# aplicar, Escape/toque fuera = cerrar, ratón por encima = desplazar.
+#
+# Contra Omarchy 4.6.0-1. 0.2.7: rebote sin encoger y posición de la selección
+# leída en el momento (dentro de onSelectedIndexChanged la propiedad selectedPos
+# aún valía la anterior y el toque/las flechas saltaban sin animar). 0.2.8:
+# sensibilidad a la mitad e inercia más corta tras probarlo el dueño con el dedo
+# («la sensibilidad es altísima»); medido con gestos humanos, NOTAS 6-dic.
+--- i/shell/plugins/image-picker/ImagePicker.qml
++++ w/shell/plugins/image-picker/ImagePicker.qml
+@@ -75,6 +75,99 @@
+ 
+   property var scrubAnchor: null
+ 
++  // uke (touch): the carousel lays out from visualPos, a continuous position in
++  // matching-image order. It trails selectedPos through scrollAnim, so a change
++  // of selection slides instead of jumping, and a finger drag writes it directly.
++  // Functions call positionOfSelection() rather than read selectedPos: inside
++  // onSelectedIndexChanged the binding may not have caught up yet.
++  readonly property int selectedPos: positionOfSelection()
++  function positionOfSelection() {
++    return Math.max(0, matchingImageIndices.indexOf(selectedIndex))
++  }
++  property real visualPos: 0
++  // Pixels the whole carousel is pulled past either end, in reading order.
++  property real overscroll: 0
++  property bool dragging: false
++  property int windowLo: 0
++  property int windowHi: -1
++
++  NumberAnimation {
++    id: scrollAnim
++    target: root
++    property: "visualPos"
++    easing.type: Easing.OutCubic
++  }
++
++  NumberAnimation {
++    id: overscrollAnim
++    target: root
++    property: "overscroll"
++    to: 0
++    easing.type: Easing.OutCubic
++  }
++
++  function scrollTo(pos, ms) {
++    scrollAnim.stop()
++    if (ms > 0 && Math.abs(pos - visualPos) > 0.001) {
++      scrollAnim.from = visualPos
++      scrollAnim.to = pos
++      scrollAnim.duration = ms
++      scrollAnim.start()
++    } else {
++      visualPos = pos
++    }
++  }
++
++  // Follow the selection: animated once the picker is on screen, at once while
++  // it opens or after the list itself changed.
++  function syncScroll(animate) {
++    if (dragging) return
++    var pos = positionOfSelection()
++    var distance = Math.abs(pos - visualPos)
++    scrollTo(pos, animate && opened && layoutSettled ? Style.duration(Math.min(520, 220 + 50 * distance)) : 0)
++  }
++
++  // Finger travel per image. One slice step (78 px) felt far too sensitive with
++  // a real finger (owner, 6-dic): two steps, ~2.2 cm on the uke, so a slow
++  // 600 px (physical) drag moves about two images and a short one at most one.
++  readonly property real dragStep: carousel.itemStep * 2
++
++  // Past either end the strip only slides, a third as far as the finger, and
++  // springs back on release.
++  function dragScroll(startPos, translationX) {
++    var count = matchingImageIndices.length
++    if (count === 0) return
++    var pos = startPos - (carousel.mirrored ? -translationX : translationX) / dragStep
++    var past = pos < 0 ? pos : (pos > count - 1 ? pos - count + 1 : 0)
++    overscroll = -past * dragStep / 3
++    pos -= past
++    visualPos = pos
++    select(matchingImageIndices[Math.max(0, Math.min(count - 1, Math.round(pos)))])
++  }
++
++  // Lift-off keeps the finger's speed for ~0.15 s (at most four images, none
++  // below one image per second, so a drag that stops ends under the finger),
++  // then the carousel settles on the nearest image.
++  function releaseScroll(velocityX) {
++    var count = matchingImageIndices.length
++    if (count === 0) return
++    var speed = -(carousel.mirrored ? -velocityX : velocityX) / dragStep
++    var glide = Math.abs(speed) < 1 ? 0 : Math.max(-4, Math.min(4, speed * 0.15))
++    var target = Math.max(0, Math.min(count - 1, Math.round(visualPos + glide)))
++    select(matchingImageIndices[target])
++    if (overscroll !== 0) {
++      overscrollAnim.duration = Style.duration(300)
++      overscrollAnim.restart()
++    }
++    scrollTo(target, Style.duration(Math.min(650, 240 + 45 * Math.abs(target - visualPos))))
++  }
++
++  onVisualPosChanged: {
++    var pos = positionOfSelection()
++    if (Math.floor(Math.min(visualPos, pos)) !== windowLo || Math.ceil(Math.max(visualPos, pos)) !== windowHi)
++      updateVisibleItems()
++  }
++
+   onOpenedChanged: {
+     disarmPointer()
+     if (!opened) { layoutSettled = false; renderedFrames = 0; deleteConfirmOpen = false; pendingDeleteTheme = ""; deleteSelectionPath = ""; awaitingDeleteRefresh = false }
+@@ -188,7 +281,7 @@
+   }
+ 
+   function handlePointerMove(pos) {
+-    if (matchingImageIndices.length === 0 || !pointerGate.moved(scrubBand, pos)) return
++    if (dragging || matchingImageIndices.length === 0 || !pointerGate.moved(scrubBand, pos)) return
+ 
+     var readingX = carousel.mirrored ? scrubBand.width - pos.x : pos.x
+     var currentPos = matchingImageIndices.indexOf(selectedIndex)
+@@ -382,9 +475,13 @@
+   property var imageArray: []
+   onImageArrayChanged: disarmPointer()
+   readonly property var matchingImageIndices: ImagePickerModel.matchingIndices(imageArray, filterText)
+-  onMatchingImageIndicesChanged: updateVisibleItems()
++  onMatchingImageIndicesChanged: {
++    updateVisibleItems()
++    syncScroll(false)
++  }
+   onSelectedIndexChanged: {
+     updateVisibleItems()
++    syncScroll(true)
+     introPrepareTimer.restart()
+   }
+   onThemeModeChanged: if (themeMode) introPrepareTimer.restart()
+@@ -407,8 +504,18 @@
+     onExited: if (root.opened && root.themeMode && theme !== root.nameForPath(root.currentPath())) introPrepareTimer.restart()
+   }
+ 
++  // The window spans both the selection and where the carousel is drawn now,
++  // so the slices a slide or a drag passes over are already there.
+   function updateVisibleItems() {
+-    var window = previewHold.held ? ImagePickerModel.visibleWindow(matchingImageIndices, selectedIndex, previewRadius) : []
++    var window = []
++    var count = matchingImageIndices.length
++    var pos = positionOfSelection()
++    windowLo = Math.floor(Math.min(visualPos, pos))
++    windowHi = Math.ceil(Math.max(visualPos, pos))
++    if (previewHold.held && count > 0) {
++      for (var i = Math.max(0, windowLo - previewRadius); i < Math.min(count, windowHi + previewRadius + 1); i++)
++        window.push({ imageIndex: matchingImageIndices[i], relativeIndex: i - pos })
++    }
+     ImagePickerModel.syncWindow(visibleImages, window)
+   }
+ 
+@@ -460,8 +567,28 @@
+     refreshBackgroundRows()
+   }
+ 
++  // uke: the current background may come from another theme's folder (set by
++  // hand or kept across a theme switch). It leads the list then, so the picker
++  // opens on what is on screen.
++  function rowsWithCurrentBackground(rows) {
++    var current = currentBackgroundPath
++    if (!rows || !current) return rows
++    var images = ImagePickerModel.loadRows(rows)
++    for (var i = 0; i < images.length; i++) {
++      if (images[i].filePath === current) return rows
++    }
++    return current + "\t" + current + "\n" + rows
++  }
++
++  function hasImagePath(path) {
++    for (var i = 0; i < imageArray.length; i++) {
++      if (imageArray[i].filePath === path) return true
++    }
++    return false
++  }
++
+   function openBackgroundRows() {
+-    openSelector("", backgroundRows, currentBackgroundPath, "", "", false, false)
++    openSelector("", rowsWithCurrentBackground(backgroundRows), currentBackgroundPath, "", "", false, false)
+     backgroundMode = true
+     initialBackgroundSelection = currentPath()
+   }
+@@ -492,8 +619,8 @@
+     } else if (changed && backgroundMode && opened) {
+       if (rows) {
+         selectedImage = (initialBackgroundSelection ? currentPath() : "") || currentBackgroundPath
+-        imageRows = rows
+-        loadRows(rows, false)
++        imageRows = rowsWithCurrentBackground(rows)
++        loadRows(imageRows, false)
+       } else {
+         backgroundMode = false
+         root.opened = false
+@@ -619,6 +746,15 @@
+         var resolved = String(text || "").trim()
+         if (!resolved) return
+         root.currentBackgroundPath = resolved
++        // uke: a current background outside the listed folders joins the list
++        // and is selected, unless the user already moved off the first pick.
++        if (root.opened && root.backgroundMode && root.backgroundRows && !root.hasImagePath(resolved) && root.currentPath() === root.initialBackgroundSelection) {
++          root.selectedImage = resolved
++          root.imageRows = root.rowsWithCurrentBackground(root.backgroundRows)
++          root.loadRows(root.imageRows, false)
++          root.initialBackgroundSelection = root.currentPath()
++          return
++        }
+         // If an external command (e.g. omarchy-theme-bg-next) changed the
+         // wallpaper before this open, move the highlight to the current one as
+         // long as the user hasn't navigated away from the initial selection.
+@@ -927,14 +1063,20 @@
+               onPreviewSettledChanged: if (previewSettled) root.maybeReveal()
+               onSelectedChanged: if (selected && previewReady) root.neighborImagesEnabled = true
+ 
+-              readonly property real readingX: selected ? carousel.previewX : (relativeIndex < 0 ? carousel.previewX + relativeIndex * carousel.itemStep : carousel.previewX + root.expandedWidth + root.sliceSpacing + (relativeIndex - 1) * carousel.itemStep)
++              // uke: distance from the drawn front position (0 = front card).
++              // Between two images the outgoing card shrinks as the incoming
++              // one grows, keeping the slice overlap constant.
++              readonly property real slot: relativeIndex - (root.visualPos - root.selectedPos)
++              readonly property real grow: Math.max(0, 1 - Math.abs(slot))
++              readonly property bool front: grow > 0.5
++              readonly property real readingX: slot <= 0 ? carousel.previewX + slot * carousel.itemStep : (slot < 1 ? carousel.previewX + slot * (root.expandedWidth + root.sliceSpacing) : carousel.previewX + root.expandedWidth + root.sliceSpacing + (slot - 1) * carousel.itemStep)
+               // A mirrored (right-to-left) layout runs the carousel from the
+               // right, so the next image sits where the reading continues.
+-              x: carousel.mirrored ? carousel.width - readingX - width : readingX
+-              width: selected ? root.expandedWidth : root.sliceWidth
+-              height: selected ? root.expandedHeight : root.sliceHeight
+-              y: selected ? 0 : (root.expandedHeight - root.sliceHeight) / 2
+-              z: selected ? 100 : 50 - Math.min(Math.abs(relativeIndex), 40)
++              x: carousel.mirrored ? carousel.width - readingX - root.overscroll - width : readingX + root.overscroll
++              width: root.sliceWidth + (root.expandedWidth - root.sliceWidth) * grow
++              height: root.sliceHeight + (root.expandedHeight - root.sliceHeight) * grow
++              y: (root.expandedHeight - height) / 2
++              z: 100 - Math.min(Math.abs(slot), 40)
+ 
+               readonly property real skAbs: Math.abs(root.skewOffset)
+               readonly property real topLeft: root.skewOffset >= 0 ? skAbs : 0
+@@ -999,7 +1141,7 @@
+ 
+                 Rectangle {
+                   anchors.fill: parent
+-                  color: Util.alpha(root.dimColor, item.selected ? 0 : 0.42)
++                  color: Util.alpha(root.dimColor, 0.42 * (1 - item.grow))
+                 }
+               }
+ 
+@@ -1009,8 +1151,8 @@
+                 preferredRendererType: Shape.CurveRenderer
+                 ShapePath {
+                   fillColor: "transparent"
+-                  strokeColor: item.selected ? root.selectedBorder : root.unselectedBorder
+-                  strokeWidth: item.selected ? 3 : 1
++                  strokeColor: item.front ? root.selectedBorder : root.unselectedBorder
++                  strokeWidth: item.front ? 3 : 1
+                   startX: item.topLeft; startY: 0
+                   PathLine { x: item.topRight; y: 0 }
+                   PathLine { x: item.bottomRight; y: item.height }
+@@ -1084,6 +1226,37 @@
+         onPointChanged: if (hovered) root.handlePointerMove(point.position)
+         onHoveredChanged: if (!hovered) root.scrubAnchor = null
+       }
++
++      // uke: a touchscreen never hovers, so a finger drags the carousel. The
++      // handler only watches until the finger travels past the drag
++      // threshold; a tap still reaches the slice under it.
++      DragHandler {
++        id: swipeHandler
++        target: null
++        enabled: root.opened && root.layoutSettled && !root.deleteConfirmOpen && root.matchingImageIndices.length > 0
++        acceptedDevices: PointerDevice.TouchScreen | PointerDevice.TouchPad | PointerDevice.Stylus
++        yAxis.enabled: false
++        property real startPos: 0
++        property real lastVelocity: 0
++        onActiveChanged: {
++          if (active) {
++            root.disarmPointer()
++            scrollAnim.stop()
++            overscrollAnim.stop()
++            startPos = root.visualPos
++            lastVelocity = 0
++            root.dragging = true
++          } else {
++            root.dragging = false
++            root.releaseScroll(lastVelocity)
++          }
++        }
++        onActiveTranslationChanged: {
++          if (!active) return
++          lastVelocity = centroid.velocity.x
++          root.dragScroll(startPos, activeTranslation.x)
++        }
++      }
+     }
+ 
+     // Unlike the picker itself, the confirmation keeps the faded backdrop:

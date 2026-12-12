@@ -1,0 +1,434 @@
+#!/usr/bin/python3 -IE
+# SPDX-License-Identifier: MIT
+"""uke-update-root ORDEN — la parte de root del actualizador automático de la uke.
+
+Es lo ÚNICO que /etc/sudoers.d/uke-actualizador deja ejecutar sin contraseña (decisión del dueño, 6-dic-2026:
+«Regla solo para uke-update»). Recibe exactamente una orden de una lista cerrada y nada más: ni paquetes, ni rutas,
+ni opciones. Decide su plan él mismo con la misma lógica que uke-update (lo carga de /usr/bin/uke-update, que es de
+root), con su propia copia de las bases de datos, y se niega a todo lo que uke-update se negaría desde el icono:
+kernel, arranque, firmware, Qt sin quickshell, Hyprland de fuera de [omarchy], pacman.conf o uke-hold.conf mal puestos.
+Nunca escribe pacman.conf ni uke-hold.conf, nunca quita paquetes, nunca reinicia.
+
+  plan          qué se instalaría y si se puede (JSON); no cambia nada del sistema
+  descargar     baja a la caché de pacman los paquetes del plan (y los de flatpak) sin instalar nada
+  instalar      turno 'sistema', copia de los críticos, llaves, pacman -Su del plan; suelta el turno
+  flatpak       flatpak update --system
+  volver        devuelve las versiones de antes del último 'instalar' (de /var/lib/uke/actualizador/antes.json)
+  turno-soltar  suelta el turno 'sistema' si lo tiene el actualizador (tras un corte)
+  estado        el último resultado (JSON)
+
+Salida: líneas normales (las de pacman) y eventos «@@UKE {json}» que lee uke-actualizador para la barra.
+Registro: /var/log/uke/actualizador/AAAAMMDD.log. Pruebas: /etc/uke/actualizador-simular (de root) con «ensayo»
+(nada se instala: pacman --print, volver solo enseña) y «falla=<orden>» (falla a propósito en esa orden).
+"""
+import datetime
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import time
+
+ORDERS = ("plan", "descargar", "instalar", "flatpak", "volver", "turno-soltar", "estado")
+UKE_UPDATE = "/usr/bin/uke-update"
+VAR = "/var/lib/uke/actualizador"
+DB = VAR + "/db"
+LOGDIR = "/var/log/uke/actualizador"
+SIMULATE = "/etc/uke/actualizador-simular"
+TURNO = "/run/uke-turno-sistema.d"
+TURNO_OLD = "/run/uke-turno.d"
+OWNER = "uke-actualizador (dueño)"
+KEYRINGS = ("archlinux-keyring", "omarchy-keyring", "archlinuxarm-keyring")
+PACMAN = "/usr/bin/pacman"
+FLATPAK = "/usr/bin/flatpak"
+SCOPE = ("/usr/bin/systemd-run", "--scope", "--quiet", "--collect")
+
+# Pruebas en el PC (no root): UKE_ROOT_FIXTURE=<dir> cambia las rutas y deja usar sustitutos. Como root se ignora.
+FIXTURE = os.environ.get("UKE_ROOT_FIXTURE") if os.geteuid() != 0 else None
+if FIXTURE:
+    UKE_UPDATE = os.environ.get("UKE_ROOT_UKE_UPDATE", UKE_UPDATE)
+    VAR, LOGDIR, SIMULATE = FIXTURE + "/var", FIXTURE + "/log", FIXTURE + "/simular"
+    DB, TURNO, TURNO_OLD = VAR + "/db", FIXTURE + "/turno", FIXTURE + "/turno-old"
+    PACMAN = os.environ.get("UKE_PACMAN", PACMAN)
+    FLATPAK = os.environ.get("UKE_FLATPAK", FLATPAK)
+    SCOPE = ()
+
+
+def now():
+    return datetime.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+_log = None
+
+
+def log(line):
+    global _log
+    if _log is None:
+        os.makedirs(LOGDIR, mode=0o755, exist_ok=True)
+        _log = open(os.path.join(LOGDIR, time.strftime("%Y%m%d") + ".log"), "a", buffering=1)
+    _log.write("%s %s\n" % (time.strftime("%H:%M:%S"), line))
+
+
+def out(line):
+    print(line, flush=True)
+    log(line)
+
+
+def event(**kw):
+    print("@@UKE " + json.dumps(kw, ensure_ascii=False, sort_keys=True), flush=True)
+    log("@@UKE " + json.dumps(kw, ensure_ascii=False, sort_keys=True))
+
+
+def write_json(path, data):
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    tmp = path + ".new"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2, sort_keys=True, ensure_ascii=False)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def load_json(path):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def trusted(path):
+    """Owned by root (or, in a fixture, by us) and not writable by group/others, nor its directory."""
+    want = 0 if not FIXTURE else os.geteuid()
+    try:
+        for p in (path, os.path.dirname(path)):
+            s = os.stat(p)
+            if s.st_uid != want or s.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                return False
+    except OSError:
+        return False
+    return True
+
+
+def simulation():
+    """{"ensayo": bool, "falla": str}: only from a trusted file."""
+    sim = {"ensayo": False, "falla": "", "bateria": None, "red": True, "cambiados": []}
+    if not os.path.exists(SIMULATE):
+        return sim
+    if not trusted(SIMULATE):
+        out("aviso: %s no es de root o lo puede escribir otro: lo ignoro" % SIMULATE)
+        return sim
+    with open(SIMULATE) as f:
+        for l in f:
+            l = l.strip()
+            if l == "ensayo":
+                sim["ensayo"] = True
+            elif l.startswith("falla="):
+                sim["falla"] = l.split("=", 1)[1].strip()
+            elif l.startswith("bateria=") and l.split("=", 1)[1].strip().isdigit():
+                sim["bateria"] = int(l.split("=", 1)[1])
+            elif l == "red=no":
+                sim["red"] = False
+            elif l.startswith("cambiados="):
+                sim["cambiados"] = [n for n in l.split("=", 1)[1].split(",") if re.match(r"^[a-z0-9@._+-]+$", n)]
+    if not sim["ensayo"]:  # the other knobs only make sense (and are only honoured) in a dry run
+        sim.update(bateria=None, red=True, cambiados=[])
+    return sim
+
+
+def load_update():
+    if not trusted(UKE_UPDATE):
+        raise SystemExit("uke-update-root: %s no es de root o lo puede escribir otro" % UKE_UPDATE)
+    for k in [k for k in os.environ if k.startswith("UKE_") and not FIXTURE]:
+        del os.environ[k]
+    os.environ["CHECKUPDATES_DB"] = DB
+    sys.dont_write_bytecode = True  # never a __pycache__ next to /usr/bin/uke-update
+    loader = importlib.machinery.SourceFileLoader("ukeupdate", UKE_UPDATE)
+    spec = importlib.util.spec_from_loader("ukeupdate", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def env_root():
+    env = {"PATH": "/usr/bin", "LC_ALL": "C", "LANG": "C", "HOME": "/root", "OMARCHY_UPDATE_PACMAN": "1"}
+    if FIXTURE:
+        env = dict(os.environ, OMARCHY_UPDATE_PACMAN="1")
+    return env
+
+
+def make_plan(u, sim):
+    """The plan from a fresh copy of the databases (checkupdates), as uke-update decides it from the bar."""
+    os.makedirs(DB, mode=0o755, exist_ok=True)
+    details = {}
+    if not sim["red"]:
+        lines, targets, err = [], [], "no pude comprobar las actualizaciones (¿sin red?): [ensayo: red=no]"
+    else:
+        lines, targets, err = u.pending_updates(details=details)
+    have = u.installed()
+    blockers, kinds = u.package_blockers(targets, False, False, have)
+    local = [b for b in u.local_blockers(ignore_turno=True) if not b.startswith("no como root")]
+    if sim["bateria"] is not None:
+        b = u.battery_blocker({"present": True, "percent": sim["bateria"], "charging": False})
+        local = [x for x in local if not x.startswith("Batería")] + ([b + " [ensayo]"] if b else [])
+    if err:
+        blockers.append(err)
+    plan = {"time": now(), "targets": [list(t) for t in targets], "count": len(targets),
+            "deferred": details.get("deferred", []), "pacman_says": details.get("pacman", []),
+            "held": sorted({l.split()[0] for l in lines} - {n for _, n, _ in targets} - set(details.get("deferred", []))),
+            "blockers": local + blockers, "kinds": kinds, "turno": u.turno_blocker(),
+            "ok": not (local or blockers), "ensayo": sim["ensayo"]}
+    write_json(VAR + "/plan.json", plan)
+    return plan
+
+
+def stream(cmd, parse=None):
+    """Run cmd, print its lines (and events from parse(line)). Returns the exit code."""
+    log("$ " + " ".join(cmd))
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env_root(),
+                         stdin=subprocess.DEVNULL)
+    for line in p.stdout:
+        line = line.rstrip("\n")
+        out(line)
+        if parse:
+            parse(line)
+    return p.wait()
+
+
+PROGRESS = re.compile(r"^\((\s*\d+)/(\d+)\) (upgrading|installing|reinstalling|downgrading|removing) (\S+)")
+DOWNLOAD = re.compile(r"^\s*(\S+?)-\d\S*\.pkg\.tar\.\w+ downloading")
+
+
+def pacman_progress(phase):
+    seen = {"n": 0}
+
+    def parse(line):
+        m = PROGRESS.match(line)
+        if m:
+            event(ev="progreso", fase=phase, n=int(m.group(1)), m=int(m.group(2)), actual=m.group(4))
+            return
+        m = DOWNLOAD.match(line)
+        if m:
+            seen["n"] += 1
+            event(ev="progreso", fase=phase, n=seen["n"], actual=m.group(1))
+    return parse
+
+
+def fail(order, message, code=1):
+    event(ev="error", orden=order, mensaje=message)
+    write_json(VAR + "/ultimo.json", {"orden": order, "resultado": "error", "mensaje": message, "fin": now()})
+    return code
+
+
+def fake_run(phase, plan, order, sim):
+    """Ensayo: walk the plan's packages without touching anything."""
+    names = [t[1] for t in plan["targets"]] or ["(nada)"]
+    for i, n in enumerate(names, 1):
+        if sim["falla"] == order and i == max(1, len(names) // 2):
+            out("error: failed to commit transaction (conflicting files)")
+            out("%s: /usr/lib/ensayo-%s exists in filesystem (simulado)" % (n, n))
+            return 1
+        line = "(%d/%d) %s %s" % (i, len(names), "upgrading" if phase == "instalando" else "downloading", n)
+        out(line + "   [ensayo]")
+        event(ev="progreso", fase=phase, n=i, m=len(names), actual=n)
+        time.sleep(0.4)
+    return 0
+
+
+# ---------------------------------------------------------------- orders
+
+
+def o_plan(u, sim):
+    plan = make_plan(u, sim)
+    print(json.dumps(plan, ensure_ascii=False, sort_keys=True))
+    return 0 if plan["ok"] else 1
+
+
+def o_descargar(u, sim):
+    plan = make_plan(u, sim)
+    if not plan["ok"]:
+        return fail("descargar", "; ".join(plan["blockers"]), 5)
+    event(ev="fase", fase="descargando", total=plan["count"])
+    if sim["ensayo"] or sim["falla"] == "descargar":
+        code = fake_run("descargando", plan, "descargar", sim)
+    else:
+        cmd = [PACMAN, "-Suw", "--noconfirm", "--noprogressbar", "--dbpath", DB, "--logfile", "/dev/null"]
+        if plan["deferred"]:
+            cmd += ["--ignore", ",".join(plan["deferred"])]
+        code = stream(cmd, pacman_progress("descargando")) if plan["count"] else 0
+    if code != 0:
+        return fail("descargar", "la descarga falló (salida %d); no se instaló nada" % code, code)
+    write_json(VAR + "/ultimo.json", {"orden": "descargar", "resultado": "ok", "fin": now(), "count": plan["count"]})
+    event(ev="hecho", orden="descargar", total=plan["count"])
+    return 0
+
+
+def take_turno():
+    if os.path.isdir(TURNO) or os.path.isdir(TURNO_OLD):
+        return False
+    os.mkdir(TURNO, 0o755)
+    with open(os.path.join(TURNO, "dueno"), "w") as f:
+        f.write("%s\n%d\nactualizar el sistema (barra)\n" % (OWNER, int(time.time())))
+    return True
+
+
+def release_turno():
+    try:
+        with open(os.path.join(TURNO, "dueno")) as f:
+            if f.readline().strip() != OWNER:
+                return False
+    except OSError:
+        return False
+    for name in os.listdir(TURNO):
+        os.unlink(os.path.join(TURNO, name))
+    os.rmdir(TURNO)
+    return True
+
+
+def o_instalar(u, sim):
+    plan = make_plan(u, sim)
+    if plan["turno"]:
+        return fail("instalar", plan["turno"], 5)
+    if not plan["ok"]:
+        return fail("instalar", "; ".join(plan["blockers"]), 5)
+    if not plan["count"]:
+        event(ev="hecho", orden="instalar", total=0)
+        write_json(VAR + "/ultimo.json", {"orden": "instalar", "resultado": "nada", "fin": now()})
+        return 4
+    if not take_turno():
+        return fail("instalar", "otra sesión cogió el turno 'sistema'", 5)
+    try:
+        return _instalar(u, sim, plan)
+    finally:
+        release_turno()
+
+
+def _instalar(u, sim, plan):
+    have = u.installed()
+    write_json(VAR + "/antes.json", {"time": now(), "packages": have, "plan": plan["targets"]})
+    critical = sorted({t[1] for t in plan["targets"] if t[1] in have and u.CRITICAL.match(t[1])})
+    event(ev="fase", fase="preparando", total=len(critical))
+    if critical and not sim["ensayo"]:
+        r = stream([sys.executable, "-I", u.REPACK] + critical)
+        if r != 0:
+            out("aviso: no pude copiar todas las versiones actuales; la vuelta atrás de esas no será posible")
+    if not sim["ensayo"]:
+        present = [k for k in KEYRINGS if k in have]
+        code = stream(SCOPE + (PACMAN, "-Sy", "--needed", "--noconfirm", "--noprogressbar") + tuple(present))
+        if code != 0:
+            return fail("instalar", "no pude poner al día las llaves (salida %d); nada instalado" % code, code)
+        # the real databases are fresh now: the real plan must still be safe and the same kind as the checked one
+        targets, errors = u.sup_plan("/var/lib/pacman", plan["deferred"])
+        blockers, _ = u.package_blockers(targets, False, False, u.installed())
+        if blockers or (errors and not targets):
+            return fail("instalar", "el plan cambió al sincronizar: %s" % "; ".join(blockers or errors[:2]), 5)
+    event(ev="fase", fase="instalando", total=plan["count"])
+    if sim["ensayo"] or sim["falla"] == "instalar":
+        code = fake_run("instalando", plan, "instalar", sim)
+    else:
+        cmd = SCOPE + (PACMAN, "-Su", "--noconfirm", "--noprogressbar")
+        if plan["deferred"]:
+            cmd += ("--ignore", ",".join(plan["deferred"]))
+        code = stream(list(cmd), pacman_progress("instalando"))
+    after = u.installed()
+    changed = u.changed_since(have, after)
+    if sim["ensayo"]:
+        changed = (sorted(t[1] for t in plan["targets"]) + sim["cambiados"]) if code == 0 else []  # would have changed
+    write_json(VAR + "/ultimo.json", {"orden": "instalar", "resultado": "ok" if code == 0 else "error", "fin": now(),
+                                      "salida": code, "cambiados": changed, "ensayo": sim["ensayo"]})
+    if code != 0:
+        return fail("instalar", "pacman se paró (salida %d)%s; %d paquetes cambiaron" % (
+            code, " [ensayo: fallo simulado]" if sim["ensayo"] else "", len(changed)), code)
+    event(ev="hecho", orden="instalar", total=plan["count"], cambiados=changed, ensayo=sim["ensayo"])
+    return 0
+
+
+FLATPAK_PROGRESS = re.compile(r"^\s*(\d+)\.\s+\S*\s*(\S+)\s")
+
+
+def o_flatpak(u, sim):
+    if not os.path.exists(FLATPAK):
+        event(ev="hecho", orden="flatpak", total=0)
+        return 0
+    event(ev="fase", fase="apps")
+    if sim["falla"] == "flatpak":
+        out("error: (simulado) flatpak no pudo actualizar app.grayjay.Grayjay")
+        return fail("flatpak", "flatpak falló (simulado)")
+    cmd = [FLATPAK, "update", "--system", "--noninteractive", "-y"]
+    if sim["ensayo"]:
+        cmd = [FLATPAK, "remote-ls", "--updates", "--system", "--columns=application"]
+
+    def parse(line):
+        m = FLATPAK_PROGRESS.match(line)
+        if m:
+            event(ev="progreso", fase="apps", n=int(m.group(1)), actual=m.group(2))
+    code = stream(cmd, parse)
+    if code != 0:
+        return fail("flatpak", "flatpak update falló (salida %d)" % code, code)
+    event(ev="hecho", orden="flatpak")
+    return 0
+
+
+def o_volver(u, sim):
+    before = (load_json(VAR + "/antes.json") or {}).get("packages")
+    if not before:
+        return fail("volver", "no hay un 'instalar' anterior registrado")
+    names = u.changed_since(before, u.installed())
+    event(ev="fase", fase="volviendo", total=len(names))
+    files, missing = [], []
+    for n in names:
+        if n not in before:
+            continue
+        f = u.cache_file(n, before[n])
+        (files.append(f) if f else missing.append("%s %s" % (n, before[n])))
+    out("Vuelta atrás: %d paquetes; sin copia: %s" % (len(files), ", ".join(missing) or "ninguno"))
+    if sim["ensayo"] or not files:
+        for f in files:
+            out("  pacman -U %s   [ensayo]" % f)
+        code = 0
+    else:
+        code = stream(list(SCOPE) + [PACMAN, "-U", "--noconfirm", "--noprogressbar"] + files, pacman_progress("volviendo"))
+    ok = code == 0 and not missing
+    write_json(VAR + "/ultimo.json", {"orden": "volver", "resultado": "ok" if ok else "incompleto", "fin": now(),
+                                      "sin_copia": missing, "ensayo": sim["ensayo"]})
+    if not ok:
+        return fail("volver", "vuelta atrás incompleta: %s" % (", ".join(missing) or "salida %d" % code), 1)
+    event(ev="hecho", orden="volver", total=len(files))
+    return 0
+
+
+def o_turno_soltar(u, sim):
+    print("soltado" if release_turno() else "no era del actualizador")
+    return 0
+
+
+def o_estado(u, sim):
+    print(json.dumps({"ultimo": load_json(VAR + "/ultimo.json"), "plan": load_json(VAR + "/plan.json"),
+                      "simulacion": sim}, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0] not in ORDERS:
+        print("uso: uke-update-root %s" % "|".join(ORDERS), file=sys.stderr)
+        return 2
+    if os.geteuid() != 0 and not FIXTURE:
+        print("uke-update-root: como root (sudo -n)", file=sys.stderr)
+        return 2
+    os.umask(0o022)
+    os.chdir("/")
+    order = argv[0]
+    sim = simulation()
+    u = load_update()
+    log("== %s (%s)%s" % (order, os.environ.get("SUDO_USER", "?"), " ensayo" if sim["ensayo"] else ""))
+    handler = globals()["o_" + order.replace("-", "_")]
+    if sim["falla"] == order and order in ("plan", "volver"):
+        out("error: (simulado) %s" % order)
+        return fail(order, "fallo simulado en %s" % order)
+    return handler(u, sim)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,45 @@
+--- a/dist/quickshell/singletons/system/I18n.qml
++++ b/dist/quickshell/singletons/system/I18n.qml
+@@ -105,6 +105,10 @@
+     function systemLanguage() {
+         let name = Qt.locale().name;
+         let lang = name.split("_")[0].toLowerCase();
++        // El locale del sistema es "C" (POSIX): no es un idioma y no existe c.json,
++        // asi que se intentaba leer un fichero inexistente en cada arranque y se
++        // caia al ingles. "C" se normaliza a "en", la base de las traducciones.
++        if (lang === "c" || lang === "posix") return "en";
+         if (lang === "zh" && /^zh_(TW|HK|MO)/i.test(name)) return "zh_tw";
+         // Ukrainian ships as ua.json, not the ISO 639-1 "uk"
+         return lang === "uk" ? "ua" : lang;
+@@ -127,18 +131,26 @@
+     }
+ 
+     function t(key, args) {
+-        if (!root.isReady) return key;
++        // El 2o argumento admite dos formas: un mapa de interpolacion
++        // ({clave: valor}) o un texto de reserva ("Menu"). Antes solo se
++        // aceptaba el mapa, asi que las 394 llamadas del tipo
++        // I18n.t("clave", "Reserva") devolvian la clave cruda cuando la clave
++        // no existia en el JSON.
++        let fallback = (typeof args === "string") ? args : null;
++        let map = (args && typeof args === "object") ? args : null;
++
++        if (!root.isReady) return fallback !== null ? fallback : key;
+ 
+         let text = resolveKey(root.currentLang, key);
+         if (text === null && root.currentLang !== "en") {
+             text = resolveKey("en", key);
+         }
+ 
+-        if (text === null) return key;
++        if (text === null) text = (fallback !== null ? fallback : key);
+ 
+-        if (args && typeof args === "object") {
+-            for (let k in args) {
+-                text = text.replace(new RegExp("\\{" + k + "\\}", "g"), args[k]);
++        if (map) {
++            for (let k in map) {
++                text = text.replace(new RegExp("\\{" + k + "\\}", "g"), map[k]);
+             }
+         }
+ 

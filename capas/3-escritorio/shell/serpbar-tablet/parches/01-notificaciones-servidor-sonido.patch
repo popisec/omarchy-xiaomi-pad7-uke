@@ -1,0 +1,63 @@
+--- a/dist/quickshell/notifications/NotificationManager.qml
++++ b/dist/quickshell/notifications/NotificationManager.qml
+@@ -323,9 +323,13 @@
+         }
+     }
+ 
+-    // Omarchy ya es el servidor de notificaciones: aquí no se registra otro.
++    // SERPBAR es el servidor de notificaciones: el de Omarchy se desactiva desde
++    // shell.json (disabledPlugins: ["omarchy.notifications"]) porque Quickshell
++    // 0.3.2 solo admite un servidor de org.freedesktop.Notifications. Asi el
++    // centro de notificaciones tiene historial y las notificaciones suenan
++    // (Omarchy no reproduce ningun sonido).
+     Loader {
+-        active: false
++        active: true
+         sourceComponent: NotificationServer {
+         id: globalNotificationServer
+         bodySupported: true
+--- a/dist/quickshell/notifications/Notification.qml
++++ b/dist/quickshell/notifications/Notification.qml
+@@ -66,6 +66,17 @@
+         if (cfg.dnd === true) return;
+         let soundEnabled = cfg.sound !== undefined ? cfg.sound : true;
+         let soundFile = cfg.soundFile !== undefined ? cfg.soundFile : "";
++        // La config de la tablet apuntaba a ~/.local/share/serpantinum/src/assets/...
++        // (instalación vieja que ya no existe) y la notificación salía muda.
++        // Se remapea al sonido que viaja con el propio plugin.
++        let sonidosBundled = (typeof Caching !== "undefined" && Caching.qsDir) ? (Caching.qsDir + "/../assets/sounds/notifications/") : "";
++        if (soundFile !== "" && sonidosBundled !== "") {
++            if (soundFile.indexOf("/.local/share/serpantinum/") !== -1 || soundFile.indexOf("/serpantinum/src/") !== -1) {
++                soundFile = sonidosBundled + "Curious.mp3";
++            } else if (soundFile.indexOf("/") === -1) {
++                soundFile = sonidosBundled + soundFile;
++            }
++        }
+         if (!soundEnabled || soundFile === "") return;
+ 
+         if (typeof Sounds !== "undefined") {
+@@ -93,13 +104,13 @@
+         }
+ 
+         if (diffSec < 60) {
+-            timeText = "Just now";
++            timeText = I18n.t("notifications.time.just_now", "Just now");
+             return;
+         }
+ 
+         let diffMin = Math.floor(diffSec / 60);
+         if (diffMin < 60) {
+-            timeText = diffMin + " min ago";
++            timeText = I18n.t("notifications.time.minutes_ago", { n: diffMin });
+             return;
+         }
+ 
+@@ -118,7 +129,7 @@
+         if (isSameDay) {
+             timeText = timePart;
+         } else if (isYesterday) {
+-            timeText = "Yesterday " + timePart;
++            timeText = I18n.t("notifications.time.yesterday", { t: timePart });
+         } else if (diffDays < 7) {
+             let dayName = Qt.formatDateTime(notifDate, "dddd");
+             timeText = dayName + " " + timePart;

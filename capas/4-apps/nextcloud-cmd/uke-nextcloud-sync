@@ -1,0 +1,76 @@
+#!/bin/sh
+# uke-nextcloud-sync — sincroniza ~/Nextcloud con nextcloudcmd, sin ventana ni icono (25-oct-2026).
+# Lo lanza uke-nextcloud-sync.timer (systemd --user). Credenciales: ~/.netrc (modo 600), que escribe el dueño:
+#   machine tailnet-ejemplo.ts.net login <usuario> password <contraseña de aplicación>
+# Variables opcionales (~/.config/uke-nextcloud-sync.env): NC_URL, NC_DIR, NC_HTTPPROXY (p. ej. http://127.0.0.1:1055),
+# NC_FALLOS_AVISO (pasadas fallidas seguidas antes de avisar; 3 por defecto).
+# 1-nov-2026: `uke-nextcloud-sync --condicion` lo usa la unidad como ExecCondition: sale 0 si el servidor responde y 1 si no (systemd
+# entonces OMITE la pasada sin marcarla como fallida). Tras reanudar de la suspension Tailscale tarda en volver y las pasadas salian
+# en rojo en el registro (ANALISIS-VIVO-20261101.md §4). Una pasada omitida no cuenta como fallo seguido (no avisa por ello).
+# Avisos (26-oct, a petición del dueño): notificación de escritorio al aparecer una copia en conflicto y cuando la sync
+# lleva NC_FALLOS_AVISO pasadas fallando (y otra al recuperarse).
+set -u
+URL=${NC_URL:-https://tailnet-ejemplo.ts.net:9454}
+DIR=${NC_DIR:-$HOME/Nextcloud}
+FALLOS_AVISO=${NC_FALLOS_AVISO:-3}
+EST=${XDG_STATE_HOME:-$HOME/.local/state}/uke-nextcloud-sync
+mkdir -p "$EST"
+
+if [ "${1:-}" = "--condicion" ]; then
+	# Tailscale parado o sin sesion: `tailscale status` sale distinto de 0 (si no esta instalado, solo cuenta la prueba de red)
+	if command -v tailscale >/dev/null 2>&1 && ! timeout 5 tailscale status >/dev/null 2>&1; then
+		echo "Tailscale no esta activo: se omite esta pasada"; exit 1
+	fi
+	# alcanzable = el servidor contesta algo por HTTP(S) (-k: aqui no se valida el certificado, solo la ruta; status.php es publico)
+	if ! timeout 8 curl -sk -o /dev/null --max-time 6 ${NC_HTTPPROXY:+--proxy "$NC_HTTPPROXY"} "$URL/status.php" 2>/dev/null; then
+		echo "sin ruta a $URL: se omite esta pasada"; exit 1
+	fi
+	exit 0
+fi
+
+# el shell no resuelve iconos por nombre («Could not load icon "Nextcloud"», 26-oct): ruta completa
+ICONO=/usr/share/icons/hicolor/256x256/apps/Nextcloud.png
+avisa() { # urgencia título cuerpo
+	notify-send -a Nextcloud -i "$ICONO" -u "$1" "$2" "$3" 2>/dev/null || true
+}
+
+# Dos motores sobre la misma carpeta y el mismo journal = conflictos: si el cliente gráfico corre, no hago nada.
+if pgrep -u "$(id -u)" -x nextcloud >/dev/null; then
+	echo "el cliente gráfico de Nextcloud está abierto: no sincronizo"
+	exit 0
+fi
+[ -f "$HOME/.netrc" ] || { echo "falta ~/.netrc: no sincronizo"; exit 0; }
+mkdir -p "$DIR"
+
+set -- -n --non-interactive --silent
+[ -n "${NC_HTTPPROXY:-}" ] && set -- "$@" --httpproxy "$NC_HTTPPROXY"
+EXC="$HOME/.config/Nextcloud/sync-exclude.lst"
+[ -f "$EXC" ] && set -- "$@" --exclude "$EXC"
+/usr/bin/nextcloudcmd "$@" "$DIR" "$URL"
+rc=$?
+
+# --- fallos seguidos ---
+n=$(cat "$EST/fallos" 2>/dev/null || echo 0)
+if [ "$rc" -ne 0 ]; then
+	n=$((n + 1)); echo "$n" >"$EST/fallos"
+	echo "nextcloudcmd terminó con código $rc (fallo $n seguido)"
+	[ "$n" -eq "$FALLOS_AVISO" ] && avisa critical "Nextcloud no sincroniza" \
+		"Lleva $n intentos fallando (código $rc). Mira: journalctl --user -u uke-nextcloud-sync"
+else
+	[ "$n" -ge "$FALLOS_AVISO" ] && avisa normal "Nextcloud vuelve a sincronizar" "Tras $n intentos fallidos."
+	echo 0 >"$EST/fallos"
+fi
+
+# --- copias en conflicto nuevas ---
+find "$DIR" -name '*(conflicted copy*' ! -path '*/.*' 2>/dev/null | sort >"$EST/conflictos.nuevo"
+# la primera vez solo apunta los que ya había, sin avisar
+[ -f "$EST/conflictos" ] || cp "$EST/conflictos.nuevo" "$EST/conflictos"
+nuevos=$(comm -13 "$EST/conflictos" "$EST/conflictos.nuevo")
+mv "$EST/conflictos.nuevo" "$EST/conflictos"
+if [ -n "$nuevos" ]; then
+	cuantos=$(printf '%s\n' "$nuevos" | wc -l)
+	echo "copias en conflicto nuevas: $cuantos"; printf '%s\n' "$nuevos"
+	avisa critical "Nextcloud: $cuantos conflicto(s)" \
+		"$(printf '%s\n' "$nuevos" | sed "s|^$DIR/||" | head -5)"
+fi
+exit "$rc"
